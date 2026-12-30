@@ -73,9 +73,26 @@ pub fn remove(path: &Path) -> Result<()> {
 }
 
 pub fn sha256(contents: &[u8]) -> String {
+    hex(&Sha256::digest(contents))
+}
+
+pub fn sha256_of(path: &Path) -> Result<String> {
+    let mut hash = Sha256::new();
+    let failed = |e| Error::file(path, e);
+    let mut file = std::fs::File::open(path).map_err(failed)?;
+    let mut piece = vec![0; 1 << 20];
+    loop {
+        match std::io::Read::read(&mut file, &mut piece).map_err(failed)? {
+            0 => return Ok(hex(&hash.finalize())),
+            size => hash.update(&piece[..size]),
+        }
+    }
+}
+
+fn hex(bytes: &[u8]) -> String {
     use std::fmt::Write;
-    let mut out = String::with_capacity(64);
-    for byte in Sha256::digest(contents) {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
         let _ = write!(out, "{byte:02x}");
     }
     out

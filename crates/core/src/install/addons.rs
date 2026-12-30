@@ -2,7 +2,7 @@
 //! of the native ReShade.
 
 use super::folder::Folder;
-use super::shaders::Setup;
+use super::shaders::{OWN_EFFECTS, Setup};
 use super::{Component, OWN, Package, Payload, Rule, native};
 use crate::base::error::{Error, Result};
 use crate::base::pe::{self, Arch};
@@ -50,7 +50,7 @@ fn check(name: &str, contents: &[u8], wanted: (Platform, Arch)) -> Result<()> {
 }
 
 /// The add-on for a game, of a release that has one for each kind.
-fn asset(release: &web::Release, arch: Arch) -> Option<&web::Asset> {
+fn asset(release: &web::Release, arch: Arch, has_effects: bool) -> Option<&web::Asset> {
     let (own, other) = match arch {
         Arch::X64 => (".addon64", "32"),
         Arch::X86 => (".addon32", "64"),
@@ -62,9 +62,12 @@ fn asset(release: &web::Release, arch: Arch) -> Option<&web::Asset> {
             name.ends_with(end) && !name.trim_end_matches(end).ends_with(other)
         })
     };
-    ends(own)
+    let zip = ends(".zip");
+    // The add-on alone would lack its effects.
+    zip.filter(|_| has_effects)
+        .or_else(|| ends(own))
         .or_else(|| ends(".addon"))
-        .or_else(|| ends(".zip"))
+        .or(zip)
 }
 
 pub fn fetch(cache: &Path, addon: &Addon, arch: Arch) -> Result<Package> {
@@ -83,7 +86,7 @@ pub fn fetch(cache: &Path, addon: &Addon, arch: Arch) -> Result<Package> {
         }
         Source::Release(url) => {
             let release = web::release_at(cache, url)?;
-            let asset = asset(&release, arch).ok_or_else(missing)?;
+            let asset = asset(&release, arch, addon.has_effects).ok_or_else(missing)?;
             let bytes = web::bytes(&asset.browser_download_url)?;
             web::check(&asset.name, &bytes, asset.sha256())?;
             (asset.name.clone(), release.tag_name.clone(), bytes)
@@ -106,17 +109,26 @@ fn unpacked(addon: &Addon, bytes: &[u8], arch: Arch) -> Result<Vec<Payload>> {
         let name = name.to_ascii_lowercase();
         addon.has_effects && [".fx", ".fxh"].iter().any(|end| name.ends_with(end))
     };
-    let found = archive::zip(bytes, |name| is_addon(name) || is_effect(name))?;
+    let is_preset = |name: &str| addon.has_effects && name.to_ascii_lowercase().ends_with(".ini");
+    let found = archive::zip(bytes, |name| {
+        is_addon(name) || is_effect(name) || is_preset(name)
+    })?;
     let mut out: Vec<Payload> = Vec::new();
     for (path, contents) in found {
         let name = path.rsplit('/').next().unwrap_or(&path);
         let at = match is_addon(name) {
             true if platform(&contents) != Some(wanted) => continue,
             true => name.to_string(),
-            false => format!("reshade-shaders/Shaders/{}/{name}", addon.id),
+            false if is_preset(name) => name.to_string(),
+            false => format!("{OWN_EFFECTS}/{}/{name}", addon.id),
         };
         if !out.iter().any(|file| file.path.eq_ignore_ascii_case(&at)) {
-            out.push(Payload::new(at, contents, Rule::Owned));
+            let rule = if is_preset(name) {
+                Rule::Seed
+            } else {
+                Rule::Owned
+            };
+            out.push(Payload::new(at, contents, rule));
         }
     }
     match out.iter().any(|file| is_addon(&file.path)) {
@@ -163,7 +175,7 @@ impl Profile<'_> {
     }
 
     fn records(&self) -> Folder {
-        Folder::with_records(&self.at(), &self.setup.folder().join(".parasol"))
+        Folder::of_game(self.setup.folder())
     }
 
     fn set_path(&self) -> Option<String> {
@@ -226,6 +238,8 @@ impl Profile<'_> {
         if std::fs::symlink_metadata(&at).is_ok() {
             return Ok(());
         }
+        // It goes with the last add-on that was in it.
+        std::fs::create_dir_all(self.at()).map_err(|e| Error::file(&self.at(), e))?;
         #[cfg(unix)]
         std::os::unix::fs::symlink(self.shared.join(name), &at).map_err(|e| Error::file(&at, e))?;
         Ok(())
@@ -246,7 +260,8 @@ impl Profile<'_> {
             }
         }
         // Fails while the user has files of their own there, and then the profile keeps it.
-        if std::fs::remove_dir(self.at()).is_ok() {
+        let _ = std::fs::remove_dir(self.at());
+        if !self.at().exists() {
             self.setup
                 .write(&ini::set(&self.setup.ini(), PATH.0, PATH.1, None))?;
         }
@@ -255,16 +270,21 @@ impl Profile<'_> {
 
     pub fn install(&self, component: &Component, package: &Package, replace: bool) -> Result<()> {
         self.separate()?;
-        let installed = self.records().install(component, package, replace, None);
+        let mut package = package.clone();
+        for file in package.files.iter_mut().filter(|f| is_addon(&f.path)) {
+            file.path = format!("{OWN_FOLDER}/{}", file.path);
+        }
+        let installed = self.records().install(component, &package, replace, None);
         if installed.is_err() {
             self.join_again()?;
         }
+        self.setup.search_own()?;
         installed
     }
 
     pub fn remove(&self, component: &Component) -> Result<()> {
         self.records().remove(component)?;
-        // The records' folder goes with the last add-on, and its own folder may too.
+        self.setup.search_own()?;
         self.join_again()
     }
 
@@ -338,11 +358,12 @@ mod tests {
                 .collect(),
         };
         let both = release(&["a.addon32", "a.addon64", "a.zip"]);
-        assert_eq!(asset(&both, Arch::X86).unwrap().name, "a.addon32");
-        assert_eq!(asset(&both, Arch::X64).unwrap().name, "a.addon64");
+        assert_eq!(asset(&both, Arch::X86, false).unwrap().name, "a.addon32");
+        assert_eq!(asset(&both, Arch::X64, false).unwrap().name, "a.addon64");
+        assert_eq!(asset(&both, Arch::X64, true).unwrap().name, "a.zip");
         let zips = release(&["a-x32.zip", "a-x64.zip"]);
-        assert_eq!(asset(&zips, Arch::X64).unwrap().name, "a-x64.zip");
-        assert!(asset(&release(&["a.txt"]), Arch::X64).is_none());
+        assert_eq!(asset(&zips, Arch::X64, false).unwrap().name, "a-x64.zip");
+        assert!(asset(&release(&["a.txt"]), Arch::X64, false).is_none());
     }
 
     #[cfg(unix)]
@@ -366,13 +387,14 @@ mod tests {
         let addon = Component::Addon("fps_limit".into());
         let package = Package {
             version: "1".into(),
-            files: vec![Payload::new(
-                "fps_limit.addon64",
-                made_up_elf(),
-                Rule::Owned,
-            )],
+            files: vec![
+                Payload::new("fps_limit.addon64", made_up_elf(), Rule::Owned),
+                Payload::new("reshade-shaders/Shaders/x/X.fx", "", Rule::Owned),
+            ],
         };
         profile.install(&addon, &package, false).unwrap();
+        assert!(setup.ini().contains(",./reshade-shaders/Shaders/**\n"));
+        assert!(setup.has_own_effect("X.fx"));
         assert!(setup.ini().contains("[ADDON]\nAddonPath=./addons\n"));
         assert!(at.join("addons/fps_limit.addon64").is_file());
         assert!(at.join("addons/theirs.addon64").is_symlink() && on(&profile));

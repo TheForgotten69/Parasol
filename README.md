@@ -6,7 +6,7 @@ Installs [ReShade](https://reshade.me), its shaders and add-ons, [RenoDX](https:
 
 - **Finds your games** in Steam (also its Flatpak and Snap), Heroic and Lutris, and finds RPCS3, PCSX2, Dolphin and Ryujinx. Anything else can be added by hand, and anything detected wrongly can be corrected.
 - **Tells native games from Windows ones**, and offers each what works in it.
-- **Windows games:** ReShade with add-on support, the RenoDX or Luma mod made for the game, OptiScaler, and RE Framework for Capcom's games. ReShade and OptiScaler work together in one game. The DLSS and Streamline files a game ships can be swapped for newer ones and put back.
+- **Windows games:** ReShade with add-on support, the RenoDX or Luma mod made for the game (with dgVoodoo where Luma needs it), OptiScaler, and RE Framework for Capcom's games. ReShade and OptiScaler work together in one game. The DLSS and Streamline files a game ships can be swapped for newer ones and put back.
 - **Native games and emulators:** installs the [native Linux ReShade](https://github.com/TheForgotten69/reshade), a Vulkan layer, and switches it on per game. Each game has its own shaders, add-ons and preset.
 - **Shaders:** about 80 packs, for both ReShades. A pack is downloaded once and linked into the games that use it, so an update reaches all of them.
 - **Add-ons:** Windows and Linux ones are listed apart, and a file you add yourself is read to tell which it is.

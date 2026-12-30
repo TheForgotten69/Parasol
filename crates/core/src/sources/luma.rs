@@ -9,7 +9,6 @@ use crate::rhi::{Manifest, of_game};
 use std::path::Path;
 
 const RELEASE: &str = "https://api.github.com/repos/Filoppi/Luma-Framework/releases/latest";
-pub const PAGE: &str = "https://github.com/Filoppi/Luma-Framework";
 
 #[derive(Clone, Debug, Default)]
 pub struct Luma(Option<Release>);
@@ -18,8 +17,8 @@ pub struct Luma(Option<Release>);
 pub struct Mod {
     pub version: String,
     pub asset: Asset,
-    /// Of a DirectX 9 game: it only works with dgVoodoo, which Parasol does not install.
-    pub needs_dgvoodoo: bool,
+    /// Where to get dgVoodoo, for a DirectX 9 game: Luma works on DirectX 11.
+    pub dgvoodoo: Option<String>,
 }
 
 impl Luma {
@@ -61,7 +60,12 @@ impl Luma {
         Some(Mod {
             version: release.tag_name.clone(),
             asset: asset.clone(),
-            needs_dgvoodoo: manifest.luma_requires_dg_voodoo.iter().any(|g| g == game),
+            dgvoodoo: manifest
+                .luma_requires_dg_voodoo
+                .iter()
+                .any(|g| plain_name(g) == plain_name(game))
+                .then(|| manifest.dg_voodoo_versions.values().next_back().cloned())
+                .flatten(),
         })
     }
 }
@@ -109,6 +113,8 @@ mod tests {
             Some("Luma-Vanquish-x32.zip")
         );
         let vanquish = luma.of("Vanquish", Some(Arch::X86), &manifest).unwrap();
-        assert!(vanquish.needs_dgvoodoo);
+        assert!(vanquish.dgvoodoo.unwrap().ends_with("dgVoodoo2_87_6.zip"));
+        let mafia = luma.of("Mafia III", Some(Arch::X64), &manifest).unwrap();
+        assert_eq!(mafia.dgvoodoo, None);
     }
 }

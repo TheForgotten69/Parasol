@@ -101,6 +101,9 @@ struct NativeAddon {
     file: Option<String>,
     #[serde(default)]
     repository: Option<String>,
+    /// A zip with effects, and a preset that puts them in order.
+    #[serde(default)]
+    effects: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -205,6 +208,9 @@ impl Addons {
             );
         }
         for native in &self.native.addons {
+            if native.effects {
+                with_effects.push(native.id.clone());
+            }
             let release = native.repository.as_deref().map(latest_of);
             let source = native.file.clone().map(Source::Runtime);
             add(
@@ -213,7 +219,10 @@ impl Addons {
                 &native.name,
                 &native.about,
                 source.or(release.map(Source::Release)),
-                None,
+                native
+                    .repository
+                    .as_ref()
+                    .map(|at| format!("https://github.com/{at}")),
             );
         }
         for addon in &mut out {

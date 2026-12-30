@@ -21,6 +21,18 @@ const COMPILER_X64: &str = "721977f36c008af2b637aedd3f1b529f3cfed6feb10f68ebe174
 const BESIDE_OPTISCALER: &str = "ReShade64.dll";
 const COMPILER_DLL: &str = "d3dcompiler_47.dll";
 const LUMA_DLL: &str = "dxgi.dll";
+/// Direct3D 9 on 11, which Luma needs in the older games it has mods for.
+const DGVOODOO_DLL: &str = "d3d9.dll";
+/// RHI's.
+const DGVOODOO_CONF: &str = "[General]\r
+OutputAPI = d3d11_fl11_0\r
+\r
+[DirectX]\r
+DisableAndPassThru = false\r
+VideoCard = geforce_9800_gt\r
+VRAM = 1024\r
+dgVoodooWatermark = false\r
+";
 const REFRAMEWORK_DLL: &str = "dinput8.dll";
 
 /// The DLL a game loads ReShade by.
@@ -236,6 +248,15 @@ pub fn fetch_luma(cache: &Path, found: &luma::Mod, arch: Arch) -> Result<Package
     let url = &found.asset.browser_download_url;
     let bytes = web::kept(cache, url, found.asset.sha256())?;
     let mut files = luma_files(archive::zip(&bytes, |_| true)?, arch)?;
+    if let Some(dgvoodoo) = &found.dgvoodoo {
+        let bytes = web::kept(cache, dgvoodoo, None)?;
+        let bits = if arch == Arch::X86 { "x86" } else { "x64" };
+        let inside = format!("MS/{bits}/D3D9.dll");
+        let dll = only(archive::zip(&bytes, |name| name == inside)?, DGVOODOO_DLL)?;
+        let dll = checked(DGVOODOO_DLL, dll, arch)?;
+        files.push(Payload::new(DGVOODOO_DLL, dll, Rule::Owned));
+        files.push(Payload::new("dgVoodoo.conf", DGVOODOO_CONF, Rule::Seed));
+    }
     files.push(compiler(cache, arch)?);
     Ok(Package {
         version: found.version.clone(),
@@ -374,6 +395,10 @@ pub fn dlls(folder: &Folder) -> Result<Vec<String>> {
     }
     if installed.contains_key(&Component::Luma) {
         out.push("dxgi".into());
+        let files = folder.files_of(&Component::Luma)?;
+        if files.iter().any(|f| f.eq_ignore_ascii_case(DGVOODOO_DLL)) {
+            out.push("d3d9".into());
+        }
     }
     if has_reshade(&installed) {
         out.push("d3dcompiler_47".into());

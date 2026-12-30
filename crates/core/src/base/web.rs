@@ -6,8 +6,10 @@ use std::time::Duration;
 
 const PAGE: Duration = Duration::from_secs(20);
 const FILE: Duration = Duration::from_secs(10 * 60);
+const LARGE_FILE: Duration = Duration::from_secs(60 * 60);
 const MOST_PAGE: u64 = 16 << 20;
 const MOST_FILE: u64 = 512 << 20;
+const MOST_LARGE_FILE: u64 = 4 << 30;
 const AGENT: &str = concat!("Parasol/", env!("CARGO_PKG_VERSION"));
 
 pub struct Page {
@@ -103,6 +105,36 @@ pub fn file(url: &str, tag: Option<&str>) -> Result<Option<File>> {
     match bytes.is_empty() {
         true => Err(Error::Network(format!("{url}: an empty file"))),
         false => Ok(Some(File { bytes, tag })),
+    }
+}
+
+/// A file too large to hold, written to `to`, and its tag. None when it is still the one `tag`
+/// names.
+pub fn download(url: &str, tag: Option<&str>, to: &Path) -> Result<Option<Option<String>>> {
+    let mut asked = agent(LARGE_FILE).get(url);
+    if let Some(tag) = tag {
+        asked = asked.header("If-None-Match", tag);
+    }
+    let mut answer = asked.call().map_err(|e| failed(url, e))?;
+    if answer.status() == 304 {
+        return Ok(None);
+    }
+    let tag = tag_of(&answer);
+    let broken = |e| Error::file(to, e);
+    if let Some(folder) = to.parent() {
+        std::fs::create_dir_all(folder).map_err(broken)?;
+    }
+    let mut file = std::fs::File::create(to).map_err(broken)?;
+    let mut body = answer
+        .body_mut()
+        .with_config()
+        .limit(MOST_LARGE_FILE)
+        .reader();
+    let size = std::io::copy(&mut body, &mut file)
+        .map_err(|e| Error::Network(format!("{url} stopped half way: {e}")))?;
+    match size {
+        0 => Err(Error::Network(format!("{url}: an empty file"))),
+        _ => Ok(Some(tag)),
     }
 }
 

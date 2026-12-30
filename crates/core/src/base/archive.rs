@@ -3,6 +3,7 @@
 
 use super::error::{Error, Result};
 use std::io::{Cursor, Read};
+use std::path::Path;
 
 /// A path with forward slashes, and what it holds.
 pub type Entry = (String, Vec<u8>);
@@ -15,6 +16,35 @@ fn broken(what: &str) -> impl Fn(&dyn std::fmt::Display) -> Error {
 
 fn too_large() -> Error {
     Error::format("an archive holds more than a component may")
+}
+
+/// Each file of a zip on disk that `place` has a place for, one at a time: a shader pack may
+/// hold more than fits in memory.
+pub fn zip_file(
+    path: &Path,
+    place: impl Fn(&str) -> Option<String>,
+    mut put: impl FnMut(&str, &mut dyn Read) -> Result<()>,
+) -> Result<()> {
+    const MOST_ON_DISK: u64 = 8 << 30;
+    let broken = broken("zip");
+    let file = std::fs::File::open(path).map_err(|e| Error::file(path, e))?;
+    let mut archive =
+        zip::ZipArchive::new(std::io::BufReader::new(file)).map_err(|e| broken(&e))?;
+    let mut left = MOST_ON_DISK;
+    for nth in 0..archive.len() {
+        let file = archive.by_index(nth).map_err(|e| broken(&e))?;
+        let name = file.name().map_err(|e| broken(&e))?.replace('\\', "/");
+        let Some(at) = place(&name).filter(|_| !file.is_dir()) else {
+            continue;
+        };
+        let mut contents = file.take(left);
+        put(&at, &mut contents)?;
+        left = contents.limit();
+        if left == 0 {
+            return Err(too_large());
+        }
+    }
+    Ok(())
 }
 
 /// The archive may stand after a program, as in ReShade's installer.

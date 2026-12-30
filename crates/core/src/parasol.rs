@@ -15,7 +15,7 @@ use crate::install::{Component, OWN, dlss, native, optiscaler, windows};
 use crate::rhi::{Data, Download, of_game};
 use crate::settings::{Added, Choice, Settings};
 use crate::sources::addons::{Addon, Addons, Platform, Source};
-use crate::sources::luma::{self, Luma};
+use crate::sources::luma::Luma;
 use crate::sources::packs::{HEADERS, Pack, Packs, with_required};
 use crate::sources::renodx::{Catalogue, Mod};
 use std::collections::{BTreeMap, BTreeSet};
@@ -509,9 +509,6 @@ impl Parasol {
             Component::Luma,
             "HDR, better scaling and image quality for this game, with a ReShade of its own".into(),
             match () {
-                () if found.as_ref().is_some_and(|m| m.needs_dgvoodoo) => {
-                    Some("For this game it needs dgVoodoo set up first; see its page".into())
-                }
                 () if has(Component::OptiScaler) => {
                     Some("OptiScaler is loaded by the same file; remove it first".into())
                 }
@@ -524,7 +521,9 @@ impl Parasol {
         if let Some(found) = &found {
             one.update = Some(found.version.clone())
                 .filter(|new| one.version.as_ref().is_some_and(|now| now != new));
-            one.page = found.needs_dgvoodoo.then(|| luma::PAGE.to_string());
+            if found.dgvoodoo.is_some() {
+                one.about += ". Brings dgVoodoo, which this DirectX 9 game needs for it";
+            }
         }
         if found.is_some() || one.version.is_some() {
             out.push(one);
@@ -1583,7 +1582,16 @@ mod tests {
         std::fs::remove_file(root.join("re_chunk_000.pak")).unwrap();
         assert_eq!(left_in(&root), Vec::<PathBuf>::new());
 
+        game.name = "Vanquish".into();
         (game.arch, game.api) = (Some(Arch::X86), Some(Api::Dx9));
+        parasol.install(&game, &Component::Luma, false).unwrap();
+        assert_eq!(
+            variables(&parasol, &game),
+            "WINEDLLOVERRIDES=dxgi=n,b;d3d9=n,b;d3dcompiler_47=n,b"
+        );
+        parasol.remove(&game, &Component::Luma).unwrap();
+        assert_eq!(left_in(&root), Vec::<PathBuf>::new());
+        game.name = "Unlisted".into();
         parasol.install(&game, &Component::ReShade, false).unwrap();
         assert!(root.join("d3d9.dll").is_file());
     }

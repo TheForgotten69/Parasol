@@ -23,11 +23,11 @@ The 94 are nearly all records and interfaces. `ManifestService`, `AuxInstallServ
 | Shader packs | RHI's C# source, plus its manifest | `packs.json`, written weekly by `.github/workflows/lists.yml`; the manifest's part at each start |
 | Effects in each pack, Windows add-ons | the lists of ReShade's own installer (`crosire/reshade-shaders`, branch `list`) | at each start |
 | Native add-ons | `crates/core/assets/lists/native-addons.json` | at each start |
-| Luma mods | the names in its latest release | at each start |
+| Luma mods | the names in its latest release; dgVoodoo's address from RHI's manifest | at each start |
 
 Every list has a copy in Parasol or on disk, which is used when a download fails or no longer reads. RHI's shader packs are the one list in its source: `tools/rhi_packs.py` fails when that changes form, and the last good list stays.
 
-To add a native add-on, put it in `native-addons.json` with either `file`, its path in the native ReShade's release, or `repository`, whose latest release has an `.addon64`.
+To add a native add-on, put it in `native-addons.json` with either `file`, its path in the native ReShade's release, or `repository`, whose latest release has an `.addon64`. With `"effects": true` the release's `.zip` is taken instead: its effects and preset go to the game's profile with the add-on.
 
 ## Links to shader packs
 

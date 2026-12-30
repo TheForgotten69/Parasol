@@ -8,6 +8,7 @@ use crate::base::{archive, files, web};
 use crate::games::Sandbox;
 use crate::sources::packs::{Kind, Pack};
 use serde::{Deserialize, Serialize};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 /// RHI's list of those that do not compile, and stop the others from loading.
@@ -20,6 +21,7 @@ const BROKEN: [&str; 4] = [
 /// ReShade does not look into linked folders when it searches one, but follows a link that a
 /// search path goes through: so each pack has paths of its own.
 const LINKS: &str = "Packs";
+pub const OWN_EFFECTS: &str = "reshade-shaders/Shaders";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Record {
@@ -79,56 +81,69 @@ impl Store {
 
     /// Downloads a pack that is missing or has a newer version; whether there was one.
     pub fn fetch(&self, pack: &Pack) -> Result<bool> {
+        let part = self.root.join(format!(".download-{}", pack.id));
+        let done = self.fetch_to(pack, &part);
+        files::remove(&part)?;
+        done
+    }
+
+    fn fetch_to(&self, pack: &Pack, part: &Path) -> Result<bool> {
         let now = self.version(&pack.id);
-        let (name, version, bytes) = match pack.kind {
-            Kind::File => match from_address(&pack.url, now.as_deref())? {
-                Some(found) => found,
-                None => return Ok(false),
-            },
-            Kind::Release => {
-                let release = web::release_at(&self.cache, &pack.url)?;
-                if now.as_deref() == Some(&release.tag_name) {
-                    return Ok(false);
-                }
-                let ending = pack.asset.as_deref().unwrap_or(".zip");
-                let asset = release.assets.iter().find(|a| a.name.ends_with(ending));
-                match (asset, &pack.other_url) {
-                    (Some(asset), _) => {
-                        let bytes = web::bytes(&asset.browser_download_url)?;
-                        web::check(&asset.name, &bytes, asset.sha256())?;
-                        (asset.name.clone(), release.tag_name, bytes)
-                    }
-                    (None, Some(url)) => match from_address(url, now.as_deref())? {
-                        Some(found) => found,
-                        None => return Ok(false),
-                    },
-                    (None, None) => {
-                        let name = &pack.name;
+        let mut url = pack.url.clone();
+        if pack.kind == Kind::Release {
+            let release = web::release_at(&self.cache, &pack.url)?;
+            if now.as_deref() == Some(&release.tag_name) {
+                return Ok(false);
+            }
+            let ending = pack.asset.as_deref().unwrap_or(".zip");
+            let asset = release.assets.iter().find(|a| a.name.ends_with(ending));
+            match (asset, &pack.other_url) {
+                (Some(asset), _) => {
+                    web::download(&asset.browser_download_url, None, part)?;
+                    let sum = asset.sha256().map(str::to_lowercase);
+                    if sum.is_some_and(|sum| files::sha256_of(part).is_ok_and(|is| is != sum)) {
                         return Err(Error::format(format!(
-                            "{name}'s release has no {ending} file"
+                            "{} does not match its checksum, so it was not used",
+                            asset.name
                         )));
                     }
+                    self.keep(pack, &asset.name, &release.tag_name, part)?;
+                    return Ok(true);
+                }
+                (None, Some(other)) => url.clone_from(other),
+                (None, None) => {
+                    let name = &pack.name;
+                    return Err(Error::format(format!(
+                        "{name}'s release has no {ending} file"
+                    )));
                 }
             }
+        }
+        let Some(tag) = web::download(&url, now.as_deref(), part)? else {
+            return Ok(false);
         };
+        // Without a tag to ask by, the contents tell whether it is another.
+        let version = tag.map_or_else(|| files::sha256_of(part), Ok)?;
         if now.as_deref() == Some(&version) {
             return Ok(false);
         }
-        self.keep(pack, &name, &version, &bytes)?;
+        let name = url.rsplit('/').next().unwrap_or(&url);
+        self.keep(pack, name, &version, part)?;
         Ok(true)
     }
 
-    fn keep(&self, pack: &Pack, name: &str, version: &str, bytes: &[u8]) -> Result<()> {
-        let found = unpacked(name, bytes)?;
-        if !found.iter().any(|(path, _)| is_effect(path)) {
-            return Err(Error::format(format!("{} has no effects in it", pack.name)));
-        }
+    fn keep(&self, pack: &Pack, name: &str, version: &str, file: &Path) -> Result<()> {
         let new = self.root.join(format!(".new-{}", pack.id));
         let old = self.root.join(format!(".old-{}", pack.id));
         remove_folder(&new)?;
         remove_folder(&old)?;
-        for (path, contents) in &found {
-            files::write(&files::resolve(&new, path)?, contents)?;
+        let unpacked = unpack(name, file, &new).and_then(|()| match has_any_effect(&new) {
+            true => Ok(()),
+            false => Err(Error::format(format!("{} has no effects in it", pack.name))),
+        });
+        if let Err(e) = unpacked {
+            remove_folder(&new)?;
+            return Err(e);
         }
         let at = self.at(&pack.id);
         let failed = |e| Error::file(&at, e);
@@ -152,19 +167,14 @@ impl Store {
     }
 }
 
-/// A file's name, version and contents; none when it is still the version `now`.
-fn from_address(url: &str, now: Option<&str>) -> Result<Option<(String, String, Vec<u8>)>> {
-    let Some(file) = web::file(url, now)? else {
-        return Ok(None);
-    };
-    let name = url.rsplit('/').next().unwrap_or(url);
-    // Without a tag to ask by, the contents tell whether it is another.
-    let version = file.tag.unwrap_or_else(|| files::sha256(&file.bytes));
-    Ok(Some((name.to_string(), version, file.bytes)))
-}
-
-fn is_effect(path: &str) -> bool {
-    path.to_ascii_lowercase().ends_with(".fx")
+fn has_any_effect(folder: &Path) -> bool {
+    let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    entries.into_iter().any(|entry| {
+        let path = entry.path();
+        path.extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("fx"))
+            || path.is_dir() && has_any_effect(&path)
+    })
 }
 
 fn holds(folder: &Path, name: &str) -> bool {
@@ -182,28 +192,40 @@ fn remove_folder(at: &Path) -> Result<()> {
     }
 }
 
-/// The files of a pack under `Shaders` and `Textures`, wherever its archive has those.
-fn unpacked(name: &str, bytes: &[u8]) -> Result<Vec<archive::Entry>> {
+/// Writes a pack's files under `Shaders` and `Textures`, wherever its archive has those.
+fn unpack(name: &str, file: &Path, into: &Path) -> Result<()> {
+    let put = |path: &str, contents: &mut dyn Read| {
+        let at = files::resolve(into, path)?;
+        // Two folders of an archive may both end up here; the first is the pack's own.
+        if at.is_file() {
+            return Ok(());
+        }
+        let failed = |e| Error::file(&at, e);
+        if let Some(folder) = at.parent() {
+            std::fs::create_dir_all(folder).map_err(failed)?;
+        }
+        let mut out = std::fs::File::create(&at).map_err(failed)?;
+        std::io::copy(contents, &mut out)
+            .map(|_| ())
+            .map_err(failed)
+    };
+    let failed = |e| Error::file(file, e);
+    let mut opened = std::fs::File::open(file).map_err(failed)?;
     let lower = name.to_ascii_lowercase();
     if [".fx", ".fxh"].iter().any(|end| lower.ends_with(end)) {
-        return Ok(vec![(format!("Shaders/{name}"), bytes.to_vec())]);
+        return put(&format!("Shaders/{name}"), &mut opened);
     }
-    let wanted = |path: &str| placed(path).is_some();
-    let found = match bytes.starts_with(b"7z\xbc\xaf") {
-        true => archive::seven_zip(bytes, wanted)?,
-        false => archive::zip(bytes, wanted)?,
-    };
-    let mut out: Vec<archive::Entry> = Vec::new();
-    for (path, contents) in found {
-        let Some(path) = placed(&path) else {
-            continue;
-        };
-        // Two folders of an archive may both end up here; the first is the pack's own.
-        if !out.iter().any(|(at, _)| at.eq_ignore_ascii_case(&path)) {
-            out.push((path, contents));
+    let mut start = Vec::new();
+    opened.take(4).read_to_end(&mut start).map_err(failed)?;
+    if start != *b"7z\xbc\xaf" {
+        return archive::zip_file(file, placed, put);
+    }
+    for (path, contents) in archive::seven_zip(&files::read(file)?, |p| placed(p).is_some())? {
+        if let Some(path) = placed(&path) {
+            put(&path, &mut contents.as_slice())?;
         }
     }
-    Ok(out)
+    Ok(())
 }
 
 fn placed(path: &str) -> Option<String> {
@@ -235,6 +257,8 @@ pub struct Setup {
     /// What the file says when ReShade has not written it yet.
     fresh: String,
     slash: char,
+    /// The effects every profile of the native ReShade has.
+    shared: Option<PathBuf>,
 }
 
 pub const RESHADE_INI: &str = "[GENERAL]\r
@@ -254,6 +278,7 @@ impl Setup {
             folder: folder.to_path_buf(),
             fresh: RESHADE_INI.into(),
             slash: '\\',
+            shared: None,
         }
     }
 
@@ -270,6 +295,7 @@ impl Setup {
                 cache.join("reshade").display()
             ),
             slash: '/',
+            shared: Some(shared.join("Shaders")),
         }
     }
 
@@ -394,7 +420,30 @@ impl Setup {
     }
 
     pub fn has_own_effect(&self, effect: &str) -> bool {
-        holds(&self.folder.join("reshade-shaders/Shaders"), effect)
+        holds(&self.folder.join(OWN_EFFECTS), effect)
+            || self.shared.as_ref().is_some_and(|at| holds(at, effect))
+    }
+
+    /// Has a profile of the native ReShade search the effects that came with an add-on of its
+    /// own, while there are any. A Windows game's settings always do.
+    pub fn search_own(&self) -> Result<()> {
+        let Some(_) = &self.shared else {
+            return Ok(());
+        };
+        let (key, _) = PATHS[0];
+        let own = format!("./{OWN_EFFECTS}/**");
+        let mut ini = self.ini();
+        let mut paths = ini::split_list(&ini::get(&ini, GENERAL, key).unwrap_or_default());
+        let before = paths.clone();
+        paths.retain(|path| *path != own);
+        if self.folder.join(OWN_EFFECTS).is_dir() {
+            paths.push(own);
+        }
+        if paths == before {
+            return Ok(());
+        }
+        ini = ini::set(&ini, GENERAL, key, Some(&ini::join_list(&paths)));
+        self.write(&ini)
     }
 }
 
@@ -433,6 +482,12 @@ fn symlink(_: &Path, _: &Path) -> bool {
 mod tests {
     use super::*;
 
+    fn file(home: &Path, contents: &[u8]) -> PathBuf {
+        let at = home.join("download");
+        std::fs::write(&at, contents).unwrap();
+        at
+    }
+
     fn store(home: &Path, ids: &[&str]) -> Store {
         let store = Store::of(&Sandbox::None, &Dirs::under(home));
         for id in ids {
@@ -441,7 +496,9 @@ mod tests {
                 name: id.to_string(),
                 ..Pack::default()
             };
-            store.keep(&pack, "a.fx", "1", b"effect").unwrap();
+            store
+                .keep(&pack, "a.fx", "1", &file(home, b"effect"))
+                .unwrap();
         }
         store
     }
@@ -476,11 +533,12 @@ mod tests {
             id: "A".into(),
             ..Pack::default()
         };
-        store.keep(&pack, "b.fx", "2", b"new").unwrap();
+        let new = file(home.path(), b"new");
+        store.keep(&pack, "b.fx", "2", &new).unwrap();
         assert!(store.has_effect("A", "B.fx") && !store.has_effect("A", "a.fx"));
         assert_eq!(store.version("A").as_deref(), Some("2"));
         assert_eq!(store.kept(), ["A"]);
-        assert!(store.keep(&pack, "b.zip", "3", b"not a zip").is_err());
+        assert!(store.keep(&pack, "b.zip", "3", &new).is_err());
         assert_eq!(store.version("A").as_deref(), Some("2"));
     }
 
