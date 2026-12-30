@@ -9,7 +9,26 @@ use gpui::{
 use std::path::PathBuf;
 use std::time::Duration;
 
-actions!(parasol, [Next, Previous, Close, Find, Back, Forward]);
+actions!(
+    parasol,
+    [
+        Next,
+        Previous,
+        Close,
+        Find,
+        Back,
+        Forward,
+        Up,
+        Down,
+        Left,
+        Right,
+        NextTab,
+        PreviousTab,
+        Refresh,
+        Settings,
+        Quit
+    ]
+);
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
@@ -19,6 +38,19 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-f", Find, None),
         KeyBinding::new("alt-left", Back, None),
         KeyBinding::new("alt-right", Forward, None),
+        KeyBinding::new("up", Up, None),
+        KeyBinding::new("down", Down, None),
+        KeyBinding::new("left", Left, None),
+        KeyBinding::new("right", Right, None),
+        KeyBinding::new("ctrl-tab", NextTab, None),
+        KeyBinding::new("ctrl-pagedown", NextTab, None),
+        KeyBinding::new("ctrl-shift-tab", PreviousTab, None),
+        KeyBinding::new("ctrl-pageup", PreviousTab, None),
+        KeyBinding::new("f5", Refresh, None),
+        KeyBinding::new("ctrl-r", Refresh, None),
+        KeyBinding::new("ctrl-,", Settings, None),
+        KeyBinding::new("ctrl-q", Quit, None),
+        KeyBinding::new("ctrl-w", Quit, None),
     ]);
 }
 

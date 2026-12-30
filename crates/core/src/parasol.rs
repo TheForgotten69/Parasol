@@ -1,6 +1,7 @@
 //! What the interface shows and asks for. Everything here may read the disk or the network, so it
 //! is called off the window's thread.
 
+use crate::base::desktop::{self, Colours};
 use crate::base::dirs::Dirs;
 use crate::base::error::{Error, Result};
 use crate::base::pe::{Api, Arch};
@@ -393,6 +394,11 @@ impl Parasol {
             Launcher::Steam { root, app } => steam::screenshots(root, app),
             _ => Vec::new(),
         }
+    }
+
+    /// The desktop's own colours, as they are now.
+    pub fn desktop_colours(&self) -> Option<Colours> {
+        desktop::colours(&self.dirs.user_config)
     }
 
     pub fn look(&self) -> Look {

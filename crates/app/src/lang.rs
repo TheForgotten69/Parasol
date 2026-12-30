@@ -10,33 +10,31 @@ type Words = HashMap<String, String>;
 pub struct Language {
     pub code: &'static str,
     pub name: &'static str,
-    pub translators: &'static str,
     words: &'static str,
 }
 
 macro_rules! languages {
-    ($($code:literal $name:literal $translators:literal,)*) => {
+    ($($code:literal $name:literal,)*) => {
         /// Those RHI's users translated it to.
         pub const LANGUAGES: &[Language] = &[$(Language {
             code: $code,
             name: $name,
-            translators: $translators,
             words: include_str!(concat!("../assets/languages/", $code, ".json")),
         }),*];
     };
 }
 
 languages![
-    "ar" "العربية" "ds1s1s1",
-    "de" "Deutsch" "Claude",
-    "es" "Español" "Chace2005",
-    "fr" "Français" "Guillaume0398, Ilithy",
-    "mt" "Malti" "RankFTW",
-    "pl" "Polski" "GS",
-    "pt-BR" "Português (Brasil)" "Lagarto",
-    "ru" "Русский" "evstouq",
-    "sco" "Scots" "RankFTW",
-    "zh-CN" "简体中文" "HuaHua-Technophile, Juij, DC1024",
+    "ar" "العربية",
+    "de" "Deutsch",
+    "es" "Español",
+    "fr" "Français",
+    "mt" "Malti",
+    "pl" "Polski",
+    "pt-BR" "Português (Brasil)",
+    "ru" "Русский",
+    "sco" "Scots",
+    "zh-CN" "简体中文",
 ];
 
 thread_local! {

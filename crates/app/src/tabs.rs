@@ -57,7 +57,7 @@ impl Main {
     }
 
     /// The tab shown: the one chosen last, or the first in a game that has not got it.
-    fn tab_of(&self, game: &Game) -> Section {
+    pub(crate) fn tab_of(&self, game: &Game) -> Section {
         let mut tabs = Section::of(game).into_iter();
         let same = tabs.find(|one| one.is_tab() && *one == self.tab);
         same.unwrap_or(Section::Components)

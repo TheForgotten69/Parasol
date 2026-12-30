@@ -8,7 +8,9 @@ Installs [ReShade](https://reshade.me), its shaders and add-ons, [RenoDX](https:
 - **Lists them as you play them**, or by name, time played or platform, with your favourites, the ones with mods and your own collections a click away. Filters combine.
 - **Has two of RHI's layouts**, chosen in the bar above: Spotlight, with covers, a banner and cards, and Tabs, with a plain list and a tab for each section.
 - **Shows a game as RHI does:** its achievements, screenshots and news, when you played it, how long it takes to beat, and what its store says. Each card can be moved, or taken off the page. Your own notes and what Parasol changed in the game have cards too.
-- **Speaks eleven languages** and has nine colour themes, both RHI's.
+- **Fits your desktop:** its font, its file dialogs, and on Plasma and GNOME its dark colours and accent, which change with it. RHI's nine colour themes are there too. The window opens as you left it.
+- **Works from the keyboard:** arrows go through the games, Ctrl+Tab and Ctrl+Shift+Tab through the sections, Alt+Left and Alt+Right back and forward, Ctrl+F searches, F5 checks for updates, Ctrl+, opens the settings and Ctrl+Q quits.
+- **Speaks eleven languages**, by RHI's translators.
 - **Tunes a game in one click:** ReShade, and the RenoDX or Luma mod where there is one. What else a click does, such as OptiScaler or the newest DLSS files, is yours to choose. **HDR on launch** has Proton give a game HDR (`PROTON_ENABLE_HDR`, with Proton's Wayland driver).
 - **Updates everything at once** when newer versions are out, or by itself if you let it.
 - **Sets every game at once:** ReShade's keys, screenshot folder and peak brightness, OptiScaler's key, and the newest DLSS files.

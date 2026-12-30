@@ -244,6 +244,14 @@ pub enum Layout {
     Tabs,
 }
 
+/// A window's size when it is not maximised, and whether it was.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Window {
+    pub width: u16,
+    pub height: u16,
+    pub is_maximised: bool,
+}
+
 /// What the list of games goes by.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Order {
@@ -267,6 +275,8 @@ pub struct Collection {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Look {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window: Option<Window>,
     pub layout: Layout,
     /// Of `Layout::Tabs`: the tab shown last, by its section's name, and how wide the list is.
     #[serde(skip_serializing_if = "Option::is_none")]

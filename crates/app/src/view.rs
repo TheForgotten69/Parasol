@@ -8,17 +8,20 @@ use crate::menus::{Menu, Sub};
 use crate::mods::Cog;
 use crate::panel::Section;
 use crate::settings::{Catches, Page};
-use crate::side::{Fits, Shown, columns_at, measure};
+use crate::side::{Fits, Shown, Way, columns_at, measure};
 use crate::tabs::list_width;
 use crate::theme::{Fonts, Theme};
 use crate::top::{BOTTOM, TOP};
-use crate::widgets::{Back, Button, Close, Find, Forward, Next, Previous};
+use crate::widgets::{
+    self, Back, Button, Close, Down, Find, Forward, Left, Next, NextTab, Previous, PreviousTab,
+    Quit, Refresh, Right, Up,
+};
 use gpui::{
     AppContext, ClipboardItem, Context, Entity, ExternalPaths, FocusHandle, Focusable,
     InteractiveElement, IntoElement, ListAlignment, ListState, MouseButton, MouseMoveEvent,
     MouseUpEvent, NavigationDirection, ParentElement, PathPromptOptions, Pixels, Point, Render,
-    ScrollHandle, StatefulInteractiveElement, Styled, Subscription, Window, deferred, div, point,
-    prelude::FluentBuilder, px,
+    ScrollHandle, StatefulInteractiveElement, Styled, Subscription, Window, WindowBounds, deferred,
+    div, point, prelude::FluentBuilder, px,
 };
 use parasol_core::base::files::plain_name;
 use parasol_core::base::screen::{self, Screen};
@@ -85,6 +88,8 @@ pub struct Main {
     /// The key pressed next is for this.
     pub(crate) catches: Option<Catches>,
     pub(crate) key_box: FocusHandle,
+    /// Of the window itself, which has the keys while nothing in it does.
+    pub(crate) ground: FocusHandle,
     /// Of the desktop, where it lets them be changed.
     pub(crate) screens: Vec<Screen>,
     /// The game pointed at with the right button, where, and whether it runs.
@@ -272,6 +277,7 @@ impl Main {
             at: Page::default(),
             catches: None,
             key_box: cx.focus_handle(),
+            ground: cx.focus_handle().tab_stop(false),
             screens: Vec::new(),
             pointed: None,
             running: Running::default(),
@@ -316,6 +322,8 @@ impl Main {
             update: None,
             _heard: heard,
         };
+        window.focus(&main.ground, cx);
+        Theme::follow(main.parasol.desktop_colours());
         main.show_options(cx);
         main.scan(window, cx);
         main
@@ -334,6 +342,14 @@ impl Main {
             self.refresh(window, cx);
         }
         self.watch(cx);
+        self._heard.extend([
+            cx.observe_window_bounds(window, |main, window, cx| main.keep_window(window, cx)),
+            cx.observe_window_activation(window, |main, window, cx| {
+                if window.is_window_active() {
+                    main.follow_desktop(cx);
+                }
+            }),
+        ]);
         cx.spawn_in(window, async move |main, cx| {
             loop {
                 cx.background_executor()
@@ -460,6 +476,93 @@ impl Main {
             (self.at, section) = (page, Some(Section::Settings));
         }
         self.open_section(section, window, cx);
+    }
+
+    pub(crate) fn turn_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let is_shut = self.open != Some(Section::Settings);
+        self.open_section(is_shut.then_some(Section::Settings), window, cx);
+    }
+
+    /// The section after the one shown, or before it, around the end.
+    fn step_section(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(game) = &self.chosen else {
+            return;
+        };
+        let is_tabs = self.is_tabs();
+        let now = match self.open {
+            None if is_tabs => Some(self.tab_of(game)),
+            open => open,
+        };
+        let mut all = Section::of(game);
+        all.retain(|one| !is_tabs || one.is_tab());
+        let Some(at) = all.iter().position(|one| Some(*one) == now) else {
+            return;
+        };
+        let next = (at as isize + by).rem_euclid(all.len() as isize) as usize;
+        self.pick_section(all[next], window, cx);
+    }
+
+    /// Not in the middle of an install, which the bar below tells of.
+    fn quit(&mut self, window: &mut Window) {
+        if self.busy.is_some() {
+            return;
+        }
+        if let Some((game, text)) = self.unwritten.take() {
+            // The window is gone before anything in the background is done.
+            let _ = self.parasol.choose(&game, |c| c.note = text);
+        }
+        window.remove_window();
+    }
+
+    /// Keeps the window's size once it was left as it is for a moment.
+    fn keep_window(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let (is_maximised, bounds) = match window.window_bounds() {
+            WindowBounds::Windowed(bounds) => (false, bounds),
+            WindowBounds::Maximized(bounds) => (true, bounds),
+            // It is for a while only.
+            WindowBounds::Fullscreen(_) => return,
+        };
+        let now = Some(parasol_core::settings::Window {
+            width: f32::from(bounds.size.width) as u16,
+            height: f32::from(bounds.size.height) as u16,
+            is_maximised,
+        });
+        if self.look.window == now {
+            return;
+        }
+        self.look.window = now;
+        cx.spawn(async move |main, cx| {
+            cx.background_executor().timer(NOTED).await;
+            let _ = main.update(cx, |main, cx| {
+                if main.look.window == now {
+                    main.keep(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// Takes the desktop's colours again: they may have been changed while another window was used.
+    fn follow_desktop(&self, cx: &mut Context<Self>) {
+        let parasol = self.parasol.clone();
+        let asked = cx.background_spawn(async move { parasol.desktop_colours() });
+        cx.spawn(async move |main, cx| {
+            let colours = asked.await;
+            let _ = main.update(cx, |main, cx| {
+                if Theme::follow(colours) {
+                    main.show_options(cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    /// How many covers are side by side in a window so wide, and how wide the list is.
+    pub(crate) fn side_size(&self, width: f32) -> (usize, f32) {
+        match self.look.layout {
+            Layout::Spotlight => measure(self.look.columns, self.look.covers, width),
+            Layout::Tabs => (1, list_width(self.look.list_width, width)),
+        }
     }
 
     pub(crate) fn open_section(
@@ -613,6 +716,7 @@ impl Main {
         self.fields
             .name
             .update(cx, |field, cx| field.set(&game.name, window, cx));
+        window.set_window_title(&format!("{} — Parasol", game.name));
         self.chosen = Some(game);
         self.read_status(window, cx);
         cx.notify();
@@ -1308,14 +1412,17 @@ impl Main {
 impl Render for Main {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.leave_trail();
+        // What had the keys may be gone from the window by the next frame.
+        cx.on_next_frame(window, |main, window, cx| {
+            if !main.ground.contains_focused(window, cx) {
+                window.focus(&main.ground, cx);
+            }
+        });
         let t = Theme::now();
         let window = window.viewport_size();
         let (width, height) = (f32::from(window.width), f32::from(window.height));
         let is_settings = self.open == Some(Section::Settings);
-        let side = match self.look.layout {
-            Layout::Spotlight => measure(self.look.columns, self.look.covers, width),
-            Layout::Tabs => (1, list_width(self.look.list_width, width)),
-        };
+        let side = self.side_size(width);
         // What the bars leave; one of those told of now and then takes its part of it.
         let bars = [
             self.is_editing && !is_settings,
@@ -1327,6 +1434,7 @@ impl Render for Main {
         let is_open = self.menu.is_some();
         let update = self.update.as_ref().map(|u| u.version.clone());
         div()
+            .track_focus(&self.ground)
             .size_full()
             .flex()
             .flex_col()
@@ -1351,6 +1459,25 @@ impl Render for Main {
             }))
             .on_action(cx.listener(|main, _: &Back, window, cx| main.step(-1, window, cx)))
             .on_action(cx.listener(|main, _: &Forward, window, cx| main.step(1, window, cx)))
+            .on_action(cx.listener(|main, _: &Up, window, cx| main.walk(Way::Up, window, cx)))
+            .on_action(cx.listener(|main, _: &Down, window, cx| main.walk(Way::Down, window, cx)))
+            .on_action(cx.listener(|main, _: &Left, window, cx| main.walk(Way::Left, window, cx)))
+            .on_action(cx.listener(|main, _: &Right, window, cx| main.walk(Way::Right, window, cx)))
+            .on_action(cx.listener(|main, _: &NextTab, window, cx| {
+                main.step_section(1, window, cx);
+            }))
+            .on_action(cx.listener(|main, _: &PreviousTab, window, cx| {
+                main.step_section(-1, window, cx);
+            }))
+            .on_action(cx.listener(|main, _: &Refresh, window, cx| {
+                if main.busy.is_none() {
+                    main.refresh(window, cx);
+                }
+            }))
+            .on_action(cx.listener(|main, _: &widgets::Settings, window, cx| {
+                main.turn_settings(window, cx);
+            }))
+            .on_action(cx.listener(|main, _: &Quit, window, _| main.quit(window)))
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),
                 cx.listener(|main, _, window, cx| main.step(-1, window, cx)),
@@ -1635,6 +1762,68 @@ mod tests {
         click(&mut cx, "Tabs");
         click(&mut cx, "Spotlight");
         assert!(!main.read_with(&cx, |main, _| main.is_tabs()));
+    }
+
+    #[gpui::test]
+    fn the_keys_go_through_games_and_sections_in_both_layouts(cx: &mut TestAppContext) {
+        let home = tempfile::tempdir().unwrap();
+        let window = window(cx, home.path());
+        for name in ["Alpha", "Beta", "Gamma"] {
+            let program = home.path().join(name).join("game.exe");
+            std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+            std::fs::write(&program, "").unwrap();
+            let add = |main: &mut Main, window: &mut Window, cx: &mut Context<Main>| {
+                main.parasol.add(&program).unwrap();
+                main.scan(window, cx);
+            };
+            window.update(cx, add).unwrap();
+            cx.run_until_parked();
+        }
+        let main = window.root(cx).unwrap();
+        let mut cx = gpui::VisualTestContext::from_window(window.into(), cx);
+        for layout in [Layout::Spotlight, Layout::Tabs] {
+            main.update_in(&mut cx, |main, window, cx| {
+                main.keep_look(cx, |look| (look.order, look.layout) = (Order::Name, layout));
+                main.show("Alpha", window, cx);
+            });
+            cx.run_until_parked();
+            let name = |cx: &gpui::VisualTestContext| {
+                main.read_with(cx, |main, _| main.chosen.as_ref().unwrap().name.clone())
+            };
+            let (next, back) = match layout {
+                Layout::Spotlight => ("right", "left"),
+                Layout::Tabs => ("down", "up"),
+            };
+            cx.simulate_keystrokes(next);
+            assert_eq!(name(&cx), "Beta", "{layout:?}");
+            cx.simulate_keystrokes(&format!("{next} {back} {back}"));
+            assert_eq!(name(&cx), "Alpha", "{layout:?}");
+            main.update_in(&mut cx, |main, window, cx| {
+                main.open_section(Some(Section::Extras), window, cx);
+            });
+            cx.simulate_keystrokes("ctrl-tab");
+            let shown = main.read_with(&cx, |main, _| (main.open, main.tab));
+            match layout {
+                Layout::Spotlight => assert_eq!(shown.0, Some(Section::Dlss)),
+                Layout::Tabs => assert_eq!(shown, (None, Section::Dlss)),
+            }
+            // What is typed in is not walked through.
+            cx.simulate_keystrokes("escape ctrl-f up right left");
+            assert_eq!(name(&cx), "Alpha", "{layout:?}");
+            // Down leaves the search for the first it found.
+            cx.simulate_input("gam");
+            cx.simulate_keystrokes("down");
+            assert_eq!(name(&cx), "Gamma", "{layout:?}");
+            main.update_in(&mut cx, |main, window, cx| {
+                main.search
+                    .update(cx, |field, cx| field.set("", window, cx));
+            });
+            cx.simulate_keystrokes("ctrl-,");
+            let open = main.read_with(&cx, |main, _| main.open);
+            assert_eq!(open, Some(Section::Settings));
+            cx.simulate_keystrokes("ctrl-,");
+            main.update_in(&mut cx, |main, window, cx| window.focus(&main.ground, cx));
+        }
     }
 
     #[gpui::test]

@@ -44,12 +44,22 @@ pub fn run(parasol: Parasol) {
             let screen = cx
                 .primary_display()
                 .or_else(|| cx.displays().into_iter().next());
-            let room = screen.map(|screen| screen.bounds().size.map(|side| side * 0.9));
+            let room = screen.as_ref();
+            let room = room.map(|screen| screen.bounds().size.map(|side| side * 0.9));
             let room = room.unwrap_or_default().max(&size(px(1440.), px(900.)));
-            let bounds = Bounds::centered(None, room, cx);
+            // As it was left, on a screen that may be smaller by now.
+            let left = parasol.look().window;
+            let sides = left.map(|one| size(px(one.width.into()), px(one.height.into())));
+            let screen = screen.map_or(room, |screen| screen.bounds().size);
+            let sides = sides.map_or(room, |sides| sides.min(&screen));
+            let bounds = Bounds::centered(None, sides, cx);
+            let bounds = match left.is_some_and(|one| one.is_maximised) {
+                true => WindowBounds::Maximized(bounds),
+                false => WindowBounds::Windowed(bounds),
+            };
             let opened = cx.open_window(
                 WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    window_bounds: Some(bounds),
                     window_min_size: Some(size(px(960.), px(600.))),
                     titlebar: Some(TitlebarOptions {
                         title: Some("Parasol".into()),

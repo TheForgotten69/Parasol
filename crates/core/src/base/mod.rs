@@ -1,4 +1,5 @@
 pub mod archive;
+pub mod desktop;
 pub mod dirs;
 pub mod elf;
 pub mod error;

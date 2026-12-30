@@ -9,9 +9,9 @@ use crate::widgets::{
     Button, Tip, dim, ghost, menu_item, menu_rule, menu_title, picture, pill, segment, thumb,
 };
 use gpui::{
-    AnyElement, AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton,
-    ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, div, list,
-    prelude::FluentBuilder, px,
+    AnyElement, AppContext, Context, Div, Focusable, FontWeight, InteractiveElement, IntoElement,
+    MouseButton, ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, Window, div,
+    list, prelude::FluentBuilder, px,
 };
 use jiff::ZonedDateTime;
 use parasol_core::games::{Game, Kind};
@@ -194,7 +194,82 @@ fn rows(mut games: Vec<Arc<Game>>, order: Order, search: &str, columns: usize) -
     }
 }
 
+/// Which way an arrow key goes in the list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    Up,
+    Down,
+    Left,
+    Right,
+}
+
+/// The place one step from `at` in rows of these lengths, a row's and one in it.
+fn step(rows: &[usize], (row, nth): (usize, usize), way: Way) -> (usize, usize) {
+    match way {
+        Way::Left if nth > 0 => (row, nth - 1),
+        Way::Left if row > 0 => (row - 1, rows[row - 1] - 1),
+        Way::Right if nth + 1 < rows[row] => (row, nth + 1),
+        Way::Right if row + 1 < rows.len() => (row + 1, 0),
+        Way::Up if row > 0 => (row - 1, nth.min(rows[row - 1] - 1)),
+        Way::Down if row + 1 < rows.len() => (row + 1, nth.min(rows[row + 1] - 1)),
+        _ => (row, nth),
+    }
+}
+
 impl Main {
+    /// The rows of the list as they are shown, `columns` covers in each.
+    fn rows(&self, columns: usize, cx: &Context<Self>) -> Vec<Row> {
+        let search = self.search.read(cx).text(cx).trim().to_lowercase();
+        let mut rows = rows(self.listed(cx), self.look.order, &search, columns);
+        if self.is_tabs() {
+            // There the order goes without titles.
+            rows.retain(|row| matches!(row, Row::Covers(_)));
+        }
+        rows
+    }
+
+    /// Chooses the game one step from the chosen one; what lies over the list keeps the keys.
+    pub(crate) fn walk(&mut self, way: Way, window: &mut Window, cx: &mut Context<Self>) {
+        if self.open.is_some() || self.menu.is_some() || self.is_editing {
+            return;
+        }
+        // Keys in a text box are its own, but down goes from the search to what it found.
+        let is_typing = window
+            .context_stack()
+            .iter()
+            .any(|one| one.contains("Field"));
+        let search = self.search.read(cx).focus_handle(cx);
+        if is_typing && !(way == Way::Down && search.contains_focused(window, cx)) {
+            return;
+        }
+        let columns = self.side_size(window.viewport_size().width.into()).0;
+        let rows = self.rows(columns, cx);
+        let games: Vec<(usize, &Vec<Arc<Game>>)> = rows
+            .iter()
+            .enumerate()
+            .filter_map(|(nth, row)| match row {
+                Row::Covers(games) => Some((nth, games)),
+                Row::Title(_) => None,
+            })
+            .collect();
+        let chosen = self.chosen.as_ref().map(|game| &game.id);
+        let at = games.iter().enumerate().find_map(|(row, (_, games))| {
+            let nth = games.iter().position(|game| Some(&game.id) == chosen)?;
+            Some((row, nth))
+        });
+        let lengths: Vec<usize> = games.iter().map(|(_, games)| games.len()).collect();
+        // One that is not in the list any more is left for the first that is.
+        let at = at.filter(|_| !is_typing);
+        let (row, nth) = at.map_or((0, 0), |at| step(&lengths, at, way));
+        let Some((line, games)) = games.get(row) else {
+            return;
+        };
+        self.list.scroll_to_reveal_item(*line);
+        // The ring would stay on the one clicked last.
+        window.focus(&self.ground, cx);
+        self.pick_game(games[nth].clone(), window, cx);
+    }
+
     pub(crate) fn listed(&self, cx: &Context<Self>) -> Vec<Arc<Game>> {
         let text = self.search.read(cx).text(cx).to_lowercase();
         let collection = self.collection.as_deref();
@@ -247,8 +322,7 @@ impl Main {
         (columns, width): (usize, f32),
         cx: &mut Context<Self>,
     ) -> Div {
-        let listed = self.listed(cx);
-        let number = listed.len();
+        let number = self.listed(cx).len();
         let search = self.search.read(cx).text(cx).trim().to_lowercase();
         let group = self.collection.as_deref();
         let group = group.and_then(|name| self.group(name));
@@ -297,11 +371,7 @@ impl Main {
                 .pt(px(18.))
                 .children(ghosts)
         }));
-        let mut rows = rows(listed, self.look.order, &search, columns);
-        if is_tabs {
-            // There the order goes without titles.
-            rows.retain(|row| matches!(row, Row::Covers(_)));
-        }
+        let rows = self.rows(columns, cx);
         let layout = self.look.layout as usize;
         let mut shape: Vec<usize> = vec![columns, self.look.covers as usize, layout];
         shape.extend(rows.iter().map(|row| match row {
@@ -781,6 +851,18 @@ mod tests {
         assert_eq!(at("2026-03-03T10:00:00Z"), "Played this month");
         assert_eq!(at("2026-02-01T10:00:00Z"), "Played earlier");
         assert_eq!(when(None, &now), "Never played");
+    }
+
+    #[test]
+    fn the_arrows_go_through_rows_of_any_length() {
+        let rows = [3, 1, 2];
+        let go = |at, way| step(&rows, at, way);
+        assert_eq!(go((0, 2), Way::Right), (1, 0));
+        assert_eq!(go((1, 0), Way::Left), (0, 2));
+        assert_eq!(go((0, 2), Way::Down), (1, 0));
+        assert_eq!(go((2, 1), Way::Up), (1, 0));
+        assert_eq!(go((0, 1), Way::Up), (0, 1));
+        assert_eq!(go((2, 1), Way::Right), (2, 1));
     }
 
     #[test]

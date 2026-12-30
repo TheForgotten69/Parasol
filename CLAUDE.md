@@ -18,5 +18,7 @@ Rust core (`crates/core`, no UI) and a gpui-fast app (`crates/app`). Logic and i
 - The window has two of RHI's layouts, chosen in the bar above (`Look::layout`): Spotlight, the usual one, and Tabs (`tabs.rs`). Both show the same sections: in Spotlight they open in the panel (`Main::open`), in Tabs on the page (`Main::tab`), and `open_section` tells which.
 - Sizes and colours come from RHI's `TabsTheme.cs` and `DetailLayoutHost*.cs` (`theme.rs`, `page.rs`, `panel.rs`, `tabs.rs`), dark only; its other themes are made in `theme.rs`. An icon is a file in `crates/app/assets/icons`, named in `assets.rs`.
 - What is shown beside a game's mods (`cards.rs`, `about`, `achievements`, `sessions`, `beat`) is only ever read: Steam's files here, its public addresses, and RHI's list. A card says so when it has nothing.
-- Text is in the desktop's own font (`theme.rs`), never one built in.
+- Text is in the desktop's own font (`theme.rs`), never one built in. The colours are the desktop's too unless a theme is chosen (`base::desktop`), RHI's where it tells none or is light.
+- The window itself holds the focus when nothing in it does (`Main::ground`): with none, gpui sends keys nowhere.
+- Nothing the window observes by itself (its size, the desktop's colours) starts in `Main::new`, only in `start_refresh`: `just shot` runs on the real home and must write nothing there.
 - Checks: `just ready`. `just test-downloads` installs every component for real in a scratch home; run it after changing a download or an archive reader. `just shot out.png Kenshi 1280x840 Shaders "" "" Tabs` draws the window to a file, with a section or a menu (`Launch`) open, then a theme, a language and a layout; RHI's own picture of itself is 3440x1369.

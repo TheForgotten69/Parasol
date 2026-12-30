@@ -1,4 +1,5 @@
 use gpui::{App, Global, Hsla, SharedString, rgb};
+use parasol_core::base::desktop::Colours;
 use std::cell::Cell;
 
 /// gpui takes a family's own name only; `monospace` is fontconfig's to answer.
@@ -117,6 +118,7 @@ pub struct Theme {
 
 thread_local! {
     static NOW: Cell<Theme> = Cell::new(Theme::usual());
+    static DESKTOP: Cell<Option<Colours>> = const { Cell::new(None) };
 }
 
 /// One of RHI's themes (its `ThemePalette.cs`).
@@ -152,7 +154,7 @@ const fn preset(name: &'static str, of: [u32; 11]) -> Preset {
     }
 }
 
-/// The name of the colours used when none are chosen.
+/// RHI's own colours, which are used too where the desktop does not tell its.
 pub const USUAL: &str = "Default";
 
 #[rustfmt::skip]
@@ -174,6 +176,26 @@ fn mix(from: u32, to: u32, share: f32) -> u32 {
         ((from + (to - from) * share).round() as u32) << shift
     };
     part(16) | part(8) | part(0)
+}
+
+impl From<&Colours> for Preset {
+    fn from(of: &Colours) -> Self {
+        Self {
+            name: "System",
+            ground: of.ground,
+            panel: of.panel,
+            line: mix(of.panel, of.ink, 0.12),
+            dim: of.dim,
+            ink: of.ink,
+            accent: of.accent,
+            button: mix(of.accent, of.ink, 0.35),
+            good: of.good,
+            // No desktop has a colour for it.
+            update: 0xB898E8,
+            warn: of.warn,
+            bad: of.bad,
+        }
+    }
 }
 
 impl From<&Preset> for Theme {
@@ -245,10 +267,20 @@ impl Theme {
         NOW.get()
     }
 
-    /// Shows these colours from now on; the usual ones when none.
+    /// Shows these colours from now on; the desktop's when none, or none there are.
     pub fn choose(name: Option<&str>) {
-        let preset = name.and_then(|name| PRESETS.iter().find(|one| one.name == name));
-        NOW.set(preset.map_or_else(Self::usual, Self::from));
+        let named = name.and_then(|name| PRESETS.iter().find(|one| one.name == name));
+        let desktop = DESKTOP.get().filter(|_| name != Some(USUAL));
+        NOW.set(match (named, desktop) {
+            (Some(preset), _) => Self::from(preset),
+            (None, Some(desktop)) => Self::from(&Preset::from(&desktop)),
+            (None, None) => Self::usual(),
+        });
+    }
+
+    /// What the desktop's colours are now, for the next `choose`; tells whether they changed.
+    pub fn follow(desktop: Option<Colours>) -> bool {
+        DESKTOP.replace(desktop) != desktop
     }
 
     fn shaded(self) -> Self {

@@ -139,6 +139,10 @@ impl Main {
                     l("Check for updates and rescan your games."),
                 )
                 .in_bar()
+                .tip(format!(
+                    "{}\nF5",
+                    l("Check for updates and rescan your games.")
+                ))
                 .enabled(idle)
                 .on_click(cx.listener(|main, _, window, cx| main.refresh(window, cx))),
             )
@@ -148,11 +152,9 @@ impl Main {
             .child(
                 Button::icon("settings", "gear", l("Settings"))
                     .in_bar()
+                    .tip(format!("{}\nCtrl+,", l("Settings")))
                     .chosen(self.open == Some(Section::Settings))
-                    .on_click(cx.listener(|main, _, window, cx| {
-                        let next = main.open != Some(Section::Settings);
-                        main.open_section(next.then_some(Section::Settings), window, cx);
-                    })),
+                    .on_click(cx.listener(|main, _, window, cx| main.turn_settings(window, cx))),
             )
     }
 

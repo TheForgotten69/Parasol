@@ -470,12 +470,13 @@ impl Main {
 
     fn appearance(&self, t: &Theme, cx: &mut Context<Self>) -> Vec<Sheet> {
         let now = self.options.theme.as_deref();
-        let is_usual = PRESETS.iter().all(|one| Some(one.name) != now);
+        let names = std::iter::once(USUAL).chain(PRESETS.iter().map(|one| one.name));
+        let named = names.clone().any(|name| Some(name) == now);
         let mut themes: Vec<(String, bool, Chosen)> =
-            vec![(l(USUAL).into(), is_usual, on(|o| o.theme = None))];
-        themes.extend(PRESETS.iter().map(|one| {
-            let choose = on(|o| o.theme = Some(one.name.into()));
-            (l(one.name).to_string(), now == Some(one.name), choose)
+            vec![(l("System").into(), !named, on(|o| o.theme = None))];
+        themes.extend(names.map(|name| {
+            let choose = on(|o| o.theme = Some(name.into()));
+            (l(name).to_string(), now == Some(name), choose)
         }));
         let sizes = [
             (Covers::Small, l("Small")),
@@ -501,7 +502,7 @@ impl Main {
         ));
         let theme = Line::new(
             l("Theme"),
-            l("Parasol's colours. Changes show straight away."),
+            l("System uses the colours of your desktop."),
             self.choices(t, "theme", themes, cx),
         );
         let layouts = LAYOUTS.map(|(layout, name, _)| {
@@ -1389,7 +1390,7 @@ fn credits() -> Sheet {
             "https://github.com/RankFTW/ReLimiter",
         ),
     ];
-    let mut lines: Vec<Line> = works
+    let lines = works
         .into_iter()
         .map(|(name, by, url)| {
             let page = link(name, Some("link"), url.trim_start_matches("https://"), {
@@ -1398,14 +1399,7 @@ fn credits() -> Sheet {
             Line::new(name, by, page)
         })
         .collect();
-    let translators = LANGUAGES
-        .iter()
-        .map(|one| format!("{}: {}", one.name, one.translators));
-    let translators: Vec<_> = translators.collect();
-    lines.push(Line::told(
-        l("Translations, from RHI"),
-        translators.join("  ·  "),
-    ));
+
     let about =
         l("This app would not exist without the work of the following people and projects.");
     sheet(l("Credits & Acknowledgements"), about, lines)
