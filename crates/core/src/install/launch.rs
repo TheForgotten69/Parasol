@@ -1,0 +1,428 @@
+//! Steam's launch options: a shell command with `%command%` where the game goes. Only the
+//! variables Parasol owns are changed, and a line it cannot read for certain is refused.
+
+use crate::base::error::{Error, Result};
+use std::ops::Range;
+
+const COMMAND: &str = "%command%";
+const OVERRIDES: &str = "WINEDLLOVERRIDES";
+pub const ENABLE: &str = "RESHADE_ENABLE";
+const DISABLE: &str = "DISABLE_RESHADE";
+pub const PROFILE: &str = "RESHADE_PROFILE";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Native {
+    /// Windows' ReShade is installed: both must never load.
+    Never,
+    Leave,
+    Off,
+    On(Option<String>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Wanted {
+    /// Without `.dll`: Wine takes its own of these unless told otherwise.
+    pub dlls: Vec<String>,
+    pub native: Native,
+}
+
+#[derive(Debug)]
+struct Word {
+    at: Range<usize>,
+    raw: String,
+    /// Without its quotes; none when the shell would work it out while running.
+    value: Option<String>,
+}
+
+fn words(line: &str) -> Result<Vec<Word>> {
+    let refused = |what: &str| Err(Error::refused(format!("The launch options {what}")));
+    let mut out = Vec::new();
+    let mut chars = line.char_indices().peekable();
+    while let Some(&(start, c)) = chars.peek() {
+        if c.is_whitespace() {
+            chars.next();
+            continue;
+        }
+        let (mut value, mut fixed, mut quote) = (String::new(), true, None);
+        let mut end = start;
+        while let Some(&(at, c)) = chars.peek() {
+            if quote.is_none() && c.is_whitespace() {
+                break;
+            }
+            chars.next();
+            end = at + c.len_utf8();
+            match (quote, c) {
+                (None, '\'' | '"') => quote = Some(c),
+                (Some(open), c) if open == c => quote = None,
+                (None | Some('"'), '\\') => match chars.next() {
+                    Some((at, c)) => {
+                        end = at + c.len_utf8();
+                        value.push(c);
+                    }
+                    None => return refused("end in the middle of a word"),
+                },
+                (None | Some('"'), '$' | '`') => {
+                    fixed = false;
+                    value.push(c);
+                }
+                (None, ';' | '|' | '&' | '<' | '>' | '(' | ')') => {
+                    return refused("run several commands; change them by hand");
+                }
+                (_, c) => value.push(c),
+            }
+        }
+        if quote.is_some() {
+            return refused("have a quote that is not closed");
+        }
+        out.push(Word {
+            at: start..end,
+            raw: line[start..end].to_string(),
+            value: fixed.then_some(value),
+        });
+    }
+    Ok(out)
+}
+
+fn assigned(word: &str) -> Option<&str> {
+    let (name, _) = word.split_once('=')?;
+    let mut chars = name.chars();
+    let starts = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+    (starts && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')).then_some(name)
+}
+
+fn quoted(value: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "_-./:=,@+".contains(c);
+    match value.chars().all(plain) {
+        true => value.to_string(),
+        false => format!("'{}'", value.replace('\'', r"'\''")),
+    }
+}
+
+/// A line whose variables can be changed: `%command%` once, and nothing that clears them.
+fn checked(line: &str) -> Result<String> {
+    let line = line.trim();
+    if line.contains(['\n', '\r']) {
+        return Err(Error::refused("The launch options are on several lines"));
+    }
+    let found = words(line)?;
+    let line = match found.iter().filter(|w| w.raw == COMMAND).count() {
+        1 if line.matches(COMMAND).count() == 1 => line.to_string(),
+        0 if found.is_empty() => COMMAND.to_string(),
+        // Steam also takes the game's arguments alone.
+        0 if found[0].raw.starts_with(['-', '+']) && !line.contains(COMMAND) => {
+            format!("{COMMAND} {line}")
+        }
+        _ => {
+            return Err(Error::refused(
+                "The launch options need %command% once, where the game's own command goes",
+            ));
+        }
+    };
+    let cleared = words(&line)?
+        .iter()
+        .take_while(|w| w.raw != COMMAND)
+        .any(|w| matches!(w.raw.as_str(), "-i" | "--ignore-environment"));
+    match cleared {
+        true => Err(Error::refused(
+            "The launch options clear the environment; change them by hand",
+        )),
+        false => Ok(line),
+    }
+}
+
+/// The variable's place among those set before the command starts. One set elsewhere, or twice,
+/// is refused: which of them the game would see depends on the programs between.
+fn variable(line: &str, name: &str) -> Result<Option<Word>> {
+    let mut found = Vec::new();
+    let mut leading = true;
+    for word in words(line)? {
+        leading &= assigned(&word.raw).is_some();
+        if assigned(&word.raw) == Some(name) {
+            found.push((word, leading));
+        }
+    }
+    let mut found = found.into_iter();
+    match (found.next(), found.next()) {
+        (None, _) => Ok(None),
+        (Some((word, true)), None) => Ok(Some(word)),
+        _ => Err(Error::refused(format!(
+            "{name} is set twice or after another program in the launch options; change it by hand"
+        ))),
+    }
+}
+
+fn value(line: &str, name: &str) -> Result<Option<String>> {
+    let Some(word) = variable(line, name)? else {
+        return Ok(None);
+    };
+    match word.value {
+        Some(value) => Ok(value.split_once('=').map(|(_, v)| v.to_string())),
+        None => Err(Error::refused(format!(
+            "{name} is worked out by the shell in the launch options; change it by hand"
+        ))),
+    }
+}
+
+fn set(line: &str, name: &str, value: Option<&str>) -> Result<String> {
+    let word = variable(line, name)?;
+    let mut out = line.to_string();
+    match (word, value) {
+        (Some(word), Some(value)) => {
+            out.replace_range(word.at, &format!("{name}={}", quoted(value)));
+        }
+        (Some(word), None) => {
+            let rest = &line[word.at.end..];
+            let gap = rest.len() - rest.trim_start().len();
+            out.replace_range(word.at.start..word.at.end + gap, "");
+        }
+        (None, Some(value)) => out = format!("{name}={} {line}", quoted(value)),
+        (None, None) => {}
+    }
+    Ok(out)
+}
+
+/// `a,b=n;c=` as Wine reads it, in order.
+fn overrides(value: &str) -> Vec<(String, String)> {
+    value
+        .split(';')
+        .filter(|entry| !entry.trim().is_empty())
+        .flat_map(|entry| {
+            let (names, how) = entry.split_once('=').unwrap_or((entry, ""));
+            let how = how.trim().to_string();
+            names
+                .split(',')
+                .map(move |name| (name.trim().to_string(), how.clone()))
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+const NATIVE_FIRST: &str = "n,b";
+
+fn bare(name: &str) -> &str {
+    name.strip_suffix(".dll").unwrap_or(name)
+}
+
+/// The line with what is `wanted`, and the DLLs in it that Parasol added: those of `added` that
+/// are wanted no more are taken out, and the user's own stay.
+pub fn apply(line: &str, added: &[String], wanted: &Wanted) -> Result<(String, Vec<String>)> {
+    let mut out = checked(line)?;
+    let before = value(&out, OVERRIDES)?;
+    let mut entries = overrides(before.as_deref().unwrap_or_default());
+    let is = |name: &str, dll: &str| bare(name).eq_ignore_ascii_case(dll);
+    let ours = |dll: &str| added.iter().any(|a| a.eq_ignore_ascii_case(dll));
+    let is_wanted = |name: &str| wanted.dlls.iter().any(|dll| is(name, dll));
+    entries.retain(|(name, how)| !(ours(bare(name)) && how == NATIVE_FIRST && !is_wanted(name)));
+    let mut now_added = Vec::new();
+    for dll in &wanted.dlls {
+        match entries.iter_mut().find(|(name, _)| is(name, dll)) {
+            Some((_, how)) if how.starts_with('n') => {
+                if ours(dll) {
+                    now_added.push(dll.clone());
+                }
+            }
+            Some((_, how)) => {
+                *how = NATIVE_FIRST.into();
+                now_added.push(dll.clone());
+            }
+            None => {
+                entries.push((dll.clone(), NATIVE_FIRST.into()));
+                now_added.push(dll.clone());
+            }
+        }
+    }
+    if entries != overrides(before.as_deref().unwrap_or_default()) {
+        let entries: Vec<_> = entries
+            .iter()
+            .map(|(n, how)| format!("{n}={how}"))
+            .collect();
+        let joined = entries.join(";");
+        out = set(&out, OVERRIDES, (!joined.is_empty()).then_some(&joined))?;
+    }
+    out = with_native(out, &wanted.native)?;
+    if out == COMMAND {
+        out.clear();
+    }
+    // Nothing of ours to say: the line stays as the user wrote it.
+    if checked(line)? == checked(&out)? {
+        out = line.to_string();
+    }
+    Ok((out, now_added))
+}
+
+fn with_native(line: String, native: &Native) -> Result<String> {
+    let on = value(&line, ENABLE)?.is_some_and(|v| v == "1");
+    match native {
+        Native::Leave => Ok(line),
+        Native::Never if on => Err(Error::refused(
+            "The launch options switch the native ReShade on (RESHADE_ENABLE=1). Take that out \
+             first: it must not load together with the Windows ReShade",
+        )),
+        Native::Never => Ok(line),
+        Native::Off => set(&set(&line, ENABLE, None)?, PROFILE, None),
+        Native::On(_) if value(&line, DISABLE)?.is_some() => Err(Error::refused(
+            "The launch options set DISABLE_RESHADE, which wins over RESHADE_ENABLE",
+        )),
+        Native::On(profile) => {
+            let loads = overrides(&value(&line, OVERRIDES)?.unwrap_or_default());
+            let windows = ["dxgi", "d3d9", "opengl32"];
+            if loads
+                .iter()
+                .any(|(name, how)| how.starts_with('n') && windows.contains(&bare(name)))
+            {
+                return Err(Error::refused(
+                    "The launch options load a Windows ReShade (WINEDLLOVERRIDES), which must not \
+                     load together with the native one",
+                ));
+            }
+            let line = set(&line, PROFILE, profile.as_deref())?;
+            set(&line, ENABLE, Some("1"))
+        }
+    }
+}
+
+/// Whether the line switches the native ReShade on.
+pub fn has_native(line: &str) -> bool {
+    value(line, ENABLE).is_ok_and(|v| v.as_deref() == Some("1"))
+}
+
+/// The variables alone, for a launcher that has a list of them rather than a command.
+pub fn variables(wanted: &Wanted) -> Result<Vec<(String, String)>> {
+    let (line, _) = apply("", &[], wanted)?;
+    Ok(words(&line)?
+        .into_iter()
+        .filter_map(|word| {
+            let (name, value) = word
+                .value?
+                .split_once('=')
+                .map(|(n, v)| (n.into(), v.into()))?;
+            Some((name, value))
+        })
+        .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn wanted(dlls: &[&str], native: Native) -> Wanted {
+        Wanted {
+            dlls: dlls.iter().map(ToString::to_string).collect(),
+            native,
+        }
+    }
+
+    fn with(line: &str, dlls: &[&str]) -> String {
+        apply(line, &[], &wanted(dlls, Native::Never)).unwrap().0
+    }
+
+    #[test]
+    fn dlls_are_merged_with_the_users() {
+        assert_eq!(with("", &["dxgi"]), "WINEDLLOVERRIDES=dxgi=n,b %command%");
+        assert_eq!(
+            with("gamemoderun %command% -dx12", &["dxgi", "d3dcompiler_47"]),
+            "WINEDLLOVERRIDES='dxgi=n,b;d3dcompiler_47=n,b' gamemoderun %command% -dx12"
+        );
+        assert_eq!(
+            with(
+                "A=1 WINEDLLOVERRIDES=\"dinput8=n,b;dxgi=b\" %command%",
+                &["dxgi"]
+            ),
+            "A=1 WINEDLLOVERRIDES='dinput8=n,b;dxgi=n,b' %command%"
+        );
+        assert_eq!(
+            with("-windowed", &["dxgi"]),
+            "WINEDLLOVERRIDES=dxgi=n,b %command% -windowed"
+        );
+    }
+
+    #[test]
+    fn applying_twice_changes_nothing() {
+        for line in [
+            "",
+            "-w",
+            "A='x y'  WINEDLLOVERRIDES=winmm=n,b mangohud %command%",
+        ] {
+            let want = wanted(&["dxgi", "winmm"], Native::Never);
+            let (once, added) = apply(line, &[], &want).unwrap();
+            assert_eq!(apply(&once, &added, &want).unwrap(), (once, added));
+        }
+    }
+
+    #[test]
+    fn only_what_was_added_is_taken_out() {
+        let line = "WINEDLLOVERRIDES=winmm=n,b %command%";
+        let (on, added) = apply(line, &[], &wanted(&["dxgi", "winmm"], Native::Never)).unwrap();
+        assert_eq!(added, ["dxgi"]);
+        let off = apply(&on, &added, &wanted(&[], Native::Leave)).unwrap();
+        assert_eq!(off, (line.to_string(), vec![]));
+        let (on, added) = apply("", &[], &wanted(&["dxgi"], Native::Never)).unwrap();
+        assert_eq!(
+            apply(&on, &added, &wanted(&[], Native::Leave)).unwrap().0,
+            ""
+        );
+    }
+
+    #[test]
+    fn the_native_layer_is_switched_on_and_off() {
+        let on = |line: &str, profile: Option<&str>| {
+            apply(
+                line,
+                &[],
+                &wanted(&[], Native::On(profile.map(String::from))),
+            )
+        };
+        assert_eq!(on("", None).unwrap().0, "RESHADE_ENABLE=1 %command%");
+        let (line, _) = on("mangohud %command%", Some("Elden Ring")).unwrap();
+        assert_eq!(
+            line,
+            "RESHADE_ENABLE=1 RESHADE_PROFILE='Elden Ring' mangohud %command%"
+        );
+        assert!(has_native(&line));
+        let off = apply(&line, &[], &wanted(&[], Native::Off)).unwrap().0;
+        assert_eq!(off, "mangohud %command%");
+    }
+
+    #[test]
+    fn both_reshades_are_never_on_together() {
+        let native = "RESHADE_ENABLE=1 %command%";
+        assert!(apply(native, &[], &wanted(&["dxgi"], Native::Never)).is_err());
+        assert!(apply(native, &[], &wanted(&["dxgi"], Native::Leave)).is_ok());
+        let windows = "WINEDLLOVERRIDES=dxgi=n,b %command%";
+        assert!(apply(windows, &[], &wanted(&[], Native::On(None))).is_err());
+        let off = "DISABLE_RESHADE=1 %command%";
+        assert!(apply(off, &[], &wanted(&[], Native::On(None))).is_err());
+    }
+
+    #[test]
+    fn a_line_that_is_not_certain_is_refused() {
+        for line in [
+            "echo hi; %command%",
+            "%command% %command%",
+            "mangohud",
+            "WINEDLLOVERRIDES=$X %command%",
+            "WINEDLLOVERRIDES=a=n WINEDLLOVERRIDES=b=n %command%",
+            "mangohud WINEDLLOVERRIDES=a=n %command%",
+            "env -i %command%",
+            "'%command%",
+            "a\n%command%",
+        ] {
+            assert!(
+                apply(line, &[], &wanted(&["dxgi"], Native::Never)).is_err(),
+                "{line}"
+            );
+        }
+    }
+
+    #[test]
+    fn variables_are_given_apart() {
+        let want = wanted(&["dxgi", "d3dcompiler_47"], Native::Never);
+        assert_eq!(
+            variables(&want).unwrap(),
+            [(OVERRIDES.into(), "dxgi=n,b;d3dcompiler_47=n,b".into())]
+        );
+        assert!(variables(&wanted(&[], Native::Leave)).unwrap().is_empty());
+    }
+}

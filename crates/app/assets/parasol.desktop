@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Parasol
+GenericName=ReShade, RenoDX and OptiScaler installer
+Comment=Install ReShade, RenoDX and OptiScaler for games on Linux
+Exec=parasol
+Icon=parasol
+Categories=Game;Utility;
+StartupWMClass=parasol
+Terminal=false
