@@ -1,0 +1,34 @@
+name: lists
+
+# RHI keeps its shader packs in its source, which Parasol cannot read at runtime as it does the
+# rest. A source that no longer reads fails here, and the last good list stays.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  packs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Read RHI's shader packs
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/ShaderPackService.cs" \
+            https://raw.githubusercontent.com/RankFTW/RHI/main/RenoDXCommander/Services/ShaderPackService.cs
+          python3 tools/rhi_packs.py "$RUNNER_TEMP/ShaderPackService.cs" crates/core/assets/lists/packs.json
+      - name: Read them as Parasol does
+        run: |
+          git diff --quiet || cargo test --release -p parasol-core sources::packs
+      - name: Keep the new list
+        run: |
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update RHI's shader packs"
+          git push

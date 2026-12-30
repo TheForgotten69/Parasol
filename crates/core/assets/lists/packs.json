@@ -1,0 +1,528 @@
+{
+ "packs": [
+  {
+   "id": "Lilium",
+   "name": "Lilium HDR Shaders",
+   "kind": "release",
+   "url": "https://api.github.com/repos/EndlesslyFlowering/ReShade_HDR_shaders/releases/latest",
+   "asset": ".7z",
+   "about": "HDR tone mapping and inverse tone mapping shaders",
+   "category": "Essential",
+   "default": true
+  },
+  {
+   "id": "CrosireMaster",
+   "name": "crosire reshade-shaders (master)",
+   "kind": "file",
+   "url": "https://github.com/crosire/reshade-shaders/archive/refs/heads/master.zip",
+   "about": "Official ReShade standard effects — full master branch",
+   "category": "Recommended",
+   "default": true
+  },
+  {
+   "id": "CrosireLegacy",
+   "name": "crosire reshade-shaders (legacy)",
+   "kind": "file",
+   "url": "https://github.com/crosire/reshade-shaders/archive/refs/heads/legacy.zip",
+   "about": "Legacy ReShade effects (older versions removed from master)",
+   "category": "Extra"
+  },
+  {
+   "id": "PumboAutoHDR",
+   "name": "PumboAutoHDR",
+   "kind": "release",
+   "url": "https://api.github.com/repos/Filoppi/PumboAutoHDR/releases/latest",
+   "asset": ".zip",
+   "about": "Automatic HDR conversion for SDR games",
+   "category": "Recommended"
+  },
+  {
+   "id": "SmolbbsoopShaders",
+   "name": "smolbbsoop shaders",
+   "kind": "file",
+   "url": "https://github.com/smolbbsoop/smolbbsoopshaders/archive/refs/heads/main.zip",
+   "about": "HDR utility shaders and effects",
+   "category": "Extra"
+  },
+  {
+   "id": "MaxG2DSimpleHDR",
+   "name": "MaxG2D Simple HDR Shaders",
+   "kind": "file",
+   "url": "https://github.com/MaxG2D/ReshadeSimpleHDRShaders/archive/refs/heads/main.zip",
+   "about": "Simple HDR bloom, lens flare, and tone mapping",
+   "category": "Recommended"
+  },
+  {
+   "id": "ClshortfuseShaders",
+   "name": "clshortfuse ReShade shaders",
+   "kind": "file",
+   "url": "https://github.com/clshortfuse/reshade-shaders/archive/refs/heads/main.zip",
+   "about": "HDR and color correction shaders for RenoDX",
+   "category": "Recommended"
+  },
+  {
+   "id": "PotatoFX",
+   "name": "potatoFX (CreepySasquatch)",
+   "kind": "file",
+   "url": "https://github.com/CreepySasquatch/potatoFX/archive/refs/heads/main.zip",
+   "about": "Lightweight post-processing effects for low-end hardware",
+   "category": "Extra"
+  },
+  {
+   "id": "Azen",
+   "name": "Azen by Zenteon",
+   "kind": "file",
+   "url": "https://github.com/Zenteon/Azen/archive/refs/heads/main.zip",
+   "about": "Zenteon's casual shader collection — experimental effects",
+   "requires": [
+    "SmolbbsoopShaders"
+   ]
+  },
+  {
+   "id": "SweetFX",
+   "name": "SweetFX by CeeJay.dk",
+   "kind": "file",
+   "url": "https://github.com/CeeJayDK/SweetFX/archive/refs/heads/master.zip",
+   "about": "Classic color grading, sharpening, and bloom effects"
+  },
+  {
+   "id": "OtisFX",
+   "name": "OtisFX by Otis_Inf",
+   "kind": "file",
+   "url": "https://github.com/FransBouma/OtisFX/archive/refs/heads/master.zip",
+   "about": "Cinematic depth of field, light rays, and camera effects"
+  },
+  {
+   "id": "Depth3D",
+   "name": "Depth3D by BlueSkyDefender",
+   "kind": "file",
+   "url": "https://github.com/BlueSkyDefender/Depth3D/archive/refs/heads/master.zip",
+   "about": "Stereoscopic 3D and depth-based visual effects"
+  },
+  {
+   "id": "DaodanShaders",
+   "name": "reshade-shaders by Daodan",
+   "kind": "file",
+   "url": "https://github.com/Daodan317081/reshade-shaders/archive/refs/heads/master.zip",
+   "about": "Comic, crosshatch, and artistic style effects"
+  },
+  {
+   "id": "BrussellShaders",
+   "name": "Shaders by brussell",
+   "kind": "file",
+   "url": "https://github.com/brussell1/Shaders/archive/refs/heads/master.zip",
+   "about": "Halftone, sketch, and stylized rendering effects"
+  },
+  {
+   "id": "FubaxShaders",
+   "name": "fubax-shaders by Fubaxiusz",
+   "kind": "file",
+   "url": "https://github.com/Fubaxiusz/fubax-shaders/archive/refs/heads/master.zip",
+   "about": "VR-friendly lens distortion and chromatic aberration"
+  },
+  {
+   "id": "qUINT",
+   "name": "qUINT by Marty McFly",
+   "kind": "file",
+   "url": "https://github.com/martymcmodding/qUINT/archive/refs/heads/master.zip",
+   "about": "MXAO, ADOF, lightroom, and screen-space reflections"
+  },
+  {
+   "id": "AlucardDH",
+   "name": "dh-reshade-shaders by AlucardDH",
+   "kind": "file",
+   "url": "https://github.com/AlucardDH/dh-reshade-shaders/archive/refs/heads/master.zip",
+   "about": "Ambient occlusion, undither, and color enhancement"
+  },
+  {
+   "id": "WarpFX",
+   "name": "Warp-FX by Radegast",
+   "kind": "file",
+   "url": "https://github.com/Radegast-FFXIV/Warp-FX/archive/refs/heads/master.zip",
+   "about": "Screen warp, swirl, and distortion effects"
+  },
+  {
+   "id": "Prod80",
+   "name": "Color effects by prod80",
+   "kind": "file",
+   "url": "https://github.com/prod80/prod80-ReShade-Repository/archive/refs/heads/master.zip",
+   "about": "Professional color grading, curves, and tone tools"
+  },
+  {
+   "id": "CorgiFX",
+   "name": "CorgiFX by originalnicodr",
+   "kind": "file",
+   "url": "https://github.com/originalnicodr/CorgiFX/archive/refs/heads/master.zip",
+   "about": "Screenshot and virtual photography tools"
+  },
+  {
+   "id": "InsaneShaders",
+   "name": "Insane-Shaders by Lord of Lunacy",
+   "kind": "file",
+   "url": "https://github.com/LordOfLunacy/Insane-Shaders/archive/refs/heads/master.zip",
+   "about": "Advanced dithering, fog removal, and edge detection"
+  },
+  {
+   "id": "CobraFX",
+   "name": "CobraFX by SirCobra",
+   "kind": "file",
+   "url": "https://github.com/LordKobra/CobraFX/archive/refs/heads/master.zip",
+   "about": "Gravity, auto-focus, and real-time ray tracing effects"
+  },
+  {
+   "id": "AstrayFX",
+   "name": "AstrayFX by BlueSkyDefender",
+   "kind": "file",
+   "url": "https://github.com/BlueSkyDefender/AstrayFX/archive/refs/heads/master.zip",
+   "about": "Depth-based fog, haze, and atmospheric effects"
+  },
+  {
+   "id": "CRTRoyale",
+   "name": "CRT-Royale-ReShade by akgunter",
+   "kind": "file",
+   "url": "https://github.com/akgunter/crt-royale-reshade/archive/refs/heads/master.zip",
+   "about": "CRT monitor simulation with phosphor and scanline emulation"
+  },
+  {
+   "id": "RSRetroArch",
+   "name": "RSRetroArch by Matsilagi",
+   "kind": "file",
+   "url": "https://github.com/Matsilagi/RSRetroArch/archive/refs/heads/main.zip",
+   "about": "RetroArch shader ports — CRT, LCD, and retro filters"
+  },
+  {
+   "id": "VRToolkit",
+   "name": "VRToolkit by retroluxfilm",
+   "kind": "file",
+   "url": "https://github.com/retroluxfilm/reshade-vrtoolkit/archive/refs/heads/main.zip",
+   "about": "Sharpening and clarity tools optimized for VR headsets"
+  },
+  {
+   "id": "FGFX",
+   "name": "FGFX by AlexTuduran",
+   "kind": "file",
+   "url": "https://github.com/AlexTuduran/FGFX/archive/refs/heads/main.zip",
+   "about": "Film grain, multi-LUT, and cinematic post-processing"
+  },
+  {
+   "id": "CShade",
+   "name": "CShade by papadanku",
+   "kind": "file",
+   "url": "https://github.com/papadanku/CShade/archive/refs/heads/main.zip",
+   "about": "Optical flow, motion blur, and convolution effects"
+  },
+  {
+   "id": "iMMERSE",
+   "name": "iMMERSE by Marty McFly",
+   "kind": "file",
+   "url": "https://github.com/martymcmodding/iMMERSE/archive/refs/heads/main.zip",
+   "about": "Next-gen RTGI, MXAO, and anti-aliasing suite"
+  },
+  {
+   "id": "VortShaders",
+   "name": "vort_Shaders by vortigern11",
+   "kind": "file",
+   "url": "https://github.com/vortigern11/vort_Shaders/archive/refs/heads/main.zip",
+   "about": "Sharpening, color correction, and depth effects"
+  },
+  {
+   "id": "BXShade",
+   "name": "BX-Shade by BarricadeMKXX",
+   "kind": "file",
+   "url": "https://github.com/liuxd17thu/BX-Shade/archive/refs/heads/main.zip",
+   "about": "Bloom, exposure, and color enhancement effects"
+  },
+  {
+   "id": "SHADERDECK",
+   "name": "SHADERDECK by TreyM",
+   "kind": "file",
+   "url": "https://github.com/IAmTreyM/SHADERDECK/archive/refs/heads/main.zip",
+   "about": "Curated collection of color and lighting effects"
+  },
+  {
+   "id": "METEOR",
+   "name": "METEOR by Marty McFly",
+   "kind": "file",
+   "url": "https://github.com/martymcmodding/METEOR/archive/refs/heads/main.zip",
+   "about": "Advanced denoiser and image reconstruction"
+  },
+  {
+   "id": "AnnReShade",
+   "name": "Ann-ReShade by Anastasia Bouwsma",
+   "kind": "file",
+   "url": "https://github.com/AnastasiaGals/Ann-ReShade/archive/refs/heads/main.zip",
+   "about": "Soft bloom, color grading, and ambient light presets"
+  },
+  {
+   "id": "ZenteonFX",
+   "name": "ZenteonFX Shaders by Zenteon",
+   "kind": "file",
+   "url": "https://github.com/Zenteon/ZenteonFX/archive/refs/heads/main.zip",
+   "about": "Global illumination, SSR, and path tracing effects"
+  },
+  {
+   "id": "GShadeShaders",
+   "name": "GShade-Shaders by Marot",
+   "kind": "file",
+   "url": "https://github.com/Mortalitas/GShade-Shaders/archive/refs/heads/master.zip",
+   "about": "Large collection of community shaders from GShade"
+  },
+  {
+   "id": "PthoFX",
+   "name": "Ptho-FX by PthoEastCoast",
+   "kind": "file",
+   "url": "https://github.com/PthoEastCoast/Ptho-FX/archive/refs/heads/main.zip",
+   "about": "Cinematic color grading and film emulation"
+  },
+  {
+   "id": "Anagrama",
+   "name": "The Anagrama Collection by nullfractal",
+   "kind": "file",
+   "url": "https://github.com/nullfrctl/reshade-shaders/archive/refs/heads/main.zip",
+   "about": "Artistic and experimental visual effects"
+  },
+  {
+   "id": "BarbatosShaders",
+   "name": "reshade-shaders by Barbatos",
+   "kind": "file",
+   "url": "https://github.com/BarbatosBachiko/Reshade-Shaders/archive/refs/heads/main.zip",
+   "about": "Ambient occlusion, bloom, and color effects"
+  },
+  {
+   "id": "BFBFX",
+   "name": "BFBFX by yaboi BFB",
+   "kind": "file",
+   "url": "https://github.com/yplebedev/BFBFX/archive/refs/heads/main.zip",
+   "about": "Stylized and artistic post-processing effects"
+  },
+  {
+   "id": "Rendepth",
+   "name": "Rendepth by cybereality",
+   "kind": "file",
+   "url": "https://github.com/outmode/rendepth-reshade/archive/refs/heads/main.zip",
+   "about": "Depth-based 3D rendering and stereo effects"
+  },
+  {
+   "id": "CropAndResize",
+   "name": "Crop and Resize by P0NYSLAYSTATION",
+   "kind": "file",
+   "url": "https://github.com/P0NYSLAYSTATION/Scaling-Shaders/archive/refs/heads/main.zip",
+   "about": "Screen cropping, scaling, and aspect ratio tools"
+  },
+  {
+   "id": "FXShaders",
+   "name": "FXShaders by luluco250",
+   "kind": "file",
+   "url": "https://github.com/luluco250/FXShaders/archive/refs/heads/master.zip",
+   "about": "Bloom, grain, dithering, and utility shader library"
+  },
+  {
+   "id": "LumeniteFX",
+   "name": "LumeniteFX by Kaido",
+   "kind": "file",
+   "url": "https://github.com/umar-afzaal/LumeniteFX/archive/refs/heads/mainline.zip",
+   "about": "Lighting, bloom, and atmospheric glow effects"
+  },
+  {
+   "id": "NNShaders",
+   "name": "NN-Shaders by Sarenya",
+   "kind": "file",
+   "url": "https://github.com/Sarenya/NN-Shaders/archive/refs/heads/master.zip",
+   "about": "Neural network-based image processing shaders"
+  },
+  {
+   "id": "QdOledAplFixer",
+   "name": "QD-OLED APL Fixer by mspeedo",
+   "kind": "file",
+   "url": "https://github.com/mspeedo/QD-OLED-APL-FIXER/archive/refs/heads/main.zip",
+   "about": "HDR brightness boost to compensate for QD-OLED ABL dimming",
+   "category": "Recommended"
+  },
+  {
+   "id": "GlamaryeFX",
+   "name": "Glamarye Fast Effects by rj200",
+   "kind": "file",
+   "url": "https://github.com/rj200/Glamarye_Fast_Effects_for_ReShade/archive/refs/heads/main.zip",
+   "about": "Lightweight all-in-one: sharpening, AO, indirect lighting, and color correction in a single pass"
+  },
+  {
+   "id": "LumaBoost",
+   "name": "LumaBoost by Valadore",
+   "kind": "file",
+   "url": "https://github.com/Valadore/LumaBoost/archive/refs/heads/main.zip",
+   "about": "OLED ABL compensation — dynamically lifts midtones to counteract auto brightness limiting"
+  },
+  {
+   "id": "RenoFXHDRToolkit",
+   "name": "RenoFX HDR Toolkit by OopyDoopy",
+   "kind": "file",
+   "url": "https://github.com/clshortfuse/renofx/archive/refs/heads/main.zip",
+   "about": "SDR to HDR conversion, tone mapping, and color grading for games without a RenoDX mod",
+   "category": "Recommended"
+  },
+  {
+   "id": "PotatoFXHdr",
+   "name": "potatoFX (PotatoFury)",
+   "kind": "file",
+   "url": "https://github.com/GimleLarpes/potatoFX/archive/refs/heads/main.zip",
+   "about": "HDR-compatible ReShade shader collection"
+  },
+  {
+   "id": "JakobShades",
+   "name": "Shades by JakobPCoder",
+   "kind": "file",
+   "url": "https://github.com/JakobPCoder/Reshade-Shades/archive/refs/heads/main.zip",
+   "about": "Temporal anti-aliasing (TFAA) addon for non-temporal AA methods",
+   "requires": [
+    "iMMERSE"
+   ]
+  },
+  {
+   "id": "VerFX",
+   "name": "verfx Shaders by vertver",
+   "kind": "file",
+   "url": "https://github.com/vertver/verfx/archive/refs/heads/main.zip",
+   "about": "Faithful NTSC and composite video retro filters"
+  },
+  {
+   "id": "UniqFX",
+   "name": "UniqFX by dwojtasik",
+   "kind": "file",
+   "url": "https://github.com/dwojtasik/UniqFX/archive/refs/heads/main.zip",
+   "about": "Conditional UI mask, demake, depth blur (DoF), and fake bump mapping"
+  },
+  {
+   "id": "NiceGuyShaders",
+   "name": "NiceGuy-Shaders by mj-ehsan",
+   "kind": "file",
+   "url": "https://github.com/mj-ehsan/NiceGuy-Shaders/archive/refs/heads/main.zip",
+   "about": "NiceGuy Lighting (GI/AO), lamps, screen-space reflections, and color tools"
+  },
+  {
+   "id": "MLUT",
+   "name": "MLUT by TheGordinho",
+   "kind": "file",
+   "url": "https://github.com/TheGordinho/MLUT/archive/refs/heads/master.zip",
+   "about": "Large collection of Multi-LUT / Super Look Up Tables for color grading"
+  },
+  {
+   "id": "ZNFX",
+   "name": "ZN_FX by Zenteon",
+   "kind": "file",
+   "url": "https://github.com/Zenteon/ZN_FX/archive/refs/heads/main.zip",
+   "about": "Zentient ReShade shaders — GI, damped ray tracing, and local contrast"
+  },
+  {
+   "id": "QuarkFX",
+   "name": "QuarkFX by Zenteon",
+   "kind": "file",
+   "url": "https://github.com/Zenteon/QuarkFX/archive/refs/heads/main.zip",
+   "about": "Fast global illumination, continuity, and lighting shaders"
+  },
+  {
+   "id": "LordbeanShaders",
+   "name": "reshade-shaders by lordbean",
+   "kind": "file",
+   "url": "https://github.com/lordbean-git/reshade-shaders/archive/refs/heads/main.zip",
+   "about": "Quality-focused shaders including ASSMAA, motion blur, and retro effects"
+  },
+  {
+   "id": "GaramondShaders",
+   "name": "ReShade-shaders by garamond13",
+   "kind": "file",
+   "url": "https://github.com/garamond13/ReShade-shaders/archive/refs/heads/main.zip",
+   "about": "AMD FidelityFX CAS/RCAS/LFGA and general-purpose post-processing"
+  },
+  {
+   "id": "HybredShaders",
+   "name": "Hybred-Shaders by xHybred",
+   "kind": "file",
+   "url": "https://github.com/xHybred/Hybred-Shaders/archive/refs/heads/main.zip",
+   "about": "Asymmetric sampling AA, edge sharpening, and micro-grain shaders"
+  },
+  {
+   "id": "OccultBox",
+   "name": "Occult-Box by dastardlyrat",
+   "kind": "file",
+   "url": "https://github.com/dastardlyrat/Occult-Box/archive/refs/heads/main.zip",
+   "about": "Catalog of color correction, stylized lighting, depth diagnostics, and screen-space effects"
+  },
+  {
+   "id": "LXAA",
+   "name": "LXAA Anti-Aliasing by grebord",
+   "kind": "file",
+   "url": "https://github.com/grebord/LXAA-Antialiasing-Shader/archive/refs/heads/main.zip",
+   "about": "Lightweight anti-aliasing based on Timothy Lottes' Console FXAA v3"
+  },
+  {
+   "id": "RCAS",
+   "name": "RCAS by RdenBlaauwen",
+   "kind": "file",
+   "url": "https://github.com/RdenBlaauwen/RCAS-for-ReShade/archive/refs/heads/main.zip",
+   "about": "Standalone AMD FidelityFX Robust Contrast Adaptive Sharpening"
+  },
+  {
+   "id": "PSMAA",
+   "name": "PSMAA by RdenBlaauwen",
+   "kind": "file",
+   "url": "https://github.com/RdenBlaauwen/PSMAA/archive/refs/heads/main.zip",
+   "about": "Progressive Subpixel Morphological Anti-Aliasing (enhanced SMAA 1x)"
+  },
+  {
+   "id": "CRTStandalone",
+   "name": "CRT-Standalone by artzox",
+   "kind": "file",
+   "url": "https://github.com/artzox/CRT-Standalone/archive/refs/heads/main.zip",
+   "about": "All-in-one CRT simulation combining CRT-Royale, Guest Advanced, Sony Megatron, HDR, and BFI"
+  },
+  {
+   "id": "SonyMegatron",
+   "name": "Sony Megatron CRT by MajorPainTheCactus",
+   "kind": "file",
+   "url": "https://github.com/MajorPainTheCactus/SonyMegatron-ReShade/archive/refs/heads/main.zip",
+   "about": "HDR Sony Megatron CRT monitor shader ported from RetroArch"
+  },
+  {
+   "id": "Bandither",
+   "name": "Bandither by Immorpher",
+   "kind": "file",
+   "url": "https://github.com/Immorpher/Bandither/archive/refs/heads/main.zip",
+   "about": "90s-style non-linear color banding and dithering (PS1, Saturn, N64, Voodoo)"
+  },
+  {
+   "id": "CRTDusha",
+   "name": "CRT-Dusha by Riskdiver",
+   "kind": "file",
+   "url": "https://github.com/Riskdiver/CRT-Dusha/archive/refs/heads/main.zip",
+   "about": "Motion-clarity CRT simulation with Fibonacci phosphor decay, extended BFI, and scanlines"
+  },
+  {
+   "id": "AuthenticGBC",
+   "name": "Authentic GBC by PointSampler",
+   "kind": "file",
+   "url": "https://github.com/PointSampler/ReShade-AuthenticGBC/archive/refs/heads/main.zip",
+   "about": "Authentic Game Boy Color LCD shader port for ReShade"
+  },
+  {
+   "id": "ReshadeXhair",
+   "name": "reshade-xhair by notpeelz",
+   "kind": "file",
+   "url": "https://github.com/notpeelz/reshade-xhair/archive/refs/heads/master.zip",
+   "about": "Customizable fullscreen-compatible crosshair overlay shader"
+  },
+  {
+   "id": "BurnInDim",
+   "name": "BurnInDim by XgarhontX",
+   "kind": "file",
+   "url": "https://github.com/XgarhontX/BurnInDim/archive/refs/heads/main.zip",
+   "about": "OLED burn-in mitigation shader that dims static pixels"
+  },
+  {
+   "id": "AccessibilityShaders",
+   "name": "Accessibility Shaders by mertyn",
+   "kind": "file",
+   "url": "https://github.com/mertyn/reshade-accessibility-shaders/archive/refs/heads/main.zip",
+   "about": "Visual accessibility post-processing shaders for 3D games"
+  }
+ ]
+}
