@@ -1,0 +1,32 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    # The oldest system it runs on is the one it is built on: glibc 2.39.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag names the version
+        run: |
+          version=$(grep -m1 -E '^version = "' Cargo.toml | cut -d'"' -f2)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "Cargo.toml has $version" >&2; exit 1; }
+      - name: System libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends file \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libfontconfig-dev
+      - run: cargo test --release --workspace
+      - run: packaging/appimage.sh
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "Parasol ${GITHUB_REF_NAME#v}" target/packages/*.AppImage
