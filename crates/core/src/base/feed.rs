@@ -1,15 +1,28 @@
-//! A JSON file read from the network, kept for when there is none.
+//! A list read from the network, kept for when there is none.
 
 use super::error::{Error, Result};
 use super::{files, web};
 use serde::de::DeserializeOwned;
 use std::path::{Path, PathBuf};
 
+/// What a list's text is read as.
+pub trait Listed: Sized {
+    fn parse(text: &str) -> Result<Self>;
+}
+
+impl<T: DeserializeOwned> Listed for T {
+    fn parse(text: &str) -> Result<Self> {
+        serde_json::from_str(text).map_err(|e| Error::format(e.to_string()))
+    }
+}
+
 pub struct Feed {
     pub name: &'static str,
     pub url: &'static str,
     /// Used until the first download.
     pub bundled: Option<&'static str>,
+    /// Kept in Parasol's own repository, where a list added since the last merge is not yet.
+    pub is_ours: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -28,17 +41,17 @@ impl Feed {
         self.at(cache).with_extension("etag")
     }
 
-    fn parse<T: DeserializeOwned>(&self, text: &str) -> Result<T> {
-        serde_json::from_str(text).map_err(|e| Error::format(format!("{}: {e}", self.name)))
+    fn parse<T: Listed>(&self, text: &str) -> Result<T> {
+        T::parse(text).map_err(|e| Error::format(format!("{}: {e}", self.name)))
     }
 
-    fn kept<T: DeserializeOwned>(&self, cache: &Path) -> Option<T> {
+    fn kept<T: Listed>(&self, cache: &Path) -> Option<T> {
         self.parse(&std::fs::read_to_string(self.at(cache)).ok()?)
             .ok()
     }
 
     /// What is on this computer: the last good download, or the bundled copy.
-    pub fn load<T: DeserializeOwned>(&self, cache: &Path) -> Option<(T, Origin)> {
+    pub fn load<T: Listed>(&self, cache: &Path) -> Option<(T, Origin)> {
         if let Some(kept) = self.kept(cache) {
             return Some((kept, Origin::Kept));
         }
@@ -46,11 +59,18 @@ impl Feed {
     }
 
     /// A download that does not parse is an error, and the last good one stays.
-    pub fn refresh<T: DeserializeOwned>(&self, cache: &Path) -> Result<T> {
-        self.refresh_with(cache, |tag| web::page(self.url, tag))
+    pub fn refresh<T: Listed>(&self, cache: &Path) -> Result<T> {
+        match self.refresh_with(cache, |tag| web::page(self.url, tag)) {
+            Err(Error::Missing(url)) => self
+                .load(cache)
+                .filter(|_| self.is_ours)
+                .map(|(read, _)| read)
+                .ok_or(Error::Missing(url)),
+            read => read,
+        }
     }
 
-    fn refresh_with<T: DeserializeOwned>(
+    fn refresh_with<T: Listed>(
         &self,
         cache: &Path,
         ask: impl Fn(Option<&str>) -> Result<Option<web::Page>>,
@@ -85,6 +105,7 @@ mod tests {
         name: "numbers.json",
         url: "https://example.invalid/numbers.json",
         bundled: Some("[1]"),
+        is_ours: false,
     };
 
     fn page(text: &str, tag: &str) -> Result<Option<web::Page>> {

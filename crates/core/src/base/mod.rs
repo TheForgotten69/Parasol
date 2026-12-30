@@ -4,6 +4,7 @@ pub mod elf;
 pub mod error;
 pub mod feed;
 pub mod files;
+pub mod ini;
 pub mod pe;
 pub mod process;
 pub mod vdf;

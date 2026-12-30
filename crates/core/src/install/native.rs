@@ -97,7 +97,7 @@ impl Runtime {
         let Some(version) = installed.get(&Component::NativeReShade) else {
             return Ok(self.theirs().map_or(Status::Missing, Status::Theirs));
         };
-        Ok(match self.folder.is_whole(Component::NativeReShade)? {
+        Ok(match self.folder.is_whole(&Component::NativeReShade)? {
             true => Status::Installed(version.clone()),
             false => Status::Damaged,
         })
@@ -123,7 +123,7 @@ impl Runtime {
         };
         // A damaged copy is Parasol's own: writing over it is the repair.
         self.folder
-            .install(Component::NativeReShade, &package, true, None)
+            .install(&Component::NativeReShade, &package, true, None)
     }
 
     /// The package has its data in `share`; here that is whatever the data folder is called.
@@ -141,7 +141,7 @@ impl Runtime {
 
     /// Configurations, presets, logs and edited shaders stay.
     pub fn remove(&self) -> Result<()> {
-        self.folder.remove(Component::NativeReShade)
+        self.folder.remove(&Component::NativeReShade)
     }
 
     /// Whether ReShade's own log says it started in this program.
@@ -167,8 +167,8 @@ fn first_part(path: &Path) -> Option<String> {
 }
 
 /// Betas count: there is no other release yet.
-pub fn latest() -> Result<(String, web::Asset)> {
-    newest(web::releases(REPOSITORY)?)
+pub fn latest(cache: &Path) -> Result<(String, web::Asset)> {
+    newest(web::releases(cache, REPOSITORY)?)
         .ok_or_else(|| Error::format("The native ReShade has no release to download"))
 }
 
@@ -182,19 +182,80 @@ fn newest(releases: Vec<web::Release>) -> Option<(String, web::Asset)> {
     })
 }
 
-pub fn fetch(cache: &Path) -> Result<Package> {
-    let (version, asset) = latest()?;
+fn archive(cache: &Path) -> Result<(String, Vec<archive::Entry>)> {
+    let (version, asset) = latest(cache)?;
     let sum = asset.sha256().ok_or_else(|| {
         Error::format("GitHub gives no checksum for the native ReShade, so it was not used")
     })?;
     let bytes = web::kept(cache, &asset.browser_download_url, Some(sum))?;
+    Ok((version, archive::tar_xz(&bytes)?))
+}
+
+pub fn fetch(cache: &Path) -> Result<Package> {
+    let (version, found) = archive(cache)?;
     Ok(Package {
         version,
-        files: chosen(archive::tar_xz(&bytes)?)?,
+        files: chosen(found)?,
     })
 }
 
-/// The installer script and the development add-ons are left out.
+/// One file of the download, with the version it is of.
+pub fn file(cache: &Path, name: &str) -> Result<(String, Vec<u8>)> {
+    let (version, found) = archive(cache)?;
+    let file = found.into_iter().find(|(path, _)| path == name);
+    let (_, bytes) = file.ok_or_else(|| {
+        Error::format(format!(
+            "The native ReShade {version} does not come with {name}"
+        ))
+    })?;
+    Ok((version, bytes))
+}
+
+const LONGEST_NAME: usize = 96;
+
+fn cut(name: &mut String, most: usize) {
+    let mut end = most.min(name.len());
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    name.truncate(end);
+}
+
+/// A name as the native ReShade makes a folder's of it (`game_identity.cpp`).
+fn plain(name: &str) -> String {
+    let mut out = String::new();
+    for c in name.chars() {
+        let c = match c.is_ascii() && !c.is_ascii_alphanumeric() && c != '-' {
+            true => '_',
+            false => c,
+        };
+        if c != '_' || !out.ends_with('_') {
+            out.push(c);
+        }
+    }
+    let mut out = out.trim_matches('_').to_string();
+    if out.is_empty() {
+        out = "application".into();
+    }
+    cut(&mut out, LONGEST_NAME);
+    out
+}
+
+/// The folder of a game's settings: the profile's, or the one ReShade gives a Steam game.
+pub fn profile_folder(user_data: &Path, profile: Option<&str>, root: &Path, app: &str) -> PathBuf {
+    let name = match profile {
+        Some(profile) => plain(profile),
+        None => {
+            let folder = root.file_name().unwrap_or_default().to_string_lossy();
+            let mut folder = plain(&folder);
+            cut(&mut folder, LONGEST_NAME - app.len() - 1);
+            format!("{folder}-{app}")
+        }
+    };
+    user_data.join("reshade/configurations").join(name)
+}
+
+/// The installer script is left out, and the add-ons, which are installed for each game.
 fn chosen(found: Vec<archive::Entry>) -> Result<Vec<Payload>> {
     let mut files = Vec::new();
     for (name, contents) in found {
@@ -306,6 +367,26 @@ mod tests {
         assert_eq!(runtime.status().unwrap(), Status::Theirs(layer));
         assert!(runtime.install(&package("v1")).is_err());
         assert_eq!(std::fs::read_to_string(library).unwrap(), "theirs");
+    }
+
+    #[test]
+    fn a_games_settings_are_where_reshade_puts_them() {
+        let of = |profile, root: &str| {
+            let at = profile_folder(Path::new("/d"), profile, Path::new(root), "228280");
+            at.strip_prefix("/d/reshade/configurations")
+                .unwrap()
+                .display()
+                .to_string()
+        };
+        // As on a computer where it ran.
+        assert_eq!(
+            of(None, "/s/common/Baldur's Gate Enhanced Edition"),
+            "Baldur_s_Gate_Enhanced_Edition-228280"
+        );
+        assert_eq!(of(Some("Demon's Souls (USA)"), "/x"), "Demon_s_Souls_USA");
+        assert_eq!(of(Some("--Pokémon"), "/x"), "--Pokémon");
+        assert_eq!(of(Some("()"), "/x"), "application");
+        assert_eq!(of(None, &"é".repeat(80)).len(), 96 - 1);
     }
 
     #[test]

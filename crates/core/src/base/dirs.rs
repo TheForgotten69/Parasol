@@ -7,6 +7,7 @@ pub struct Dirs {
     /// `XDG_DATA_HOME`: where the Vulkan loader looks for the user's layers.
     pub user_data: PathBuf,
     pub user_config: PathBuf,
+    pub user_cache: PathBuf,
     /// Parasol's own.
     pub config: PathBuf,
     pub data: PathBuf,
@@ -28,6 +29,7 @@ impl Dirs {
                 config: roaming.join("Parasol"),
                 data: local.join("Parasol"),
                 cache: local.join("Parasol/cache"),
+                user_cache: local.clone(),
                 user_data: local,
                 user_config: roaming,
                 home,
@@ -44,6 +46,7 @@ impl Dirs {
         }
         if let Some(cache) = set("XDG_CACHE_HOME") {
             dirs.cache = cache.join("parasol");
+            dirs.user_cache = cache;
         }
         Some(dirs)
     }
@@ -54,6 +57,7 @@ impl Dirs {
             home: home.to_path_buf(),
             user_data: home.join(".local/share"),
             user_config: home.join(".config"),
+            user_cache: home.join(".cache"),
             config: home.join(".config/parasol"),
             data: home.join(".local/share/parasol"),
             cache: home.join(".cache/parasol"),

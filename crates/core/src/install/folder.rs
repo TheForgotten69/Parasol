@@ -92,19 +92,19 @@ impl Folder {
     }
 
     /// Where a component's files are.
-    pub fn files_of(&self, component: Component) -> Result<Vec<String>> {
+    pub fn files_of(&self, component: &Component) -> Result<Vec<String>> {
         let files = self.state()?.files;
-        let own = files.into_iter().filter(|f| f.component == component);
+        let own = files.into_iter().filter(|f| f.component == *component);
         Ok(own.map(|f| f.path).collect())
     }
 
     /// Whether every file of a component is there as it was written.
-    pub fn is_whole(&self, component: Component) -> Result<bool> {
+    pub fn is_whole(&self, component: &Component) -> Result<bool> {
         for file in self
             .state()?
             .files
             .iter()
-            .filter(|f| f.component == component)
+            .filter(|f| f.component == *component)
         {
             let now = std::fs::read(files::resolve(&self.root, &file.path)?);
             if !now.is_ok_and(|now| file.seed || files::sha256(&now) == file.sha256) {
@@ -205,7 +205,7 @@ impl Folder {
 
     pub fn install(
         &self,
-        component: Component,
+        component: &Component,
         package: &Package,
         replace: bool,
         proxy: Option<&str>,
@@ -223,7 +223,7 @@ impl Folder {
                 .files
                 .iter()
                 .find(|f| files::resolve(&self.root, &f.path).is_ok_and(|p| p == at));
-            if let Some(own) = own.filter(|own| own.component != component) {
+            if let Some(own) = own.filter(|own| own.component != *component) {
                 return Err(Error::refused(format!(
                     "{} belongs to {}; remove that first",
                     file.path,
@@ -234,7 +234,7 @@ impl Folder {
                 let keep = match file.rule {
                     Rule::Seed => true,
                     Rule::KeepExisting => own.is_none(),
-                    Rule::Owned => false,
+                    Rule::Owned | Rule::Swapped => false,
                 };
                 if keep {
                     continue;
@@ -243,7 +243,7 @@ impl Folder {
                     Some(own) => files::sha256(&files::read(&at)?) == own.sha256,
                     None => false,
                 };
-                if !ours && !replace {
+                if !ours && !replace && file.rule != Rule::Swapped {
                     occupied.push(at.clone());
                 }
             }
@@ -255,7 +255,7 @@ impl Folder {
         let gone: Vec<Record> = state
             .files
             .iter()
-            .filter(|f| f.component == component)
+            .filter(|f| f.component == *component)
             .filter(|f| files::resolve(&self.root, &f.path).is_ok_and(|at| !places.contains(&at)))
             .cloned()
             .collect();
@@ -277,7 +277,9 @@ impl Folder {
             for (file, at) in &planned {
                 self.put(state, component, file, at, relative(at))?;
             }
-            state.components.insert(component, package.version.clone());
+            state
+                .components
+                .insert(component.clone(), package.version.clone());
             if let Some(proxy) = proxy {
                 state.proxy = Some(proxy.to_string());
             }
@@ -288,7 +290,7 @@ impl Folder {
     fn put(
         &self,
         state: &mut State,
-        component: Component,
+        component: &Component,
         file: &Payload,
         at: &Path,
         path: String,
@@ -297,7 +299,7 @@ impl Folder {
         let known = state.files.iter().position(|f| f.path == path);
         let changed = match known.and_then(|nth| state.files.get(nth)) {
             Some(own) => {
-                own.backup.is_none() && {
+                (own.backup.is_none() || file.rule == Rule::Swapped) && {
                     let now = std::fs::read(at).ok();
                     now.is_some_and(|now| files::sha256(&now) != own.sha256)
                 }
@@ -317,14 +319,14 @@ impl Folder {
         match known.and_then(|nth| state.files.get_mut(nth)) {
             Some(own) => {
                 own.sha256 = sha256;
-                own.backup = own.backup.take().or(backup);
+                own.backup = backup.or(own.backup.take());
             }
             None => state.files.push(Record {
                 path,
                 sha256,
-                component,
+                component: component.clone(),
                 backup,
-                seed: file.rule == Rule::Seed,
+                seed: matches!(file.rule, Rule::Seed | Rule::Swapped),
             }),
         }
         Ok(())
@@ -355,14 +357,28 @@ impl Folder {
         }
     }
 
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Refuses, as `remove` would, a component whose files something else has changed.
+    pub fn check(&self, component: &Component) -> Result<()> {
+        let files = self.state()?.files;
+        let own: Vec<_> = files
+            .into_iter()
+            .filter(|f| f.component == *component)
+            .collect();
+        self.check_removable(&own)
+    }
+
     /// Settings that were edited stay.
-    pub fn remove(&self, component: Component) -> Result<()> {
+    pub fn remove(&self, component: &Component) -> Result<()> {
         let held = self.hold()?;
         let state = self.state()?;
         let own: Vec<Record> = state
             .files
             .iter()
-            .filter(|f| f.component == component)
+            .filter(|f| f.component == *component)
             .cloned()
             .collect();
         self.check_removable(&own)?;
@@ -371,9 +387,9 @@ impl Folder {
             for file in &own {
                 self.put_back(file)?;
             }
-            state.files.retain(|f| f.component != component);
-            state.components.remove(&component);
-            if component == Component::ReShade {
+            state.files.retain(|f| f.component != *component);
+            state.components.remove(component);
+            if *component == Component::ReShade {
                 state.proxy = None;
             }
             Ok(())
@@ -383,7 +399,7 @@ impl Folder {
     }
 
     /// Gives one of a component's files another name.
-    pub fn rename(&self, component: Component, from: &str, to: &str) -> Result<()> {
+    pub fn rename(&self, component: &Component, from: &str, to: &str) -> Result<()> {
         let _held = self.hold()?;
         let state = self.state()?;
         let (old, new) = (
@@ -394,7 +410,7 @@ impl Folder {
             .files
             .iter()
             .position(|f| {
-                f.component == component
+                f.component == *component
                     && files::resolve(&self.root, &f.path).is_ok_and(|at| at == old)
             })
             .ok_or_else(|| Error::refused(format!("{from} is not {}'s", component.name())))?;
@@ -454,20 +470,20 @@ mod tests {
             ("shaders/a.fx", "ours", Rule::Seed),
             ("shaders/b.fx", "ours", Rule::Seed),
         ]);
-        let refused = folder.install(Component::ReShade, &files, false, None);
+        let refused = folder.install(&Component::ReShade, &files, false, None);
         assert!(matches!(refused, Err(Error::Occupied(files)) if files.len() == 1));
         assert_eq!(text(&dir, "DXGI.dll").as_deref(), Some("game's"));
 
         folder
-            .install(Component::ReShade, &files, true, Some("dxgi.dll"))
+            .install(&Component::ReShade, &files, true, Some("dxgi.dll"))
             .unwrap();
         assert_eq!(text(&dir, "DXGI.dll").as_deref(), Some("ours"));
         assert_eq!(text(&dir, "compiler.dll").as_deref(), Some("game's"));
         assert_eq!(folder.proxy().unwrap().as_deref(), Some("dxgi.dll"));
-        assert!(folder.is_whole(Component::ReShade).unwrap());
+        assert!(folder.is_whole(&Component::ReShade).unwrap());
 
         std::fs::write(dir.path().join("shaders/b.fx"), "edited").unwrap();
-        folder.remove(Component::ReShade).unwrap();
+        folder.remove(&Component::ReShade).unwrap();
         assert_eq!(text(&dir, "DXGI.dll").as_deref(), Some("game's"));
         assert_eq!(text(&dir, "shaders/a.fx"), None);
         assert_eq!(text(&dir, "shaders/b.fx").as_deref(), Some("edited"));
@@ -484,13 +500,13 @@ mod tests {
             ("a.ini", "1", Rule::Seed),
         ]);
         folder
-            .install(Component::OptiScaler, &first, false, None)
+            .install(&Component::OptiScaler, &first, false, None)
             .unwrap();
         std::fs::write(dir.path().join("a.ini"), "edited").unwrap();
         let mut second = package(&[("a.dll", "2", Rule::Owned), ("a.ini", "2", Rule::Seed)]);
         second.version = "2".into();
         folder
-            .install(Component::OptiScaler, &second, false, None)
+            .install(&Component::OptiScaler, &second, false, None)
             .unwrap();
         assert_eq!(text(&dir, "a.dll").as_deref(), Some("2"));
         assert_eq!(text(&dir, "a.ini").as_deref(), Some("edited"));
@@ -512,7 +528,7 @@ mod tests {
         ]);
         assert!(
             folder
-                .install(Component::ReShade, &files, true, None)
+                .install(&Component::ReShade, &files, true, None)
                 .is_err()
         );
         assert_eq!(text(&dir, "a.dll").as_deref(), Some("game's"));
@@ -544,18 +560,18 @@ mod tests {
         let folder = Folder::of_game(dir.path());
         let files = package(&[("a.dll", "ours", Rule::Owned)]);
         folder
-            .install(Component::ReShade, &files, false, None)
+            .install(&Component::ReShade, &files, false, None)
             .unwrap();
         std::fs::write(dir.path().join("a.dll"), "theirs").unwrap();
-        assert!(!folder.is_whole(Component::ReShade).unwrap());
-        assert!(folder.remove(Component::ReShade).is_err());
+        assert!(!folder.is_whole(&Component::ReShade).unwrap());
+        assert!(folder.remove(&Component::ReShade).is_err());
         assert_eq!(text(&dir, "a.dll").as_deref(), Some("theirs"));
-        let again = folder.install(Component::ReShade, &files, false, None);
+        let again = folder.install(&Component::ReShade, &files, false, None);
         assert!(matches!(again, Err(Error::Occupied(_))));
         folder
-            .install(Component::ReShade, &files, true, None)
+            .install(&Component::ReShade, &files, true, None)
             .unwrap();
-        folder.remove(Component::ReShade).unwrap();
+        folder.remove(&Component::ReShade).unwrap();
         assert_eq!(text(&dir, "a.dll").as_deref(), Some("theirs"));
     }
 
@@ -565,21 +581,21 @@ mod tests {
         let folder = Folder::of_game(dir.path());
         let files = package(&[("dxgi.dll", "one", Rule::Owned)]);
         folder
-            .install(Component::ReShade, &files, false, None)
+            .install(&Component::ReShade, &files, false, None)
             .unwrap();
         assert!(
             folder
-                .install(Component::OptiScaler, &files, true, None)
+                .install(&Component::OptiScaler, &files, true, None)
                 .is_err()
         );
         folder
-            .rename(Component::ReShade, "dxgi.dll", "ReShade64.dll")
+            .rename(&Component::ReShade, "dxgi.dll", "ReShade64.dll")
             .unwrap();
         folder
-            .install(Component::OptiScaler, &files, false, None)
+            .install(&Component::OptiScaler, &files, false, None)
             .unwrap();
         assert_eq!(
-            folder.files_of(Component::ReShade).unwrap(),
+            folder.files_of(&Component::ReShade).unwrap(),
             ["ReShade64.dll"]
         );
     }

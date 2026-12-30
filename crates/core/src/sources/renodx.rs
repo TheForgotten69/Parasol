@@ -18,6 +18,7 @@ macro_rules! list {
                 $name
             ),
             bundled: None,
+            is_ours: false,
         }
     };
 }

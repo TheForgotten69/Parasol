@@ -29,16 +29,18 @@ struct Segment {
     size: u64,
 }
 
+/// A program or library for 64-bit x86, from its first bytes.
+pub fn is_x86_64(head: &[u8]) -> bool {
+    head.starts_with(b"\x7fELF\x02\x01\x01")
+        && matches!(u16_at(head, 16), Some(2 | 3))
+        && u16_at(head, 18) == Some(X86_64)
+}
+
 fn segments(file: &mut File) -> Option<Vec<Segment>> {
     let mut head = [0; HEADER];
     file.seek(SeekFrom::Start(0)).ok()?;
     file.read_exact(&mut head).ok()?;
-    // 64-bit, little-endian, an executable or a position-independent one.
-    let program = head.starts_with(b"\x7fELF\x02\x01\x01")
-        && matches!(u16_at(&head, 16)?, 2 | 3)
-        && u16_at(&head, 18)? == X86_64
-        && u16_at(&head, 54)? == 56;
-    if !program {
+    if !is_x86_64(&head) || u16_at(&head, 54)? != 56 {
         return None;
     }
     let count = usize::from(u16_at(&head, 56)?);
@@ -131,8 +133,16 @@ pub fn mentions(path: &Path, text: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// Told for a library by its first bytes, and nothing more.
+    pub(crate) fn made_up() -> Vec<u8> {
+        let mut out = vec![0; HEADER];
+        out[..7].copy_from_slice(b"\x7fELF\x02\x01\x01");
+        (out[16], out[18]) = (3, X86_64 as u8);
+        out
+    }
 
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     #[test]

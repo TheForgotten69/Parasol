@@ -1,0 +1,14 @@
+{
+ "addons": [
+  {"id": "fps_limit", "name": "FPS limiter", "about": "Limits the frame rate", "file": "optional-addons/fps_limit.addon64"},
+  {"id": "history_window", "name": "Editor history", "about": "Undo and redo for changes to effects, in a window of their own", "file": "optional-addons/history_window.addon64"},
+  {"id": "effects_during_frame", "name": "Effects during the frame", "about": "Draws effects during the frame instead of at its end", "file": "optional-addons/effects_during_frame.addon64"},
+  {"id": "swapchain_override", "name": "Swapchain override", "about": "Forces windowed or fullscreen mode, a resolution or a format", "file": "optional-addons/swapchain_override.addon64"},
+  {"id": "texture_replace", "name": "Texture replacement", "about": "Loads your own textures over the game's", "file": "optional-addons/texture_replace.addon64"},
+  {"id": "texture_dump", "name": "Texture dump", "about": "Writes the game's textures to disk", "file": "optional-addons/texture_dump.addon64"},
+  {"id": "texture_overlay", "name": "Texture viewer", "about": "Shows the textures a game has loaded", "file": "optional-addons/texture_overlay.addon64"},
+  {"id": "shader_replace", "name": "Shader replacement", "about": "Loads your own shaders over the game's", "file": "optional-addons/shader_replace.addon64"},
+  {"id": "shader_dump", "name": "Shader dump", "about": "Writes the game's shaders to disk", "file": "optional-addons/shader_dump.addon64"},
+  {"id": "api_trace", "name": "API trace", "about": "Logs what the game asks of Vulkan, for development", "file": "optional-addons/api_trace.addon64"}
+ ]
+}

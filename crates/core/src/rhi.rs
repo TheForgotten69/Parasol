@@ -5,6 +5,7 @@ use crate::Result;
 use crate::base::feed::{Feed, Origin};
 use crate::base::files::plain_name;
 use crate::base::pe::Api;
+use crate::sources::{addons, packs};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -13,16 +14,13 @@ const MANIFEST: Feed = Feed {
     name: "manifest-v2.json",
     url: "https://raw.githubusercontent.com/RankFTW/RHI/main/manifest-v2.json",
     bundled: Some(include_str!("../assets/rhi/manifest-v2.json")),
-};
-const PRESETS: Feed = Feed {
-    name: "optiscaler_presets.json",
-    url: "https://raw.githubusercontent.com/RankFTW/RHI/main/optiscaler_presets.json",
-    bundled: Some(include_str!("../assets/rhi/optiscaler_presets.json")),
+    is_ours: false,
 };
 const DLSS: Feed = Feed {
     name: "dlss_manifest.json",
     url: "https://raw.githubusercontent.com/RankFTW/RHI/main/dlss_manifest.json",
     bundled: Some(include_str!("../assets/rhi/dlss_manifest.json")),
+    is_ours: false,
 };
 
 type Named<T> = BTreeMap<String, T>;
@@ -43,6 +41,10 @@ pub struct Manifest {
     pub force_external_only: Named<External>,
     pub game_notes: Named<Note>,
     pub component_urls: Named<String>,
+    pub shader_packs: Named<packs::Change>,
+    pub addon_packs: Named<addons::Rhi>,
+    pub luma_name_overrides: Named<String>,
+    pub luma_requires_dg_voodoo: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -83,28 +85,15 @@ impl Manifest {
 
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct Presets {
-    pub presets: Vec<Preset>,
-}
-
-/// OptiScaler settings RHI's author found to work together.
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Preset {
-    pub id: String,
-    pub name: String,
-    pub description: String,
-    pub fg_input: Option<String>,
-    pub fg_output: Option<String>,
-}
-
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
 pub struct Dlss {
     pub dlss: Vec<Download>,
+    pub dlssd: Vec<Download>,
+    pub dlssg: Vec<Download>,
+    pub dlssnr: Vec<Download>,
+    pub streamline: Vec<Download>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Download {
     pub version: String,
     pub url: String,
@@ -113,9 +102,8 @@ pub struct Download {
 #[derive(Clone, Debug)]
 pub struct Data {
     pub manifest: Manifest,
-    pub presets: Presets,
     pub dlss: Dlss,
-    /// The oldest of the three.
+    /// The older of the two.
     pub origin: Origin,
 }
 
@@ -129,13 +117,11 @@ impl Data {
             feed.load(cache).unwrap_or((T::default(), Origin::Bundled))
         }
         let (manifest, a) = read(&MANIFEST, cache);
-        let (presets, b) = read(&PRESETS, cache);
-        let (dlss, c) = read(&DLSS, cache);
+        let (dlss, b) = read(&DLSS, cache);
         Self {
             manifest,
-            presets,
             dlss,
-            origin: a.min(b).min(c),
+            origin: a.min(b),
         }
     }
 
@@ -147,10 +133,6 @@ impl Data {
         };
         match MANIFEST.refresh(cache) {
             Ok(read) => self.manifest = read,
-            Err(e) => failed(e),
-        }
-        match PRESETS.refresh(cache) {
-            Ok(read) => self.presets = read,
             Err(e) => failed(e),
         }
         match DLSS.refresh(cache) {
@@ -182,7 +164,6 @@ mod tests {
         );
         assert!(data.manifest.hides("3DMark"));
         assert!(!data.manifest.hides("Kenshi"));
-        assert!(!data.presets.presets.is_empty());
         assert!(data.dlss.dlss.iter().all(|d| d.url.starts_with("https://")));
         assert!(!data.manifest.game_notes.is_empty());
         assert!(!data.manifest.install_warnings.is_empty());

@@ -16,7 +16,8 @@ pub struct Choice {
     pub executable: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub api: Option<Api>,
-    /// The name of the native ReShade's configuration for this game (`RESHADE_PROFILE`).
+    /// The name of the native ReShade's configuration for this game (`RESHADE_PROFILE`); empty
+    /// for the one it gives the game itself.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
     /// Whether the native ReShade is switched on for a program Parasol itself starts.
@@ -37,6 +38,9 @@ pub struct Added {
 pub struct Settings {
     pub games: BTreeMap<String, Choice>,
     pub added: Vec<Added>,
+    /// The shader packs a game starts with; none for RHI's choice.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub packs: Option<Vec<String>>,
 }
 
 impl Settings {

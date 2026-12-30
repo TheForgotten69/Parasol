@@ -1,0 +1,243 @@
+//! Newer versions of the DLSS and Streamline DLLs a game ships, put where it keeps its own.
+
+use super::folder::Folder;
+use super::{Component, Package, Payload, Rule};
+use crate::base::error::{Error, Result};
+use crate::base::pe::{self, Arch};
+use crate::base::{archive, web};
+use crate::rhi::{Dlss, Download};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Kind {
+    Upscaling,
+    RayReconstruction,
+    FrameGeneration,
+    NeuralRendering,
+    Streamline,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 5] = [
+        Kind::Upscaling,
+        Kind::RayReconstruction,
+        Kind::FrameGeneration,
+        Kind::NeuralRendering,
+        Kind::Streamline,
+    ];
+
+    /// As in RHI's list.
+    pub fn key(self) -> &'static str {
+        match self {
+            Kind::Upscaling => "dlss",
+            Kind::RayReconstruction => "dlssd",
+            Kind::FrameGeneration => "dlssg",
+            Kind::NeuralRendering => "dlssnr",
+            Kind::Streamline => "streamline",
+        }
+    }
+
+    pub fn of_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.key() == key)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Upscaling => "DLSS upscaling",
+            Kind::RayReconstruction => "DLSS ray reconstruction",
+            Kind::FrameGeneration => "DLSS frame generation",
+            Kind::NeuralRendering => "DLSS neural rendering",
+            Kind::Streamline => "Streamline",
+        }
+    }
+
+    fn of_file(name: &str) -> Option<Self> {
+        let name = name.to_ascii_lowercase();
+        Some(match name.as_str() {
+            "nvngx_dlss.dll" => Kind::Upscaling,
+            "nvngx_dlssd.dll" => Kind::RayReconstruction,
+            "nvngx_dlssg.dll" => Kind::FrameGeneration,
+            "nvngx_dlssnr.dll" => Kind::NeuralRendering,
+            _ if name.starts_with("sl.") && name.ends_with(".dll") => Kind::Streamline,
+            _ => return None,
+        })
+    }
+
+    pub fn versions(self, list: &Dlss) -> &[Download] {
+        match self {
+            Kind::Upscaling => &list.dlss,
+            Kind::RayReconstruction => &list.dlssd,
+            Kind::FrameGeneration => &list.dlssg,
+            Kind::NeuralRendering => &list.dlssnr,
+            Kind::Streamline => &list.streamline,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Found {
+    pub kind: Kind,
+    /// From the game's root, with forward slashes. A game may have a file in several places.
+    pub files: Vec<String>,
+    /// The newest among them.
+    pub version: Option<String>,
+}
+
+/// The DLLs a game has, its own or swapped.
+pub fn find(root: &Path) -> Vec<Found> {
+    const DEEPEST: usize = 8;
+    let mut by_kind: BTreeMap<Kind, Vec<PathBuf>> = BTreeMap::new();
+    let mut left = vec![(root.to_path_buf(), 0)];
+    while let Some((folder, depth)) = left.pop() {
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            let name = entry.file_name();
+            if kind.is_dir() && depth < DEEPEST && !name.eq_ignore_ascii_case(".parasol") {
+                left.push((entry.path(), depth + 1));
+            } else if kind.is_file()
+                && let Some(kind) = Kind::of_file(&name.to_string_lossy())
+            {
+                by_kind.entry(kind).or_default().push(entry.path());
+            }
+        }
+    }
+    by_kind
+        .into_iter()
+        .map(|(kind, mut paths)| {
+            paths.sort();
+            let versions = paths.iter().filter_map(|path| pe::version(path));
+            Found {
+                kind,
+                version: versions.max_by_key(|version| numbers(version)),
+                files: paths
+                    .iter()
+                    .filter_map(|path| path.strip_prefix(root).ok())
+                    .map(|path| path.to_string_lossy().replace('\\', "/"))
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+fn numbers(version: &str) -> Vec<u64> {
+    let parts = version.split(|c: char| !c.is_ascii_digit());
+    let mut out: Vec<u64> = parts.map_while(|part| part.parse().ok()).collect();
+    while out.last() == Some(&0) {
+        out.pop();
+    }
+    out
+}
+
+pub fn is_newer(version: &str, than: &str) -> bool {
+    numbers(version) > numbers(than)
+}
+
+/// Streamline 1 and 2 are called in different ways, so a game takes its own only.
+pub fn fits(kind: Kind, version: &str, now: Option<&str>) -> bool {
+    let major = |version: &str| numbers(version).first().copied();
+    kind != Kind::Streamline || now.is_some_and(|now| major(now) == major(version))
+}
+
+/// Beside `.parasol`: these files are below the game's root, and the others beside its program.
+pub fn folder(root: &Path) -> Folder {
+    Folder::with_records(root, &root.join(".parasol-dlss"))
+}
+
+pub fn swap(cache: &Path, root: &Path, found: &Found, to: &Download) -> Result<()> {
+    if !fits(found.kind, &to.version, found.version.as_deref()) {
+        return Err(Error::refused(format!(
+            "This game's Streamline {} cannot be replaced by {}",
+            found.version.as_deref().unwrap_or_default(),
+            to.version
+        )));
+    }
+    let bytes = web::kept(cache, &to.url, None)?;
+    let dlls = archive::zip(&bytes, |name| name.to_ascii_lowercase().ends_with(".dll"))?;
+    put(root, found, &to.version, &dlls)
+}
+
+fn put(root: &Path, found: &Found, version: &str, dlls: &[archive::Entry]) -> Result<()> {
+    let file = |path: &str| path.rsplit('/').next().unwrap_or(path).to_string();
+    let mut files = Vec::new();
+    for path in &found.files {
+        let name = file(path);
+        let new = dlls
+            .iter()
+            .find(|(n, _)| file(n).eq_ignore_ascii_case(&name));
+        // A Streamline of today may have dropped a plugin that the game's has.
+        let Some((_, contents)) = new else {
+            continue;
+        };
+        if pe::arch(contents) != Some(Arch::X64) {
+            return Err(Error::format(format!("{name} is not a Windows library")));
+        }
+        files.push(Payload::new(path, contents.clone(), Rule::Swapped));
+    }
+    if files.is_empty() {
+        return Err(Error::format(format!(
+            "The download has none of this game's {} files",
+            found.kind.name()
+        )));
+    }
+    let package = Package {
+        version: version.into(),
+        files,
+    };
+    folder(root).install(&Component::Dlss(found.kind), &package, true, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::base::files;
+    use crate::base::pe::tests::versioned;
+
+    #[test]
+    fn a_games_dlls_are_swapped_and_put_back() {
+        let game = tempfile::tempdir().unwrap();
+        let at = game.path().join("Engine/Plugins/nvngx_dlss.dll");
+        let old = versioned([2, 3, 1, 0]);
+        files::write(&at, &old).unwrap();
+        files::write(&game.path().join("sl.common.dll"), &versioned([1, 5, 0, 0])).unwrap();
+        let found = find(game.path());
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].files, ["Engine/Plugins/nvngx_dlss.dll"]);
+        assert_eq!(found[0].version.as_deref(), Some("2.3.1"));
+        assert!(!fits(
+            Kind::Streamline,
+            "2.14.16.0",
+            found[1].version.as_deref()
+        ));
+
+        let new = |parts| vec![("x/nvngx_dlss.dll".to_string(), versioned(parts))];
+        put(game.path(), &found[0], "310.9", &new([310, 9, 0, 0])).unwrap();
+        put(game.path(), &found[0], "310.9.16", &new([310, 9, 16, 0])).unwrap();
+        assert_eq!(find(game.path())[0].version.as_deref(), Some("310.9.16"));
+        let dlss = Component::Dlss(Kind::Upscaling);
+        folder(game.path()).remove(&dlss).unwrap();
+        assert_eq!(files::read(&at).unwrap(), old);
+        assert!(!game.path().join(".parasol-dlss").exists());
+
+        // The game's own update wins over what was swapped in, and is what comes back.
+        put(game.path(), &found[0], "310.9", &new([310, 9, 0, 0])).unwrap();
+        let updated = versioned([310, 20, 0, 0]);
+        files::write(&at, &updated).unwrap();
+        put(game.path(), &found[0], "310.30", &new([310, 30, 0, 0])).unwrap();
+        folder(game.path()).remove(&dlss).unwrap();
+        assert_eq!(files::read(&at).unwrap(), updated);
+        put(game.path(), &found[0], "310.30", &new([310, 30, 0, 0])).unwrap();
+        files::write(&at, &old).unwrap();
+        folder(game.path()).remove(&dlss).unwrap();
+        assert_eq!(files::read(&at).unwrap(), old);
+    }
+
+    #[test]
+    fn versions_are_compared_by_number() {
+        assert!(is_newer("310.10.0", "310.9.16"));
+        assert!(!is_newer("2.14.16.0", "2.14.16"));
+        assert!(!is_newer("310.9.16 (20/30/40/50)", "310.9.16"));
+    }
+}

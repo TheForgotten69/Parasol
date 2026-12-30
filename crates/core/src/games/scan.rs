@@ -1,3 +1,4 @@
+use super::art::{Art, Pictures};
 use super::{
     Found, Game, Kind, Launcher, Sandbox, Vulkan, anticheat, emulators, heroic, lutris, programs,
     steam,
@@ -34,6 +35,8 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
     let mut seen = BTreeSet::new();
     found.retain(|(game, _)| !manifest.hides(&game.name) && seen.insert(game.id.clone()));
 
+    let art = Pictures::read(dirs);
+    let art = &art;
     let workers = std::thread::available_parallelism().map_or(4, usize::from);
     let share = found.len().div_ceil(workers).max(1);
     let mut games: Vec<Game> = std::thread::scope(|scope| {
@@ -43,7 +46,12 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
                 scope.spawn(move || {
                     part.iter()
                         .filter_map(|(game, proton)| {
-                            inspect(game, *proton, &settings.of(&game.id), manifest)
+                            inspect(game, *proton, &settings.of(&game.id), manifest).map(|game| {
+                                Game {
+                                    art: art.of(&game),
+                                    ..game
+                                }
+                            })
                         })
                         .collect::<Vec<_>>()
                 })
@@ -142,6 +150,7 @@ fn inspect(found: &Found, proton: bool, choice: &Choice, manifest: &Manifest) ->
         vulkan,
         executable,
         executables,
+        art: Art::default(),
     })
 }
 

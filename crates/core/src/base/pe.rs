@@ -114,9 +114,11 @@ fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
 }
 
 struct Section {
+    name: [u8; 8],
     address: u32,
     size: u32,
     raw: u32,
+    raw_size: u32,
 }
 
 /// The machine a program or DLL held in memory is built for.
@@ -132,14 +134,48 @@ pub fn arch(bytes: &[u8]) -> Option<Arch> {
     }
 }
 
+fn sections(head: &[u8]) -> Option<Vec<Section>> {
+    let pe = u32_at(head, 0x3c)? as usize;
+    let count = u16_at(head, pe + 6)? as usize;
+    let table = pe + 24 + u16_at(head, pe + 20)? as usize;
+    let read = (0..count).map_while(|nth| {
+        let at = table + nth * 40;
+        Some(Section {
+            name: head.get(at..at + 8)?.try_into().ok()?,
+            size: u32_at(head, at + 8)?,
+            address: u32_at(head, at + 12)?,
+            raw_size: u32_at(head, at + 16)?,
+            raw: u32_at(head, at + 20)?,
+        })
+    });
+    Some(read.collect())
+}
+
+/// The file version in its resources, without a last part of 0.
+pub fn version(path: &Path) -> Option<String> {
+    const MOST_RESOURCES: usize = 64 << 20;
+    // `VS_FIXEDFILEINFO`'s signature.
+    const FIXED: [u8; 4] = 0xfeef_04bd_u32.to_le_bytes();
+    let mut file = File::open(path).ok()?;
+    let head = chunk(&mut file, 0, HEADERS)?;
+    arch(&head)?;
+    let sections = sections(&head)?;
+    let resources = sections.iter().find(|s| &s.name == b".rsrc\0\0\0")?;
+    let size = (resources.raw_size as usize).min(MOST_RESOURCES);
+    let bytes = chunk(&mut file, resources.raw.into(), size)?;
+    let at = memchr::memmem::find(&bytes, &FIXED)?;
+    let (high, low) = (u32_at(&bytes, at + 8)?, u32_at(&bytes, at + 12)?);
+    let parts = [high >> 16, high & 0xffff, low >> 16, low & 0xffff];
+    let shown = if parts[3] == 0 { &parts[..3] } else { &parts };
+    let shown: Vec<_> = shown.iter().map(u32::to_string).collect();
+    Some(shown.join("."))
+}
+
 pub fn read(path: &Path) -> Option<Program> {
     let mut file = File::open(path).ok()?;
     let head = chunk(&mut file, 0, HEADERS)?;
     let arch = arch(&head)?;
-    let pe = u32_at(&head, 0x3c)? as usize;
-    let sections = u16_at(&head, pe + 6)? as usize;
-    let optional_size = u16_at(&head, pe + 20)? as usize;
-    let optional = pe + 24;
+    let optional = u32_at(&head, 0x3c)? as usize + 24;
     // The data directories start after the optional header's fixed part: import is the 2nd,
     // delayed import the 14th.
     let directories = optional
@@ -148,17 +184,7 @@ pub fn read(path: &Path) -> Option<Program> {
             0x20b => 112,
             _ => return None,
         };
-    let table = optional + optional_size;
-    let sections: Vec<Section> = (0..sections)
-        .map_while(|nth| {
-            let at = table + nth * 40;
-            Some(Section {
-                size: u32_at(&head, at + 8)?,
-                address: u32_at(&head, at + 12)?,
-                raw: u32_at(&head, at + 20)?,
-            })
-        })
-        .collect();
+    let sections = sections(&head)?;
     let mut names = |directory: usize, entry: usize, name_at: usize| {
         let Some(table) = u32_at(&head, directories + directory * 8)
             .filter(|at| *at != 0)
@@ -255,6 +281,33 @@ pub(crate) mod tests {
         assert_eq!(api(&["dxgi.dll", "opengl32.dll"], &[]), Some(Api::Dx12));
         assert_eq!(api(&["kernel32.dll"], &["d3d12.dll"]), Some(Api::Dx12));
         assert_eq!(api(&["unityplayer.dll"], &[]), None);
+    }
+
+    /// A DLL with nothing but headers and a version.
+    pub(crate) fn versioned(parts: [u16; 4]) -> Vec<u8> {
+        let mut out = made_up(Arch::X64, &[], &[]);
+        let section = 0x98 + 240;
+        out[section..section + 5].copy_from_slice(b".rsrc");
+        out[section + 16..section + 20].copy_from_slice(&0x2000_u32.to_le_bytes());
+        let mut put = |at: usize, value: u32| {
+            out[0x500 + at..0x504 + at].copy_from_slice(&value.to_le_bytes());
+        };
+        put(0, 0xfeef_04bd);
+        put(8, u32::from(parts[0]) << 16 | u32::from(parts[1]));
+        put(12, u32::from(parts[2]) << 16 | u32::from(parts[3]));
+        out
+    }
+
+    #[test]
+    fn the_version_is_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.dll");
+        for (parts, shown) in [([310, 9, 16, 0], "310.9.16"), ([1, 0, 0, 7], "1.0.0.7")] {
+            std::fs::write(&path, versioned(parts)).unwrap();
+            assert_eq!(version(&path).as_deref(), Some(shown));
+        }
+        std::fs::write(&path, made_up(Arch::X64, &[], &[])).unwrap();
+        assert_eq!(version(&path), None);
     }
 
     #[test]

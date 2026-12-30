@@ -2,6 +2,8 @@
 //! the background executor and comes back through `work`.
 
 use crate::field::{Field, Told};
+use crate::page::Tab;
+use crate::side::Shown;
 use crate::theme::{Fonts, Theme};
 use crate::widgets::{Button, Next, Previous};
 use gpui::{
@@ -34,8 +36,12 @@ pub struct Main {
     pub(crate) notice: Option<Notice>,
     pub(crate) search: Entity<Field>,
     pub(crate) profile: Entity<Field>,
+    /// Narrows the list of shader packs or add-ons.
+    pub(crate) find: Entity<Field>,
+    pub(crate) shown: Shown,
+    pub(crate) tab: Tab,
     update: Option<Update>,
-    _heard: [Subscription; 2],
+    _heard: [Subscription; 3],
 }
 
 /// What is read again once work is done.
@@ -49,11 +55,13 @@ impl Main {
     pub fn new(parasol: Arc<Parasol>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| Field::new("Search games", window, cx));
         let profile = cx.new(|cx| Field::new("Profile name", window, cx));
+        let find = cx.new(|cx| Field::new("Search", window, cx));
         let heard = [
             cx.subscribe(&search, |_, _, _: &Told, cx| cx.notify()),
-            cx.subscribe(&profile, |main, _, told: &Told, cx| {
+            cx.subscribe(&find, |_, _, _: &Told, cx| cx.notify()),
+            cx.subscribe_in(&profile, window, |main, _, told: &Told, window, cx| {
                 if matches!(told, Told::Entered) {
-                    main.keep_profile(cx);
+                    main.keep_profile(window, cx);
                 }
             }),
         ];
@@ -69,6 +77,9 @@ impl Main {
             notice: None,
             search,
             profile,
+            find,
+            shown: Shown::default(),
+            tab: Tab::default(),
             update: None,
             _heard: heard,
         };
@@ -79,9 +90,10 @@ impl Main {
     /// The games as they are known now, then again with the newest lists.
     pub fn start_refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.refresh(window, cx);
+        let cache = self.parasol.dirs.cache.clone();
         let asked = cx.background_spawn(async move {
             match update::image() {
-                Some(_) => update::available(),
+                Some(_) => update::available(&cache),
                 None => Ok(None),
             }
         });
@@ -124,6 +136,14 @@ impl Main {
     pub fn show(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(game) = self.games.iter().find(|g| g.name.starts_with(name)) {
             self.choose_game(game.clone(), window, cx);
+        }
+    }
+
+    /// Opens a tab by its name, for a picture too.
+    pub fn show_tab(&mut self, name: &str, cx: &mut Context<Self>) {
+        if let Some(tab) = Tab::ALL.into_iter().find(|tab| tab.name() == name) {
+            self.tab = tab;
+            cx.notify();
         }
     }
 
@@ -170,29 +190,32 @@ impl Main {
     ) {
         if self.chosen.as_ref().is_none_or(|g| g.id != game.id) {
             self.status = None;
-            let kept = self.parasol.choice(&game.id).profile.unwrap_or_default();
-            self.profile
-                .update(cx, |field, cx| field.set(&kept, window, cx));
+            self.find.update(cx, |field, cx| field.set("", window, cx));
         }
         self.chosen = Some(game);
-        self.read_status(cx);
+        self.read_status(window, cx);
         cx.notify();
     }
 
-    fn read_status(&mut self, cx: &mut Context<Self>) {
+    fn read_status(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(game) = self.chosen.clone() else {
             return;
         };
         let parasol = self.parasol.clone();
         let id = game.id.clone();
         let asked = cx.background_spawn(async move { parasol.status(&game) });
-        cx.spawn(async move |main, cx| {
+        cx.spawn_in(window, async move |main, cx| {
             let status = asked.await;
-            let _ = main.update(cx, |main, cx| {
+            let _ = main.update_in(cx, |main, window, cx| {
                 // Another game may have been chosen meanwhile.
                 if main.chosen.as_ref().is_some_and(|g| g.id == id) {
                     match status {
-                        Ok(status) => main.status = Some(status),
+                        Ok(status) => {
+                            let profile = status.profile.clone().unwrap_or_default();
+                            main.profile
+                                .update(cx, |field, cx| field.set(&profile, window, cx));
+                            main.status = Some(status);
+                        }
                         Err(problem) => main.tell(problem.to_string(), true),
                     }
                     cx.notify();
@@ -250,7 +273,7 @@ impl Main {
                     }
                 }
                 match then {
-                    Then::Status => main.read_status(cx),
+                    Then::Status => main.read_status(window, cx),
                     Then::Games => main.scan(window, cx),
                 }
                 cx.notify();
@@ -266,15 +289,32 @@ impl Main {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let name = component.name();
+        let name = component.name().to_string();
         self.work_replacing(
-            Some(component),
+            Some(component.clone()),
             format!("Installing {name}…"),
-            format!("{name} is installed. Check the launch options below."),
+            format!("{name} is installed."),
             Then::Status,
             window,
             cx,
-            move |parasol, game| parasol.install(game, component, replace),
+            move |parasol, game| parasol.install(game, &component, replace),
+        );
+    }
+
+    pub(crate) fn remove(
+        &mut self,
+        component: Component,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let name = component.name().to_string();
+        self.work(
+            format!("Removing {name}…"),
+            format!("{name} is removed. Settings you edited were kept."),
+            Then::Status,
+            window,
+            cx,
+            move |parasol, game| parasol.remove(game, &component),
         );
     }
 
@@ -294,22 +334,19 @@ impl Main {
         );
     }
 
-    pub(crate) fn keep_profile(&mut self, cx: &mut Context<Self>) {
-        let Some(game) = self.chosen.clone() else {
-            return;
-        };
+    pub(crate) fn keep_profile(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.profile.read(cx).text(cx).trim().to_string();
-        let profile = (!text.is_empty()).then_some(text);
-        let parasol = self.parasol.clone();
-        match parasol.choose(&game, |c| c.profile = profile) {
-            Ok(()) => self.tell("The profile is kept.", false),
-            Err(problem) => self.tell(problem.to_string(), true),
-        }
-        self.read_status(cx);
-        cx.notify();
+        self.work(
+            "Keeping the profile…".into(),
+            "The profile is kept.".into(),
+            Then::Status,
+            window,
+            cx,
+            move |parasol, game| parasol.choose(game, |c| c.profile = Some(text)),
+        );
     }
 
-    fn pick_file(
+    pub(crate) fn pick_file(
         window: &mut Window,
         cx: &mut Context<Self>,
         prompt: &'static str,
@@ -391,7 +428,7 @@ impl Main {
             (None, Some(notice)) => (notice.text.clone(), t.control, t.good),
             (None, None) => return None,
         };
-        let replace = self.notice.as_ref().and_then(|n| n.replace);
+        let replace = self.notice.as_ref().and_then(|n| n.replace.clone());
         let can_close = self.busy.is_none();
         Some(
             div()
@@ -407,7 +444,9 @@ impl Main {
                 .when_some(replace, |d, component| {
                     d.child(
                         Button::new("replace", "Back up and replace").on_click(cx.listener(
-                            move |main, _, window, cx| main.install(component, true, window, cx),
+                            move |main, _, window, cx| {
+                                main.install(component.clone(), true, window, cx)
+                            },
                         )),
                     )
                 })
@@ -467,7 +506,7 @@ impl Render for Main {
                     .flex_1()
                     .min_h_0()
                     .child(self.side(&t, cx))
-                    .child(self.details(&t, cx)),
+                    .child(self.page(&t, cx)),
             )
             .children(self.bar(&t, cx))
     }
@@ -503,7 +542,7 @@ mod tests {
         window
             .update(cx, |main, window, cx| {
                 assert_eq!(main.chosen.as_ref().unwrap().kind, Kind::Windows);
-                assert_eq!(main.status.as_ref().unwrap().components.len(), 3);
+                assert_eq!(main.status.as_ref().unwrap().parts.len(), 2);
                 main.change(window, cx, |c| c.kind = Some(Kind::Native));
                 assert!(main.busy.is_some());
             })
@@ -513,7 +552,7 @@ mod tests {
             .update(cx, |main, window, cx| {
                 assert!(main.busy.is_none());
                 assert_eq!(main.chosen.as_ref().unwrap().kind, Kind::Native);
-                assert!(main.status.as_ref().unwrap().components.is_empty());
+                assert!(main.status.as_ref().unwrap().parts.is_empty());
                 let nothing = String::new;
                 main.work(nothing(), nothing(), Then::Games, window, cx, |p, g| {
                     p.forget(g)
@@ -526,6 +565,30 @@ mod tests {
                 assert!(main.games.iter().all(|g| g.name != "game"));
             })
             .unwrap();
+    }
+
+    #[gpui::test]
+    fn every_tab_is_drawn_for_each_kind_of_game(cx: &mut TestAppContext) {
+        let home = tempfile::tempdir().unwrap();
+        let window = window(cx, home.path());
+        for kind in [Kind::Windows, Kind::Native] {
+            window
+                .update(cx, |main, window, cx| {
+                    main.change(window, cx, move |c| c.kind = Some(kind));
+                })
+                .unwrap();
+            cx.run_until_parked();
+            for tab in Tab::ALL {
+                window
+                    .update(cx, |main, _, cx| {
+                        assert_eq!(main.chosen.as_ref().unwrap().kind, kind);
+                        main.show_tab(tab.name(), cx);
+                        assert!(main.tab == tab && main.status.is_some());
+                    })
+                    .unwrap();
+                cx.run_until_parked();
+            }
+        }
     }
 
     #[gpui::test]

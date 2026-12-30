@@ -1,4 +1,5 @@
 pub mod anticheat;
+pub mod art;
 pub mod emulators;
 pub mod heroic;
 pub mod lutris;
@@ -57,6 +58,18 @@ impl Sandbox {
         }
     }
 
+    /// `XDG_CACHE_HOME` inside it.
+    pub fn user_cache(&self, dirs: &Dirs) -> PathBuf {
+        match self {
+            Sandbox::None => dirs.user_cache.clone(),
+            Sandbox::Flatpak(id) if id == STEAM_FLATPAK => {
+                dirs.home.join(".var/app").join(id).join(".cache")
+            }
+            Sandbox::Flatpak(id) => dirs.home.join(".var/app").join(id).join("cache"),
+            Sandbox::Snap => dirs.home.join("snap/steam/common/.cache"),
+        }
+    }
+
     pub fn name(&self) -> &'static str {
         match self {
             Sandbox::None => "your system",
@@ -104,6 +117,7 @@ pub struct Game {
     /// Of a native game or an emulator.
     pub vulkan: Vulkan,
     pub anticheat: Vec<&'static str>,
+    pub art: art::Art,
 }
 
 impl Game {

@@ -1,10 +1,13 @@
-//! ReShade, RenoDX and OptiScaler as Windows DLLs beside a game's program.
+//! ReShade, RenoDX, Luma, OptiScaler and RE Framework as Windows DLLs beside a game's program.
 
 use super::folder::Folder;
-use super::{Component, Package, Payload, Rule};
+use super::shaders::{RESHADE_INI, Setup};
+use super::{Component, Package, Payload, Rule, optiscaler};
 use crate::base::error::{Error, Result};
 use crate::base::pe::{self, Api, Arch};
-use crate::base::{archive, web};
+use crate::base::{archive, files, web};
+use crate::sources::luma;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 const RESHADE: &str = "https://reshade.me";
@@ -13,18 +16,12 @@ const RESHADE: &str = "https://reshade.me";
 const COMPILER: &str = "https://download-installer.cdn.mozilla.net/pub/firefox/releases/62.0.3";
 const COMPILER_X86: &str = "d6edb4ff0a713f417ebd19baedfe07527c6e45e84a6c73ed8c66a33377cc0aca";
 const COMPILER_X64: &str = "721977f36c008af2b637aedd3f1b529f3cfed6feb10f68ebe17469acb1934986";
-const SHADERS: &str = "https://github.com/crosire/reshade-shaders/archive/refs/heads/slim.zip";
 
 /// The name OptiScaler looks for beside itself (`LoadReshade`).
 const BESIDE_OPTISCALER: &str = "ReShade64.dll";
 const COMPILER_DLL: &str = "d3dcompiler_47.dll";
-const OPTISCALER_INI: &str = "OptiScaler.ini";
-
-const RESHADE_INI: &str = "[GENERAL]\r
-EffectSearchPaths=.\\reshade-shaders\\Shaders\\**\r
-TextureSearchPaths=.\\reshade-shaders\\Textures\\**\r
-PresetPath=.\\ReShadePreset.ini\r
-";
+const LUMA_DLL: &str = "dxgi.dll";
+const REFRAMEWORK_DLL: &str = "dinput8.dll";
 
 /// The DLL a game loads ReShade by.
 pub fn proxy(api: Option<Api>) -> Result<&'static str> {
@@ -84,35 +81,29 @@ pub fn fetch_reshade(cache: &Path, arch: Arch) -> Result<Package> {
     let version = latest_reshade()?;
     let url = format!("{RESHADE}/downloads/ReShade_Setup_{version}_Addon.exe");
     let installer = web::kept(cache, &url, None)?;
-    let (dll, bits, sum) = match arch {
-        Arch::X86 => ("ReShade32.dll", 32, COMPILER_X86),
-        Arch::X64 => ("ReShade64.dll", 64, COMPILER_X64),
+    let dll = match arch {
+        Arch::X86 => "ReShade32.dll",
+        Arch::X64 => "ReShade64.dll",
     };
     let reshade = only(archive::zip(&installer, |name| name == dll)?, dll)?;
-    let firefox = format!("{COMPILER}/win{bits}/ach/Firefox%20Setup%2062.0.3.exe");
-    let firefox = web::kept(cache, &firefox, Some(sum))?;
-    let compiler = archive::seven_zip(&firefox, |name| name == "core/d3dcompiler_47.dll")?;
-    let compiler = only(compiler, COMPILER_DLL)?;
-    let mut files = vec![
+    let files = vec![
         Payload::new(dll, checked(dll, reshade, arch)?, Rule::Owned),
-        Payload::new(
-            COMPILER_DLL,
-            checked(COMPILER_DLL, compiler, arch)?,
-            Rule::KeepExisting,
-        ),
+        compiler(cache, arch)?,
         Payload::new("ReShade.ini", RESHADE_INI, Rule::Seed),
     ];
-    let wanted = |name: &str| name.contains("/Shaders/") || name.contains("/Textures/");
-    let shaders = archive::zip(&web::bytes(SHADERS)?, wanted)?;
-    files.extend(shaders.into_iter().filter_map(|(name, contents)| {
-        let (_, inside) = name.split_once('/')?;
-        Some(Payload::new(
-            format!("reshade-shaders/{inside}"),
-            contents,
-            Rule::Seed,
-        ))
-    }));
     Ok(Package { version, files })
+}
+
+fn compiler(cache: &Path, arch: Arch) -> Result<Payload> {
+    let (bits, sum) = match arch {
+        Arch::X86 => (32, COMPILER_X86),
+        Arch::X64 => (64, COMPILER_X64),
+    };
+    let firefox = format!("{COMPILER}/win{bits}/ach/Firefox%20Setup%2062.0.3.exe");
+    let firefox = web::kept(cache, &firefox, Some(sum))?;
+    let found = archive::seven_zip(&firefox, |name| name == "core/d3dcompiler_47.dll")?;
+    let dll = checked(COMPILER_DLL, only(found, COMPILER_DLL)?, arch)?;
+    Ok(Payload::new(COMPILER_DLL, dll, Rule::KeepExisting))
 }
 
 pub fn place_reshade(folder: &Folder, package: Package, proxy: &str, replace: bool) -> Result<()> {
@@ -123,7 +114,7 @@ pub fn place_reshade(folder: &Folder, package: Package, proxy: &str, replace: bo
         .first_mut()
         .ok_or_else(|| Error::format("ReShade is missing from its download"))?;
     reshade.path = if beside { BESIDE_OPTISCALER } else { proxy }.into();
-    folder.install(Component::ReShade, &package, replace, Some(proxy))
+    folder.install(&Component::ReShade, &package, replace, Some(proxy))
 }
 
 pub fn fetch_renodx(url: &str, arch: Arch) -> Result<Package> {
@@ -139,15 +130,15 @@ pub fn fetch_renodx(url: &str, arch: Arch) -> Result<Package> {
     }
     let addon = checked(name, web::bytes(url)?, arch)?;
     // The snapshots carry no version: their checksum tells one from the next.
-    let version = format!("snapshot {}", &crate::base::files::sha256(&addon)[..8]);
+    let version = format!("snapshot {}", &files::sha256(&addon)[..8]);
     Ok(Package {
         version,
         files: vec![Payload::new(name, addon, Rule::Owned)],
     })
 }
 
-pub fn latest_optiscaler() -> Result<(String, web::Asset)> {
-    web::releases("optiscaler/OptiScaler")?
+pub fn latest_optiscaler(cache: &Path) -> Result<(String, web::Asset)> {
+    web::releases(cache, "optiscaler/OptiScaler")?
         .into_iter()
         .filter(|release| !release.prerelease)
         .find_map(|release| {
@@ -175,7 +166,7 @@ pub fn optiscaler_proxy(api: Option<Api>) -> Result<&'static str> {
 }
 
 pub fn fetch_optiscaler(cache: &Path, proxy: &str) -> Result<Package> {
-    let (version, asset) = latest_optiscaler()?;
+    let (version, asset) = latest_optiscaler(cache)?;
     let bytes = web::kept(cache, &asset.browser_download_url, asset.sha256())?;
     Ok(Package {
         version,
@@ -200,7 +191,7 @@ fn optiscaler_files(found: Vec<archive::Entry>, proxy: &str) -> Result<Vec<Paylo
             has_itself = true;
             let contents = checked(&name, contents, Arch::X64)?;
             files.push(Payload::new(proxy, contents, Rule::Owned));
-        } else if name.eq_ignore_ascii_case(OPTISCALER_INI) {
+        } else if name.eq_ignore_ascii_case(optiscaler::INI) {
             let text = String::from_utf8_lossy(&contents);
             files.push(Payload::new(name, loads_reshade(&text), Rule::Seed));
         } else {
@@ -232,22 +223,108 @@ fn loads_reshade(ini: &str) -> String {
 /// ReShade makes way when both want the same name, and OptiScaler loads it from beside itself.
 pub fn place_optiscaler(folder: &Folder, package: &Package, replace: bool) -> Result<()> {
     let moved = move_reshade(folder, BESIDE_OPTISCALER)?;
-    let placed = folder.install(Component::OptiScaler, package, replace, None);
+    let placed = folder.install(&Component::OptiScaler, package, replace, None);
     if placed.is_err() && moved && !folder.installed()?.contains_key(&Component::OptiScaler) {
         reshade_to_its_name(folder)?;
     }
     placed
 }
 
-pub fn remove(folder: &Folder, component: Component) -> Result<()> {
+/// Luma's archive has a ReShade of its own, and the mod as an add-on of it; from Luma 2 on,
+/// Luma itself loads that ReShade. Either way `dxgi.dll` is what the game loads.
+pub fn fetch_luma(cache: &Path, found: &luma::Mod, arch: Arch) -> Result<Package> {
+    let url = &found.asset.browser_download_url;
+    let bytes = web::kept(cache, url, found.asset.sha256())?;
+    let mut files = luma_files(archive::zip(&bytes, |_| true)?, arch)?;
+    files.push(compiler(cache, arch)?);
+    Ok(Package {
+        version: found.version.clone(),
+        files,
+    })
+}
+
+fn luma_files(found: Vec<archive::Entry>, arch: Arch) -> Result<Vec<Payload>> {
+    let mut files = Vec::new();
+    for (name, contents) in found {
+        let lower = name.to_ascii_lowercase();
+        if lower.starts_with("licenses/") {
+            continue;
+        }
+        let contents = match lower == LUMA_DLL {
+            true => checked(&name, contents, arch)?,
+            false => contents,
+        };
+        let is_settings = [".ini", ".toml"].iter().any(|end| lower.ends_with(end));
+        let rule = if is_settings { Rule::Seed } else { Rule::Owned };
+        files.push(Payload::new(name, contents, rule));
+    }
+    match files.iter().any(|f| f.path.eq_ignore_ascii_case(LUMA_DLL)) {
+        true => Ok(files),
+        false => Err(Error::format("dxgi.dll is missing from Luma's download")),
+    }
+}
+
+pub fn latest_reframework(cache: &Path) -> Result<(String, web::Asset)> {
+    let release = web::release_at(
+        cache,
+        "https://api.github.com/repos/praydog/REFramework-nightly/releases/latest",
+    )?;
+    // `nightly-01481-<commit>`.
+    let version = release.tag_name.split('-').nth(1);
+    let version = version.unwrap_or(&release.tag_name).to_string();
+    let asset = release
+        .assets
+        .into_iter()
+        .find(|a| a.name.eq_ignore_ascii_case("REFramework.zip"))
+        .ok_or_else(|| Error::format("RE Framework has no release to download"))?;
+    Ok((version, asset))
+}
+
+pub fn fetch_reframework(cache: &Path) -> Result<Package> {
+    let (version, asset) = latest_reframework(cache)?;
+    let bytes = web::kept(cache, &asset.browser_download_url, asset.sha256())?;
+    let dll = archive::zip(&bytes, |name| name == REFRAMEWORK_DLL)?;
+    let dll = checked(REFRAMEWORK_DLL, only(dll, REFRAMEWORK_DLL)?, Arch::X64)?;
+    Ok(Package {
+        version,
+        files: vec![Payload::new(REFRAMEWORK_DLL, dll, Rule::Owned)],
+    })
+}
+
+/// Capcom's RE Engine, by its archive at the top of the game.
+pub fn is_re_engine(root: &Path) -> bool {
+    let has = |at: &Path| at.join("re_chunk_000.pak").is_file();
+    let inside = std::fs::read_dir(root).into_iter().flatten().flatten();
+    has(root) || inside.into_iter().any(|entry| has(&entry.path()))
+}
+
+/// Whether ReShade is there, by itself or with Luma.
+pub fn has_reshade(installed: &BTreeMap<Component, String>) -> bool {
+    installed.contains_key(&Component::ReShade) || installed.contains_key(&Component::Luma)
+}
+
+pub fn remove(folder: &Folder, component: &Component) -> Result<()> {
     let installed = folder.installed()?;
-    if component == Component::ReShade && installed.contains_key(&Component::RenoDx) {
-        return Err(Error::refused(
-            "Remove RenoDX first: it is a ReShade add-on",
-        ));
+    if matches!(component, Component::ReShade | Component::Luma) {
+        let addons = installed
+            .keys()
+            .filter(|c| matches!(c, Component::RenoDx | Component::Addon(_)));
+        let addons: Vec<_> = addons.map(Component::name).collect();
+        if !addons.is_empty() {
+            return Err(Error::refused(format!(
+                "Remove its add-ons first: {}",
+                addons.join(", ")
+            )));
+        }
+        folder.check(component)?;
+        let setup = Setup::windows(folder.root());
+        // Luma's archive has no settings for its ReShade, so these are Parasol's.
+        if setup.leave()? && *component == Component::Luma {
+            files::remove(&folder.root().join("ReShade.ini"))?;
+        }
     }
     folder.remove(component)?;
-    if component == Component::OptiScaler {
+    if *component == Component::OptiScaler {
         reshade_to_its_name(folder)?;
     }
     Ok(())
@@ -264,14 +341,14 @@ fn move_reshade(folder: &Folder, to: &str) -> Result<bool> {
     let Some(proxy) = folder.proxy()? else {
         return Ok(false);
     };
-    let files = folder.files_of(Component::ReShade)?;
+    let files = folder.files_of(&Component::ReShade)?;
     let names = [BESIDE_OPTISCALER, &proxy];
     let now = files
         .iter()
         .find(|f| names.iter().any(|name| f.eq_ignore_ascii_case(name)));
     match now {
         Some(now) if !now.eq_ignore_ascii_case(to) => {
-            folder.rename(Component::ReShade, now, to)?;
+            folder.rename(&Component::ReShade, now, to)?;
             Ok(true)
         }
         _ => Ok(false),
@@ -283,18 +360,26 @@ pub fn dlls(folder: &Folder) -> Result<Vec<String>> {
     let installed = folder.installed()?;
     let mut out: Vec<String> = Vec::new();
     if installed.contains_key(&Component::OptiScaler) {
-        let files = folder.files_of(Component::OptiScaler)?;
+        let files = folder.files_of(&Component::OptiScaler)?;
         let own = files
             .iter()
             .filter(|f| ["dxgi.dll", "winmm.dll"].contains(&f.as_str()));
         out.extend(own.map(|f| f.trim_end_matches(".dll").to_string()));
     }
-    if installed.contains_key(&Component::ReShade) {
-        if !installed.contains_key(&Component::OptiScaler) {
-            let proxy = folder.proxy()?;
-            out.extend(proxy.map(|p| p.trim_end_matches(".dll").to_string()));
-        }
+    if installed.contains_key(&Component::ReShade)
+        && !installed.contains_key(&Component::OptiScaler)
+    {
+        let proxy = folder.proxy()?;
+        out.extend(proxy.map(|p| p.trim_end_matches(".dll").to_string()));
+    }
+    if installed.contains_key(&Component::Luma) {
+        out.push("dxgi".into());
+    }
+    if has_reshade(&installed) {
         out.push("d3dcompiler_47".into());
+    }
+    if installed.contains_key(&Component::ReFramework) {
+        out.push("dinput8".into());
     }
     Ok(out)
 }
@@ -353,11 +438,11 @@ mod tests {
             assert!(ini.contains("LoadReshade=true\r\nx=1"));
             assert_eq!(dlls(&folder).unwrap(), ["dxgi", "d3dcompiler_47"]);
 
-            remove(&folder, Component::OptiScaler).unwrap();
+            remove(&folder, &Component::OptiScaler).unwrap();
             assert!(!at("ReShade64.dll"));
             let back = std::fs::read(dir.path().join("dxgi.dll")).unwrap();
             assert_eq!(back, b"reshade");
-            remove(&folder, Component::ReShade).unwrap();
+            remove(&folder, &Component::ReShade).unwrap();
             assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
         }
     }
@@ -385,11 +470,47 @@ mod tests {
             files: vec![Payload::new("renodx-a.addon64", "addon", Rule::Owned)],
         };
         folder
-            .install(Component::RenoDx, &addon, false, None)
+            .install(&Component::RenoDx, &addon, false, None)
             .unwrap();
-        assert!(remove(&folder, Component::ReShade).is_err());
-        remove(&folder, Component::RenoDx).unwrap();
-        remove(&folder, Component::ReShade).unwrap();
+        assert!(remove(&folder, &Component::ReShade).is_err());
+        remove(&folder, &Component::RenoDx).unwrap();
+        remove(&folder, &Component::ReShade).unwrap();
+    }
+
+    #[test]
+    fn luma_brings_its_own_reshade() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = Folder::of_game(dir.path());
+        let found = [
+            ("dxgi.dll", made_up(Arch::X64, &[], &[])),
+            ("Luma-Prey.addon", b"addon".to_vec()),
+            ("Luma/Global/a.hlsl", b"shader".to_vec()),
+            ("Licenses/Luma_LICENSE.md", b"text".to_vec()),
+        ];
+        let found = found.map(|(name, contents)| (name.to_string(), contents));
+        assert!(luma_files(found[1..].to_vec(), Arch::X64).is_err());
+        assert!(luma_files(found.to_vec(), Arch::X86).is_err());
+        let package = Package {
+            version: "latest-1".into(),
+            files: luma_files(found.to_vec(), Arch::X64).unwrap(),
+        };
+        folder
+            .install(&Component::Luma, &package, false, None)
+            .unwrap();
+        assert!(!dir.path().join("Licenses").exists());
+        assert_eq!(dlls(&folder).unwrap(), ["dxgi", "d3dcompiler_47"]);
+        assert!(place_reshade(&folder, reshade(), "dxgi.dll", true).is_err());
+        remove(&folder, &Component::Luma).unwrap();
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn an_re_engine_game_is_known_by_its_archive() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!is_re_engine(dir.path()));
+        std::fs::create_dir(dir.path().join("data")).unwrap();
+        std::fs::write(dir.path().join("data/re_chunk_000.pak"), "").unwrap();
+        assert!(is_re_engine(dir.path()));
     }
 
     #[test]

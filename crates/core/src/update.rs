@@ -30,8 +30,8 @@ pub fn image() -> Option<PathBuf> {
     (inside && image.is_file()).then_some(image)
 }
 
-pub fn available() -> Result<Option<Update>> {
-    Ok(newer(web::releases(REPOSITORY)?, VERSION))
+pub fn available(cache: &Path) -> Result<Option<Update>> {
+    Ok(newer(web::releases(cache, REPOSITORY)?, VERSION))
 }
 
 fn newer(releases: Vec<web::Release>, than: &str) -> Option<Update> {

@@ -6,9 +6,9 @@ use std::ops::Range;
 
 const COMMAND: &str = "%command%";
 const OVERRIDES: &str = "WINEDLLOVERRIDES";
-pub const ENABLE: &str = "RESHADE_ENABLE";
+const ENABLE: &str = "RESHADE_ENABLE";
 const DISABLE: &str = "DISABLE_RESHADE";
-pub const PROFILE: &str = "RESHADE_PROFILE";
+const PROFILE: &str = "RESHADE_PROFILE";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Native {
@@ -286,6 +286,11 @@ fn with_native(line: String, native: &Native) -> Result<String> {
 /// Whether the line switches the native ReShade on.
 pub fn has_native(line: &str) -> bool {
     value(line, ENABLE).is_ok_and(|v| v.as_deref() == Some("1"))
+}
+
+/// The profile the line gives the native ReShade.
+pub fn profile(line: &str) -> Option<String> {
+    value(line, PROFILE).ok()?.filter(|name| !name.is_empty())
 }
 
 /// The variables alone, for a launcher that has a list of them rather than a command.

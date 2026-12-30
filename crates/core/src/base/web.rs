@@ -17,6 +17,9 @@ pub struct Page {
 
 fn failed(url: &str, e: ureq::Error) -> Error {
     let host = url.split('/').nth(2).unwrap_or(url);
+    if matches!(e, ureq::Error::StatusCode(404)) {
+        return Error::Missing(url.into());
+    }
     Error::Network(match e {
         ureq::Error::StatusCode(403 | 429) if host == "api.github.com" => {
             "GitHub refuses more requests from this address for now; try again in an hour".into()
@@ -34,6 +37,11 @@ fn agent(limit: Duration) -> ureq::Agent {
         .into()
 }
 
+fn tag_of<T>(answer: &ureq::http::Response<T>) -> Option<String> {
+    let tag = answer.headers().get("etag")?.to_str().ok()?;
+    Some(tag.to_string())
+}
+
 /// None when the page is still the one `tag` names.
 pub fn page(url: &str, tag: Option<&str>) -> Result<Option<Page>> {
     let mut asked = agent(PAGE).get(url);
@@ -44,11 +52,7 @@ pub fn page(url: &str, tag: Option<&str>) -> Result<Option<Page>> {
     if answer.status() == 304 {
         return Ok(None);
     }
-    let tag = answer
-        .headers()
-        .get("etag")
-        .and_then(|v| v.to_str().ok())
-        .map(String::from);
+    let tag = tag_of(&answer);
     let text = answer
         .body_mut()
         .with_config()
@@ -64,13 +68,32 @@ pub fn text(url: &str) -> Result<String> {
         .ok_or_else(|| Error::Network(format!("{url}: no answer")))
 }
 
+pub struct File {
+    pub bytes: Vec<u8>,
+    pub tag: Option<String>,
+}
+
 pub fn bytes(url: &str) -> Result<Vec<u8>> {
+    file(url, None)?
+        .map(|file| file.bytes)
+        .ok_or_else(|| Error::Network(format!("{url}: no answer")))
+}
+
+/// None when the file is still the one `tag` names.
+pub fn file(url: &str, tag: Option<&str>) -> Result<Option<File>> {
     let mut asked = agent(FILE).get(url);
+    if let Some(tag) = tag {
+        asked = asked.header("If-None-Match", tag);
+    }
     // reshade.me gives its installer only to a visitor of its own page.
     if url.starts_with("https://reshade.me/") {
         asked = asked.header("Referer", "https://reshade.me/");
     }
     let mut answer = asked.call().map_err(|e| failed(url, e))?;
+    if answer.status() == 304 {
+        return Ok(None);
+    }
+    let tag = tag_of(&answer);
     let bytes = answer
         .body_mut()
         .with_config()
@@ -79,7 +102,7 @@ pub fn bytes(url: &str) -> Result<Vec<u8>> {
         .map_err(|e| failed(url, e))?;
     match bytes.is_empty() {
         true => Err(Error::Network(format!("{url}: an empty file"))),
-        false => Ok(bytes),
+        false => Ok(Some(File { bytes, tag })),
     }
 }
 
@@ -90,6 +113,11 @@ fn checked(name: &str, bytes: &[u8], sha256: &str) -> Result<()> {
             "{name} does not match its checksum, so it was not used"
         ))),
     }
+}
+
+/// `sha256` is none where the project gives no checksum.
+pub fn check(name: &str, bytes: &[u8], sha256: Option<&str>) -> Result<()> {
+    sha256.map_or(Ok(()), |sha256| checked(name, bytes, sha256))
 }
 
 /// A file whose address names one version of it, kept in `cache` once downloaded.
@@ -137,10 +165,72 @@ impl Asset {
     }
 }
 
+/// What GitHub's API answers. It takes 60 questions an hour from an address, so an answer is
+/// kept for a while, and used past that when there is no newer one to be had.
+fn api(cache: &Path, url: &str) -> Result<String> {
+    api_with(cache, url, FRESH, text)
+}
+
+fn answer_at(cache: &Path, url: &str) -> PathBuf {
+    let name = files::sha256(url.as_bytes());
+    cache.join("github").join(&name[..32])
+}
+
+/// The release last heard of, without asking.
+pub fn kept_release(cache: &Path, url: &str) -> Option<Release> {
+    serde_json::from_slice(&std::fs::read(answer_at(cache, url)).ok()?).ok()
+}
+
+const FRESH: Duration = Duration::from_secs(10 * 60);
+
+fn api_with(
+    cache: &Path,
+    url: &str,
+    fresh: Duration,
+    ask: impl Fn(&str) -> Result<String>,
+) -> Result<String> {
+    let at = answer_at(cache, url);
+    let kept = std::fs::read_to_string(&at).ok();
+    let age = std::fs::metadata(&at)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|written| written.elapsed().ok());
+    if let Some(kept) = &kept
+        && age.is_some_and(|age| age < fresh)
+    {
+        return Ok(kept.clone());
+    }
+    match (ask(url), kept) {
+        (Ok(answer), _) => {
+            files::write(&at, answer.as_bytes())?;
+            Ok(answer)
+        }
+        (Err(_), Some(kept)) => Ok(kept),
+        (Err(e), None) => Err(e),
+    }
+}
+
+/// The one that `url`, of GitHub's API, answers with: a release, or a list with it first.
+pub fn release_at(cache: &Path, url: &str) -> Result<Release> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Answer {
+        One(Release),
+        Many(Vec<Release>),
+    }
+    let answer = serde_json::from_str(&api(cache, url)?)
+        .map_err(|e| Error::format(format!("{url} is not a release: {e}")))?;
+    match answer {
+        Answer::One(release) => Some(release),
+        Answer::Many(releases) => releases.into_iter().find(|r| !r.draft),
+    }
+    .ok_or_else(|| Error::format(format!("{url} has no release")))
+}
+
 /// Newest first, as GitHub gives them, drafts left out.
-pub fn releases(repository: &str) -> Result<Vec<Release>> {
+pub fn releases(cache: &Path, repository: &str) -> Result<Vec<Release>> {
     let url = format!("https://api.github.com/repos/{repository}/releases?per_page=10");
-    let mut releases: Vec<Release> = serde_json::from_str(&text(&url)?)
+    let mut releases: Vec<Release> = serde_json::from_str(&api(cache, &url)?)
         .map_err(|e| Error::format(format!("{repository}'s releases: {e}")))?;
     releases.retain(|r| !r.draft);
     Ok(releases)
@@ -149,6 +239,24 @@ pub fn releases(repository: &str) -> Result<Vec<Release>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn github_is_asked_once_in_a_while() {
+        let dir = tempfile::tempdir().unwrap();
+        let ask = |fresh, answer: Result<&str>| {
+            let answer = answer.map(String::from).map_err(|e| e.to_string());
+            api_with(dir.path(), "https://x", fresh, |_| {
+                answer.clone().map_err(Error::Network)
+            })
+        };
+        let refused = || Err(Error::Network("refused".into()));
+        let old = Duration::ZERO;
+        assert!(ask(FRESH, refused()).is_err());
+        assert_eq!(ask(FRESH, Ok("1")).unwrap(), "1");
+        assert_eq!(ask(FRESH, Ok("2")).unwrap(), "1");
+        assert_eq!(ask(old, Ok("2")).unwrap(), "2");
+        assert_eq!(ask(old, refused()).unwrap(), "2");
+    }
 
     #[test]
     fn a_kept_download_that_changed_is_not_used() {

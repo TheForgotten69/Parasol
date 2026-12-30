@@ -1,4 +1,5 @@
-//! The window's picture with no window shown: `cargo run --example shot -- out.png [game] [WxH]`.
+//! The window's picture with no window shown:
+//! `cargo run --example shot -- out.png [game] [WxH] [tab]`.
 
 use gpui::{AppContext, HeadlessAppContext, px, size};
 use parasol_core::base::dirs::Dirs;
@@ -14,7 +15,8 @@ fn main() {
         .next()
         .and_then(|v| v.split_once('x').map(|(w, h)| (w.parse(), h.parse())))
         .and_then(|(w, h)| Some((w.ok()?, h.ok()?)))
-        .unwrap_or((1080., 720.));
+        .unwrap_or((1280., 840.));
+    let tab = args.next().unwrap_or_default();
     let parasol = Parasol::new(Dirs::from_environment().expect("a home folder"));
     let parasol = Arc::new(parasol.expect("readable settings"));
     let mut cx = HeadlessAppContext::with_platform(
@@ -36,7 +38,10 @@ fn main() {
     };
     settle(&mut cx);
     window
-        .update(&mut cx, |main, window, cx| main.show(&game, window, cx))
+        .update(&mut cx, |main, window, cx| {
+            main.show(&game, window, cx);
+            main.show_tab(&tab, cx);
+        })
         .expect("the window is open");
     settle(&mut cx);
     let picture = cx

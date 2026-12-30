@@ -10,6 +10,8 @@ pub enum Error {
         source: std::io::Error,
     },
     Network(String),
+    /// The server has nothing at this address.
+    Missing(String),
     /// A download, archive or data file is not what was expected.
     Format(String),
     /// Nothing was changed, and the text says what to do first.
@@ -40,6 +42,7 @@ impl fmt::Display for Error {
         match self {
             Self::File { path, source } => write!(f, "{}: {source}", path.display()),
             Self::Network(text) | Self::Format(text) | Self::Refused(text) => f.write_str(text),
+            Self::Missing(url) => write!(f, "There is nothing at {url} any more"),
             Self::Occupied(files) => {
                 f.write_str("Files that Parasol did not install are in the way: ")?;
                 for (nth, file) in files.iter().enumerate() {
