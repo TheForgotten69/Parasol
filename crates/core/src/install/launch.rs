@@ -9,6 +9,9 @@ const OVERRIDES: &str = "WINEDLLOVERRIDES";
 const ENABLE: &str = "RESHADE_ENABLE";
 const DISABLE: &str = "DISABLE_RESHADE";
 const PROFILE: &str = "RESHADE_PROFILE";
+/// Proton gives no HDR through X11, so the one needs the other.
+const HDR: &str = "PROTON_ENABLE_HDR";
+const WAYLAND: &str = "PROTON_ENABLE_WAYLAND";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Native {
@@ -24,6 +27,10 @@ pub struct Wanted {
     /// Without `.dll`: Wine takes its own of these unless told otherwise.
     pub dlls: Vec<String>,
     pub native: Native,
+    /// Whether Proton gives the game HDR; none leaves it.
+    pub hdr: Option<bool>,
+    /// What follows the game; none leaves it.
+    pub arguments: Option<String>,
 }
 
 #[derive(Debug)]
@@ -184,7 +191,7 @@ fn set(line: &str, name: &str, value: Option<&str>) -> Result<String> {
 }
 
 /// `a,b=n;c=` as Wine reads it, in order.
-fn overrides(value: &str) -> Vec<(String, String)> {
+pub(crate) fn overrides(value: &str) -> Vec<(String, String)> {
     value
         .split(';')
         .filter(|entry| !entry.trim().is_empty())
@@ -205,7 +212,7 @@ fn bare(name: &str) -> &str {
     name.strip_suffix(".dll").unwrap_or(name)
 }
 
-/// The line with what is `wanted`, and the DLLs in it that Parasol added: those of `added` that
+/// The line with what is `wanted`, and the DLLs and variables in it that Parasol added: those of `added` that
 /// are wanted no more are taken out, and the user's own stay.
 pub fn apply(line: &str, added: &[String], wanted: &Wanted) -> Result<(String, Vec<String>)> {
     let mut out = checked(line)?;
@@ -242,6 +249,27 @@ pub fn apply(line: &str, added: &[String], wanted: &Wanted) -> Result<(String, V
         out = set(&out, OVERRIDES, (!joined.is_empty()).then_some(&joined))?;
     }
     out = with_native(out, &wanted.native)?;
+    let is_wayland_ours = ours(WAYLAND);
+    match wanted.hdr {
+        Some(true) => {
+            out = set(&out, HDR, Some("1"))?;
+            if is_wayland_ours || value(&out, WAYLAND)?.is_none() {
+                out = set(&out, WAYLAND, Some("1"))?;
+                now_added.push(WAYLAND.into());
+            }
+        }
+        Some(false) => {
+            out = set(&out, HDR, None)?;
+            if is_wayland_ours {
+                out = set(&out, WAYLAND, None)?;
+            }
+        }
+        None if is_wayland_ours => now_added.push(WAYLAND.into()),
+        None => {}
+    }
+    if let Some(wanted) = &wanted.arguments {
+        out = with_arguments(&out, wanted)?;
+    }
     if out == COMMAND {
         out.clear();
     }
@@ -288,6 +316,38 @@ pub fn has_native(line: &str) -> bool {
     value(line, ENABLE).is_ok_and(|v| v.as_deref() == Some("1"))
 }
 
+/// What the line hands the game.
+pub fn arguments(line: &str) -> Option<String> {
+    let line = checked(line).ok()?;
+    let command = words(&line).ok()?.into_iter().find(|w| w.raw == COMMAND)?;
+    Some(line[command.at.end..].trim().to_string())
+}
+
+fn with_arguments(line: &str, wanted: &str) -> Result<String> {
+    // Read once to refuse what would not end where it seems to.
+    words(wanted)?;
+    let command = words(line)?.into_iter().find(|w| w.raw == COMMAND);
+    let command = command.ok_or_else(|| Error::refused("The launch options lack %command%"))?;
+    let head = &line[..command.at.end];
+    Ok(format!("{head} {}", wanted.trim()).trim_end().to_string())
+}
+
+/// The arguments in a line, for a program started without a shell.
+pub fn split(line: &str) -> Result<Vec<String>> {
+    let words = words(line)?.into_iter();
+    words
+        .map(|word| {
+            word.value
+                .ok_or_else(|| Error::refused("The launch arguments need a shell to be read"))
+        })
+        .collect()
+}
+
+/// Whether the line has Proton give the game HDR.
+pub fn has_hdr(line: &str) -> bool {
+    value(line, HDR).is_ok_and(|v| v.as_deref() == Some("1"))
+}
+
 /// The profile the line gives the native ReShade.
 pub fn profile(line: &str) -> Option<String> {
     value(line, PROFILE).ok()?.filter(|name| !name.is_empty())
@@ -296,8 +356,28 @@ pub fn profile(line: &str) -> Option<String> {
 /// The variables alone, for a launcher that has a list of them rather than a command.
 pub fn variables(wanted: &Wanted) -> Result<Vec<(String, String)>> {
     let (line, _) = apply("", &[], wanted)?;
-    Ok(words(&line)?
+    variables_in(&line)
+}
+
+/// The line that says what a launcher keeps as a list of variables and the game's arguments.
+pub fn line_of(variables: &[(String, String)], arguments: &str) -> String {
+    let set = variables
+        .iter()
+        .filter(|(name, _)| assigned(&format!("{name}=")).is_some())
+        .map(|(name, value)| format!("{name}={}", quoted(value)));
+    let mut line: Vec<String> = set.collect();
+    if !line.is_empty() || !arguments.trim().is_empty() {
+        line.push(COMMAND.into());
+    }
+    line.push(arguments.trim().into());
+    line.join(" ").trim_end().to_string()
+}
+
+/// The variables a line sets before the game starts.
+pub fn variables_in(line: &str) -> Result<Vec<(String, String)>> {
+    Ok(words(line)?
         .into_iter()
+        .take_while(|word| word.raw != COMMAND)
         .filter_map(|word| {
             let (name, value) = word
                 .value?
@@ -316,11 +396,79 @@ mod tests {
         Wanted {
             dlls: dlls.iter().map(ToString::to_string).collect(),
             native,
+            hdr: None,
+            arguments: None,
         }
     }
 
     fn with(line: &str, dlls: &[&str]) -> String {
         apply(line, &[], &wanted(dlls, Native::Never)).unwrap().0
+    }
+
+    #[test]
+    fn a_list_of_variables_goes_into_a_line_and_back() {
+        let set = [("A", "x y"), ("not a name", "1"), ("B", "$HOME'")];
+        let set = set.map(|(name, value)| (name.to_string(), value.to_string()));
+        let line = line_of(&set, " -dx12 ");
+        assert_eq!(line, r"A='x y' B='$HOME'\''' %command% -dx12");
+        assert_eq!(
+            variables_in(&line).unwrap(),
+            [set[0].clone(), set[2].clone()]
+        );
+        assert_eq!(arguments(&line).as_deref(), Some("-dx12"));
+        assert_eq!(line_of(&[], ""), "");
+    }
+
+    #[test]
+    fn arguments_are_put_after_the_game() {
+        let with = |line: &str, arguments: &str| {
+            let wanted = Wanted {
+                arguments: Some(arguments.into()),
+                ..wanted(&[], Native::Leave)
+            };
+            apply(line, &[], &wanted).unwrap().0
+        };
+        assert_eq!(with("", "-dx12"), "%command% -dx12");
+        assert_eq!(
+            with("mangohud %command% -a", "-b 'c d'"),
+            "mangohud %command% -b 'c d'"
+        );
+        assert_eq!(with("%command% -a", ""), "");
+        assert_eq!(
+            arguments("X=1 %command% -b 'c d'").as_deref(),
+            Some("-b 'c d'")
+        );
+        assert_eq!(arguments("").as_deref(), Some(""));
+        assert_eq!(split("-b 'c d'").unwrap(), ["-b", "c d"]);
+        assert!(split("$X").is_err());
+        let open = Wanted {
+            arguments: Some("'".into()),
+            ..wanted(&[], Native::Leave)
+        };
+        assert!(apply("", &[], &open).is_err());
+    }
+
+    #[test]
+    fn hdr_goes_on_and_off_and_leaves_the_users_own() {
+        let turn = |line: &str, added: &[String], on| {
+            let wanted = Wanted {
+                hdr: on,
+                ..wanted(&[], Native::Leave)
+            };
+            apply(line, added, &wanted).unwrap()
+        };
+        let (on, added) = turn("mangohud %command%", &[], Some(true));
+        assert!(
+            has_hdr(&on) && on.contains("PROTON_ENABLE_WAYLAND=1"),
+            "{on}"
+        );
+        assert_eq!(added, [WAYLAND]);
+        assert_eq!(turn(&on, &added, None), (on.clone(), added.clone()));
+        assert_eq!(turn(&on, &added, Some(false)).0, "mangohud %command%");
+        let theirs = "PROTON_ENABLE_WAYLAND=1 %command%";
+        let (on, added) = turn(theirs, &[], Some(true));
+        assert!(added.is_empty());
+        assert_eq!(turn(&on, &added, Some(false)).0, theirs);
     }
 
     #[test]

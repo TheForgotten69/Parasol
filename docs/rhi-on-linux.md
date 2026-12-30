@@ -19,9 +19,11 @@ The 94 are nearly all records and interfaces. `ManifestService`, `AuxInstallServ
 | List | Source | Reaches Parasol |
 |---|---|---|
 | Games, notes, DLL names, DLSS versions | RHI's JSON files | at each start |
-| RenoDX mods | `RankFTW/rhi-repo` | at each start |
+| RenoDX mods | `RankFTW/rhi-repo`; its Unreal and Unity mods for a game that has none of its own | at each start |
 | Shader packs | RHI's C# source, plus its manifest | `packs.json`, written weekly by `.github/workflows/lists.yml`; the manifest's part at each start |
 | Effects in each pack, Windows add-ons | the lists of ReShade's own installer (`crosire/reshade-shaders`, branch `list`) | at each start |
+| DOF Fix | the releases of `RankFTW/rhi-repo` tagged `ue-dof-fix-` | when shown or installed |
+| DLSS Fix, DevKit | RenoDX's snapshot release | when installed |
 | Native add-ons | `crates/core/assets/lists/native-addons.json` | at each start |
 | Luma mods | the names in its latest release; dgVoodoo's address from RHI's manifest | at each start |
 
@@ -32,3 +34,15 @@ To add a native add-on, put it in `native-addons.json` with either `file`, its p
 ## Links to shader packs
 
 ReShade does not enter linked folders when it searches one (`recursive_directory_iterator` without `follow_directory_symlink`), but follows a link that a search path goes through. So a game has one link for each pack, `reshade-shaders/Packs/<pack>`, and a search path for each in `ReShade.ini`. Checked on 2026-12-30 with ReShade 6.9.1 under Wine 11.23 with DXVK, and with the native ReShade 6.8.0-beta.3.
+
+## ReShade in Vulkan games run through Proton
+
+There ReShade is a Vulkan layer, and three things are needed, all checked on 2026-12-30 with ReShade 6.9.1 under Proton-GE:
+
+- **Khronos' loader.** Wine's `vulkan-1.dll` loads no layers. The one of the Vulkan runtime does, and still draws through Wine's driver. It lies beside the game and is chosen with `WINEDLLOVERRIDES=vulkan-1=n,b`.
+- **One value in the prefix's registry**, under `Software\Khronos\Vulkan\ImplicitLayers` of the local machine. `VK_ADD_IMPLICIT_LAYER_PATH` and the user's own registry are ignored: Wine runs programs as administrator, and the loader does not trust either then.
+- **A `ReShade.ini` beside the game**, without which ReShade refuses to load as a layer.
+
+[LeShade](https://github.com/Ishidawg/LeShade) does this with `wine regedit` and files in the prefix's `system32`. Parasol edits `system.reg` itself while nothing runs in the prefix (`base::registry`), since a Wine other than the game's converts the prefix to its own version. When Proton makes the prefix anew the value is gone, and Parasol says to reinstall.
+
+DirectX 8 games get crosire's `d3d8to9` as `d3d8.dll` and ReShade as `d3d9.dll`, as in LeShade.

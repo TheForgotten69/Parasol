@@ -15,7 +15,7 @@ pub fn read_text(path: &Path) -> Result<String> {
 
 /// `path` holds all of `contents` or what it held before. A link is followed, not replaced.
 pub fn write(path: &Path, contents: &[u8]) -> Result<()> {
-    let real = dunce::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let real = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let failed = |e| Error::file(path, e);
     if let Some(folder) = real.parent() {
         std::fs::create_dir_all(folder).map_err(failed)?;
@@ -118,7 +118,7 @@ pub fn resolve(root: &Path, relative: &str) -> Result<PathBuf> {
         at = existing(&at, part)?.unwrap_or_else(|| at.join(part));
     }
     // A link inside the game may lead out of it.
-    let real = |path: &Path| dunce::canonicalize(path).ok();
+    let real = |path: &Path| std::fs::canonicalize(path).ok();
     if let (Some(root), Some(found)) = (real(root), real(&at))
         && !found.starts_with(&root)
     {
@@ -179,7 +179,6 @@ mod tests {
         }
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_link_out_of_the_game_is_refused() {
         let (dir, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -187,7 +186,6 @@ mod tests {
         assert!(resolve(dir.path(), "mods").is_err());
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
     fn two_names_that_differ_in_case_are_refused() {
         let dir = tempfile::tempdir().unwrap();

@@ -21,20 +21,6 @@ impl Dirs {
                 .map(PathBuf::from)
                 .filter(|path| path.is_absolute())
         };
-        if cfg!(windows) {
-            let home = set("USERPROFILE")?;
-            let roaming = set("APPDATA").unwrap_or_else(|| home.join("AppData/Roaming"));
-            let local = set("LOCALAPPDATA").unwrap_or_else(|| home.join("AppData/Local"));
-            return Some(Self {
-                config: roaming.join("Parasol"),
-                data: local.join("Parasol"),
-                cache: local.join("Parasol/cache"),
-                user_cache: local.clone(),
-                user_data: local,
-                user_config: roaming,
-                home,
-            });
-        }
         let mut dirs = Self::under(&set("HOME")?);
         if let Some(data) = set("XDG_DATA_HOME") {
             dirs.data = data.join("parasol");

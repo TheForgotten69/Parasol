@@ -7,5 +7,7 @@ pub mod files;
 pub mod ini;
 pub mod pe;
 pub mod process;
+pub mod registry;
+pub mod screen;
 pub mod vdf;
 pub mod web;

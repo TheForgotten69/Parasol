@@ -2,6 +2,7 @@ use super::error::{Error, Result};
 use super::files;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
+use std::sync::{PoisonError, RwLock};
 use std::time::Duration;
 
 const PAGE: Duration = Duration::from_secs(20);
@@ -39,6 +40,25 @@ fn agent(limit: Duration) -> ureq::Agent {
         .into()
 }
 
+/// What GitHub answers more often to, once the user gives it.
+static TOKEN: RwLock<Option<String>> = RwLock::new(None);
+
+pub fn set_token(token: Option<String>) {
+    *TOKEN.write().unwrap_or_else(PoisonError::into_inner) = token;
+}
+
+/// A question to `url`; only GitHub's own address is ever told the token.
+fn asked(url: &str, limit: Duration) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
+    let asked = agent(limit).get(url);
+    let token = TOKEN.read().unwrap_or_else(PoisonError::into_inner);
+    match &*token {
+        Some(token) if url.starts_with("https://api.github.com/") => {
+            asked.header("Authorization", format!("Bearer {token}"))
+        }
+        _ => asked,
+    }
+}
+
 fn tag_of<T>(answer: &ureq::http::Response<T>) -> Option<String> {
     let tag = answer.headers().get("etag")?.to_str().ok()?;
     Some(tag.to_string())
@@ -46,7 +66,7 @@ fn tag_of<T>(answer: &ureq::http::Response<T>) -> Option<String> {
 
 /// None when the page is still the one `tag` names.
 pub fn page(url: &str, tag: Option<&str>) -> Result<Option<Page>> {
-    let mut asked = agent(PAGE).get(url);
+    let mut asked = asked(url, PAGE);
     if let Some(tag) = tag {
         asked = asked.header("If-None-Match", tag);
     }
@@ -83,7 +103,7 @@ pub fn bytes(url: &str) -> Result<Vec<u8>> {
 
 /// None when the file is still the one `tag` names.
 pub fn file(url: &str, tag: Option<&str>) -> Result<Option<File>> {
-    let mut asked = agent(FILE).get(url);
+    let mut asked = asked(url, FILE);
     if let Some(tag) = tag {
         asked = asked.header("If-None-Match", tag);
     }
@@ -111,7 +131,7 @@ pub fn file(url: &str, tag: Option<&str>) -> Result<Option<File>> {
 /// A file too large to hold, written to `to`, and its tag. None when it is still the one `tag`
 /// names.
 pub fn download(url: &str, tag: Option<&str>, to: &Path) -> Result<Option<Option<String>>> {
-    let mut asked = agent(LARGE_FILE).get(url);
+    let mut asked = asked(url, LARGE_FILE);
     if let Some(tag) = tag {
         asked = asked.header("If-None-Match", tag);
     }
@@ -150,6 +170,19 @@ fn checked(name: &str, bytes: &[u8], sha256: &str) -> Result<()> {
 /// `sha256` is none where the project gives no checksum.
 pub fn check(name: &str, bytes: &[u8], sha256: Option<&str>) -> Result<()> {
     sha256.map_or(Ok(()), |sha256| checked(name, bytes, sha256))
+}
+
+/// A picture, kept once downloaded, as a file to show.
+pub fn picture(cache: &Path, url: &str) -> Result<PathBuf> {
+    let ending = url.rsplit('.').next().filter(|e| e.len() <= 4);
+    let name = files::sha256(url.as_bytes());
+    let to = cache
+        .join("pictures")
+        .join(format!("{}.{}", &name[..32], ending.unwrap_or("jpg")));
+    if !to.is_file() {
+        files::write(&to, &bytes(url)?)?;
+    }
+    Ok(to)
 }
 
 /// A file whose address names one version of it, kept in `cache` once downloaded.
@@ -197,25 +230,39 @@ impl Asset {
     }
 }
 
-/// What GitHub's API answers. It takes 60 questions an hour from an address, so an answer is
-/// kept for a while, and used past that when there is no newer one to be had.
+/// What GitHub's API answers. It takes 60 questions an hour from an address.
 fn api(cache: &Path, url: &str) -> Result<String> {
-    api_with(cache, url, FRESH, text)
+    answer(cache, url, FRESH)
+}
+
+/// The text at `url`, kept while it is `fresh`, and past that when there is no newer one to be had.
+pub fn answer(cache: &Path, url: &str, fresh: Duration) -> Result<String> {
+    answer_with(cache, url, fresh, text)
 }
 
 fn answer_at(cache: &Path, url: &str) -> PathBuf {
     let name = files::sha256(url.as_bytes());
-    cache.join("github").join(&name[..32])
+    cache.join("answers").join(&name[..32])
 }
 
 /// The release last heard of, without asking.
 pub fn kept_release(cache: &Path, url: &str) -> Option<Release> {
-    serde_json::from_slice(&std::fs::read(answer_at(cache, url)).ok()?).ok()
+    kept_tagged(cache, url, "")
+}
+
+/// The first release of a list whose tag starts with `tag`, for a repository of many things.
+pub fn kept_tagged(cache: &Path, url: &str, tag: &str) -> Option<Release> {
+    read_release(
+        url,
+        &std::fs::read_to_string(answer_at(cache, url)).ok()?,
+        tag,
+    )
+    .ok()
 }
 
 const FRESH: Duration = Duration::from_secs(10 * 60);
 
-fn api_with(
+fn answer_with(
     cache: &Path,
     url: &str,
     fresh: Duration,
@@ -244,17 +291,27 @@ fn api_with(
 
 /// The one that `url`, of GitHub's API, answers with: a release, or a list with it first.
 pub fn release_at(cache: &Path, url: &str) -> Result<Release> {
+    tagged(cache, url, "")
+}
+
+pub fn tagged(cache: &Path, url: &str, tag: &str) -> Result<Release> {
+    read_release(url, &api(cache, url)?, tag)
+}
+
+fn read_release(url: &str, answer: &str, tag: &str) -> Result<Release> {
     #[derive(Deserialize)]
     #[serde(untagged)]
     enum Answer {
         One(Release),
         Many(Vec<Release>),
     }
-    let answer = serde_json::from_str(&api(cache, url)?)
+    let answer = serde_json::from_str(answer)
         .map_err(|e| Error::format(format!("{url} is not a release: {e}")))?;
     match answer {
-        Answer::One(release) => Some(release),
-        Answer::Many(releases) => releases.into_iter().find(|r| !r.draft),
+        Answer::One(release) => Some(release).filter(|r| r.tag_name.starts_with(tag)),
+        Answer::Many(releases) => releases
+            .into_iter()
+            .find(|r| !r.draft && r.tag_name.starts_with(tag)),
     }
     .ok_or_else(|| Error::format(format!("{url} has no release")))
 }
@@ -277,7 +334,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ask = |fresh, answer: Result<&str>| {
             let answer = answer.map(String::from).map_err(|e| e.to_string());
-            api_with(dir.path(), "https://x", fresh, |_| {
+            answer_with(dir.path(), "https://x", fresh, |_| {
                 answer.clone().map_err(Error::Network)
             })
         };

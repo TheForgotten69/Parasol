@@ -1,17 +1,24 @@
-use crate::theme::{Fonts, Theme};
+use crate::theme::{Fonts, Paint, Theme};
 use gpui::{
-    App, ClickEvent, Div, ElementId, FontWeight, Hsla, InteractiveElement, IntoElement, KeyBinding,
-    ObjectFit, ParentElement, RenderOnce, Role, SharedString, Stateful, StatefulInteractiveElement,
-    Styled, StyledImage, Toggled, Window, actions, div, hsla, img, prelude::FluentBuilder, px,
+    Animation, AnimationExt, AnyElement, App, AppContext, ClickEvent, Context, Div, ElementId,
+    FontWeight, Hsla, InteractiveElement, IntoElement, KeyBinding, ObjectFit, ParentElement,
+    Render, RenderOnce, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
+    StyledImage, Svg, Toggled, Window, actions, div, hsla, img, prelude::FluentBuilder, px,
+    relative, svg,
 };
 use std::path::PathBuf;
+use std::time::Duration;
 
-actions!(parasol, [Next, Previous]);
+actions!(parasol, [Next, Previous, Close, Find, Back, Forward]);
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("tab", Next, None),
         KeyBinding::new("shift-tab", Previous, None),
+        KeyBinding::new("escape", Close, None),
+        KeyBinding::new("ctrl-f", Find, None),
+        KeyBinding::new("alt-left", Back, None),
+        KeyBinding::new("alt-right", Forward, None),
     ]);
 }
 
@@ -21,10 +28,15 @@ type Click = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 pub struct Button {
     id: ElementId,
     text: SharedString,
-    primary: bool,
-    chosen: bool,
-    quiet: bool,
-    large: bool,
+    icon: Option<&'static str>,
+    icon_only: bool,
+    ending: Option<&'static str>,
+    count: Option<usize>,
+    tip: Option<SharedString>,
+    paint: Paint,
+    wide: bool,
+    is_strong: bool,
+    size: (f32, f32),
     enabled: bool,
     on_click: Option<Click>,
 }
@@ -34,33 +46,106 @@ impl Button {
         Self {
             id: id.into(),
             text: text.into(),
-            primary: false,
-            chosen: false,
-            quiet: false,
-            large: false,
+            icon: None,
+            icon_only: false,
+            ending: None,
+            count: None,
+            tip: None,
+            paint: Theme::now().plain,
+            wide: false,
+            is_strong: true,
+            size: (34., 13.),
             enabled: true,
             on_click: None,
         }
     }
 
-    pub fn primary(mut self) -> Self {
-        self.primary = true;
+    /// An icon alone; `text` is told when pointed at.
+    pub fn icon(
+        id: impl Into<ElementId>,
+        icon: &'static str,
+        text: impl Into<SharedString>,
+    ) -> Self {
+        Self {
+            icon_only: true,
+            ..Self::new(id, text).with_icon(icon)
+        }
+    }
+
+    pub fn with_icon(mut self, icon: &'static str) -> Self {
+        self.icon = Some(icon);
         self
+    }
+
+    /// An icon after the text.
+    pub fn ending(mut self, icon: &'static str) -> Self {
+        self.ending = Some(icon);
+        self
+    }
+
+    /// A number in a frame after the text.
+    pub fn count(mut self, count: usize) -> Self {
+        self.count = Some(count);
+        self
+    }
+
+    /// Told when pointed at.
+    pub fn tip(mut self, tip: impl Into<SharedString>) -> Self {
+        self.tip = Some(tip.into());
+        self
+    }
+
+    pub fn paint(mut self, paint: Paint) -> Self {
+        self.paint = paint;
+        self
+    }
+
+    /// The thing to do here.
+    pub fn primary(self) -> Self {
+        self.paint(Theme::now().action)
+    }
+
+    pub fn update(self) -> Self {
+        self.paint(Theme::now().update)
     }
 
     /// Of little weight, beside the one that matters.
-    pub fn quiet(mut self) -> Self {
-        self.quiet = true;
+    pub fn quiet(self) -> Self {
+        let t = Theme::now();
+        self.paint(Paint {
+            ground: gpui::transparent_black(),
+            line: gpui::transparent_black(),
+            ink: t.link,
+            ..t.plain
+        })
+    }
+
+    pub fn chosen(self, chosen: bool) -> Self {
+        match chosen {
+            true => self.paint(Theme::now().chosen),
+            false => self,
+        }
+    }
+
+    /// Its height, and its letters'.
+    pub fn sized(mut self, height: f32, text: f32) -> Self {
+        self.size = (height, text);
         self
     }
 
-    pub fn large(mut self) -> Self {
-        self.large = true;
+    /// As high as the bar above has them.
+    pub fn in_bar(self) -> Self {
+        self.sized(35., 14.).light()
+    }
+
+    pub fn light(mut self) -> Self {
+        self.is_strong = false;
         self
     }
 
-    pub fn chosen(mut self, chosen: bool) -> Self {
-        self.chosen = chosen;
+    /// As wide as there is room for.
+    pub fn wide(mut self) -> Self {
+        self.wide = true;
         self
     }
 
@@ -76,44 +161,146 @@ impl Button {
 }
 
 impl RenderOnce for Button {
-    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
-        let t = Theme::of(window);
-        let (ground, hover, ink) = match (self.primary, self.chosen) {
-            (true, _) => (t.accent, t.accent_hover, t.on_accent),
-            (_, true) => (t.chosen, t.chosen, t.ink),
-            _ if self.quiet => (t.card, t.control, t.dim),
-            _ => (t.control, t.control_hover, t.ink),
-        };
-        let ring = if self.chosen { t.accent } else { ground };
-        focusable(
-            div()
-                .id(self.id)
-                .role(Role::Button)
-                .aria_label(self.text.clone()),
-            &t,
-            ring,
-        )
-        .flex_none()
-        .px(px(12.))
-        .py(px(5.))
-        .rounded(px(6.))
-        .bg(ground)
-        .text_color(ink)
-        .text_size(px(13.))
-        .font_weight(FontWeight::MEDIUM)
-        .whitespace_nowrap()
-        .when(self.large, |d| {
-            d.px(px(30.)).py(px(9.)).rounded(px(9.)).text_size(px(16.))
-        })
-        .child(self.text)
-        .when(!self.enabled, |d| d.opacity(0.45).tab_stop(false))
-        .when(self.enabled, |d| {
-            d.cursor_pointer().hover(move |s| s.bg(hover))
-        })
-        .when_some(self.on_click.filter(|_| self.enabled), |d, run| {
-            d.on_click(run)
-        })
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let t = Theme::now();
+        let paint = self.paint;
+        let (height, text) = self.size;
+        let element = div()
+            .id(self.id)
+            .role(Role::Button)
+            .aria_label(self.text.clone());
+        let name = self.text.clone();
+        let tip = self.tip.or_else(|| self.icon_only.then(|| name.clone()));
+        focusable(placed(element, &name), &t, paint.line)
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .gap(px(7.))
+            .h(px(height))
+            .px(px(if height < 30. { 10. } else { 14. }))
+            .rounded(px(if height < 32. { 6. } else { 8. }))
+            .bg(paint.ground)
+            .text_color(paint.ink)
+            .text_size(px(text))
+            .when(self.is_strong, |d| d.font_weight(FontWeight::SEMIBOLD))
+            .whitespace_nowrap()
+            .when(self.wide, |d| d.flex_1())
+            .when(self.icon_only, |d| d.w(px(height)).px_0())
+            .children(self.icon.map(|name| icon(name, paint.ink, text + 2.)))
+            .when(!self.icon_only, |d| d.child(self.text))
+            .when_some(tip, |d, tip| {
+                d.tooltip(move |_, cx| cx.new(|_| Tip(tip.clone())).into())
+            })
+            .children(self.count.map(|count| {
+                div()
+                    .px(px(8.))
+                    .rounded(px(6.))
+                    .bg(paint.line)
+                    .text_size(px(12.))
+                    .line_height(px(18.))
+                    .child(count.to_string())
+            }))
+            .children(self.ending.map(|name| icon(name, paint.ink, text - 1.)))
+            .when(!self.enabled, |d| d.opacity(0.45).tab_stop(false))
+            .when(self.enabled, |d| {
+                d.cursor_pointer().hover(move |s| s.bg(paint.hover))
+            })
+            .when_some(self.on_click.filter(|_| self.enabled), |d, run| {
+                d.on_click(run)
+            })
     }
+}
+
+pub struct Tip(pub SharedString);
+
+impl Render for Tip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = Theme::now();
+        div()
+            .max_w(px(320.))
+            .px(px(10.))
+            .py(px(6.))
+            .rounded(px(6.))
+            .bg(t.card_hover)
+            .border_1()
+            .border_color(t.plain.line)
+            .font_family(cx.global::<Fonts>().text.clone())
+            .text_size(px(12.))
+            .text_color(t.ink)
+            .child(self.0.clone())
+    }
+}
+
+pub fn icon(name: &'static str, ink: Hsla, size: f32) -> Svg {
+    svg()
+        .path(SharedString::from(format!("icons/{name}.svg")))
+        .flex_none()
+        .size(px(size))
+        .text_color(ink)
+}
+
+/// Text that opens a page or a folder.
+pub fn link(
+    id: impl Into<ElementId>,
+    name: Option<&'static str>,
+    text: impl Into<SharedString>,
+    run: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let t = Theme::now();
+    let text = text.into();
+    let element = div().id(id).role(Role::Link).aria_label(text.clone());
+    focusable(element, &t, gpui::transparent_black())
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(5.))
+        .rounded(px(5.))
+        .text_size(px(13.))
+        .text_color(t.link)
+        .hover(move |s| s.text_color(t.focus))
+        .cursor_pointer()
+        .children(name.map(|name| icon(name, t.link, 14.)))
+        .child(text)
+        .on_click(run)
+}
+
+/// The title above a group of cards, its letters set apart as gpui cannot.
+pub fn section(t: &Theme, text: &str) -> Div {
+    let mut apart = String::with_capacity(text.len() * 4);
+    for letter in text.to_uppercase().chars() {
+        apart.extend([letter, '\u{200a}']);
+    }
+    div()
+        .text_size(px(13.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(t.dim)
+        .child(apart)
+}
+
+/// Cards of one width, `columns` in a row.
+pub fn grid(columns: usize) -> Div {
+    div().grid().grid_cols(columns as u16).gap(px(10.))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Where each button and line of a menu was last drawn, for a test to press it.
+    pub static PLACES: std::cell::RefCell<std::collections::HashMap<String, gpui::Bounds<gpui::Pixels>>> =
+        std::cell::RefCell::default();
+}
+
+fn placed(element: Stateful<Div>, name: &SharedString) -> Stateful<Div> {
+    #[cfg(test)]
+    let element = {
+        use gpui_base::ElementExt;
+        let name = name.to_string();
+        element.on_prepaint(move |bounds, _, _| {
+            PLACES.with_borrow_mut(|places| places.insert(name.clone(), bounds));
+        })
+    };
+    let _ = name;
+    element
 }
 
 /// Reached with Tab, and ringed only when it was.
@@ -122,19 +309,25 @@ pub fn focusable(element: Stateful<Div>, t: &Theme, line: Hsla) -> Stateful<Div>
     element
         .focusable()
         .tab_index(0)
-        .border_2()
+        .border_1()
         .border_color(line)
         .focus_visible(move |s| s.border_color(focus))
 }
 
 pub fn tag(t: &Theme, text: impl Into<SharedString>) -> Div {
+    pill(t.chip, text)
+}
+
+pub fn pill(paint: Paint, text: impl Into<SharedString>) -> Div {
     div()
         .flex_none()
-        .px(px(8.))
-        .py(px(2.))
-        .rounded(px(10.))
-        .bg(t.control)
-        .text_color(t.dim)
+        .px(px(10.))
+        .py(px(3.))
+        .rounded(px(6.))
+        .bg(paint.ground)
+        .border_1()
+        .border_color(paint.line)
+        .text_color(paint.ink)
         .text_size(px(12.))
         .whitespace_nowrap()
         .child(text.into())
@@ -142,7 +335,8 @@ pub fn tag(t: &Theme, text: impl Into<SharedString>) -> Div {
 
 pub fn heading(t: &Theme, text: &'static str) -> Div {
     div()
-        .text_size(px(15.))
+        .text_size(px(18.))
+        .line_height(px(24.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(t.ink)
         .child(text)
@@ -153,17 +347,149 @@ pub fn card(t: &Theme) -> Div {
         .flex()
         .flex_col()
         .gap(px(12.))
-        .p(px(16.))
-        .rounded(px(10.))
+        .px(px(16.))
+        .py(px(14.))
+        .rounded(px(12.))
         .bg(t.card)
         .border_1()
         .border_color(t.line)
 }
 
+/// A card of the page, its title and what is beside it above what it holds.
+pub fn panel(t: &Theme, head: Div) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .rounded(px(16.))
+        .bg(t.side)
+        .border_1()
+        .border_color(t.line)
+        .child(
+            head.flex()
+                .flex_none()
+                .items_center()
+                .gap(px(12.))
+                .pl(px(20.))
+                .pr(px(14.))
+                .pt(px(16.))
+                .pb(px(12.)),
+        )
+}
+
+/// How much of something is done, from 0 to 1.
+pub fn progress(t: &Theme, done: f32) -> Div {
+    let done = done.clamp(0., 1.);
+    div()
+        .h(px(8.))
+        .w_full()
+        .rounded(px(4.))
+        .bg(t.bar_ground)
+        .child(
+            div()
+                .h_full()
+                .w(relative(done))
+                .when(done > 0., |d| d.min_w(px(8.)))
+                .rounded(px(4.))
+                .bg(t.bar),
+        )
+}
+
+/// Where a list is scrolled to, at the right of it. `at` and `most` are how far, of `view` shown.
+pub fn thumb(t: &Theme, at: f32, most: f32, view: f32) -> Option<Div> {
+    (most > 1. && view > 40.).then(|| {
+        let high = (view * view / (view + most)).max(28.);
+        let top = (view - high) * (at / most).clamp(0., 1.);
+        div()
+            .absolute()
+            .right(px(4.))
+            .top(px(top))
+            .w(px(3.))
+            .h(px(high))
+            .rounded(px(2.))
+            .bg(t.dim.opacity(0.7))
+    })
+}
+
+/// A box of choices over the window; its lines are `menu_item`s.
+pub fn menu(t: &Theme) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .min_w(px(210.))
+        .p(px(5.))
+        .rounded(px(10.))
+        .bg(t.card)
+        .border_1()
+        .border_color(t.plain.line)
+        .shadow_lg()
+        .occlude()
+}
+
+/// Between two groups of a menu's lines.
+pub fn menu_rule(t: &Theme) -> Div {
+    div().flex_none().h(px(1.)).my(px(5.)).bg(t.line)
+}
+
+/// Holds the place of what is still read, and comes and goes until it is there.
+pub fn ghost(t: &Theme, id: impl Into<ElementId>, round: f32) -> AnyElement {
+    let slow = Animation::new(Duration::from_millis(1400)).repeat();
+    let ground = t.card_hover;
+    div()
+        .size_full()
+        .rounded(px(round))
+        .bg(ground)
+        .with_animation(id, slow, |d, done| {
+            d.opacity(0.45 + 0.4 * (done * std::f32::consts::TAU).cos().abs())
+        })
+        .into_any_element()
+}
+
+pub fn menu_title(t: &Theme, text: &'static str) -> Div {
+    div()
+        .px(px(10.))
+        .pt(px(7.))
+        .pb(px(3.))
+        .text_size(px(12.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(t.dim)
+        .child(text)
+}
+
+pub fn menu_item(
+    t: &Theme,
+    text: impl Into<SharedString>,
+    is_chosen: bool,
+    run: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    let text = text.into();
+    let hover = t.plain.hover;
+    let element = div()
+        .id(text.clone())
+        .role(Role::MenuItem)
+        .aria_label(text.clone())
+        .aria_selected(is_chosen);
+    focusable(placed(element, &text), t, gpui::transparent_black())
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .px(px(9.))
+        .py(px(6.))
+        .rounded(px(6.))
+        .text_size(px(13.))
+        .whitespace_nowrap()
+        .hover(move |s| s.bg(hover))
+        .cursor_pointer()
+        .child(div().flex_1().child(text))
+        .children(is_chosen.then(|| icon("check", t.good, 13.)))
+        .on_click(run)
+}
+
+/// Text to read, under a title.
 pub fn dim(t: &Theme, text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(13.))
-        .text_color(t.dim)
+        .text_color(t.text)
         .child(text.into())
 }
 
@@ -200,7 +526,11 @@ pub fn segment(
     t: &Theme,
 ) -> Stateful<Div> {
     let text = text.into();
-    let ground = if chosen { t.chosen } else { t.window };
+    let ground = match chosen {
+        true => t.chosen.ground,
+        false => gpui::transparent_black(),
+    };
+    let hover = if chosen { ground } else { t.plain.hover };
     let element = div()
         .id(id)
         .role(Role::Button)
@@ -210,12 +540,44 @@ pub fn segment(
         .flex_1()
         .flex()
         .justify_center()
-        .py(px(3.))
+        .items_center()
+        .h(px(30.))
         .rounded(px(6.))
         .bg(ground)
         .text_size(px(12.))
-        .text_color(if chosen { t.ink } else { t.dim })
-        .font_weight(FontWeight::MEDIUM)
+        .text_color(if chosen { t.ink } else { t.text })
+        .font_weight(match chosen {
+            true => FontWeight::SEMIBOLD,
+            false => FontWeight::NORMAL,
+        })
+        .hover(move |s| s.bg(hover))
+        .cursor_pointer()
+        .child(text)
+}
+
+/// One of the tabs over a page; the line under the chosen one lies on the strip's own.
+pub fn tab(id: &'static str, text: &'static str, chosen: bool, t: &Theme) -> Stateful<Div> {
+    let (ink, focus) = (t.ink, t.focus);
+    let element = div()
+        .id(id)
+        .role(Role::Tab)
+        .aria_label(text)
+        .aria_selected(chosen);
+    placed(element, &text.into())
+        .focusable()
+        .tab_index(0)
+        .py(px(10.))
+        .mb(px(-1.))
+        .border_b_2()
+        .border_color(match chosen {
+            true => t.accent,
+            false => gpui::transparent_black(),
+        })
+        .focus_visible(move |s| s.border_color(focus))
+        .text_size(px(14.))
+        .text_color(if chosen { t.ink } else { t.text })
+        .when(chosen, |d| d.font_weight(FontWeight::SEMIBOLD))
+        .hover(move |s| s.text_color(ink))
         .cursor_pointer()
         .child(text)
 }
@@ -248,11 +610,11 @@ impl Switch {
 }
 
 impl RenderOnce for Switch {
-    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
-        let t = Theme::of(window);
+    fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
+        let t = Theme::now();
         let (ground, knob) = match self.on {
-            true => (t.accent, t.on_accent),
-            false => (t.control_hover, t.dim),
+            true => (t.launch.hover, t.launch.ink),
+            false => (t.plain.hover, t.dim),
         };
         let element = div()
             .id(self.id)
@@ -272,7 +634,7 @@ impl RenderOnce for Switch {
             .rounded(px(11.))
             .bg(ground)
             .when(self.on, |d| d.justify_end())
-            .child(div().size(px(14.)).m(px(2.)).rounded(px(7.)).bg(knob))
+            .child(div().size(px(14.)).m(px(3.)).rounded(px(7.)).bg(knob))
             .when(!self.enabled, |d| d.opacity(0.45).tab_stop(false))
             .when(self.enabled, |d| d.cursor_pointer().on_click(self.on_click))
     }
@@ -285,7 +647,7 @@ pub fn picture(t: &Theme, path: Option<&PathBuf>, name: &str, round: f32) -> Div
         .flex_none()
         .overflow_hidden()
         .rounded(px(round))
-        .bg(t.control);
+        .bg(t.plain.ground);
     match path {
         Some(path) => frame.child(
             img(path.clone())
@@ -313,5 +675,5 @@ pub fn colour(name: &str) -> Hsla {
     let sum = name
         .bytes()
         .fold(7_u32, |sum, b| sum.wrapping_mul(31).wrapping_add(b.into()));
-    hsla((sum % 360) as f32 / 360., 0.35, 0.28, 1.)
+    hsla((sum % 360) as f32 / 360., 0.35, 0.22, 1.)
 }

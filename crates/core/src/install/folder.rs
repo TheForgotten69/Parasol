@@ -195,12 +195,13 @@ impl Folder {
         }
     }
 
-    /// The records go once nothing is installed, after the lock: Windows keeps an open file.
+    /// The records go once nothing is installed, and the lock after them: let go first, another
+    /// Parasol could take it and lose the records it had begun.
     fn release(&self, held: Held) {
-        drop(held);
         if self.state().is_ok_and(|state| state.components.is_empty()) {
             let _ = std::fs::remove_dir_all(&self.records);
         }
+        drop(held);
     }
 
     pub fn install(

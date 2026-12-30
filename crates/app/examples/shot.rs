@@ -1,5 +1,5 @@
 //! The window's picture with no window shown:
-//! `cargo run --example shot -- out.png [game] [WxH] [tab]`.
+//! `cargo run --example shot -- out.png [game] [WxH] [section or menu] [theme] [language] [layout]`.
 
 use gpui::{AppContext, HeadlessAppContext, px, size};
 use parasol_core::base::dirs::Dirs;
@@ -17,11 +17,14 @@ fn main() {
         .and_then(|(w, h)| Some((w.ok()?, h.ok()?)))
         .unwrap_or((1280., 840.));
     let tab = args.next().unwrap_or_default();
+    let theme = args.next().unwrap_or_default();
+    let language = args.next().unwrap_or_default();
+    let layout = args.next().unwrap_or_default();
     let parasol = Parasol::new(Dirs::from_environment().expect("a home folder"));
     let parasol = Arc::new(parasol.expect("readable settings"));
     let mut cx = HeadlessAppContext::with_platform(
         gpui_platform::current_platform(true).text_system(),
-        Arc::new(()),
+        Arc::new(parasol_app::Assets),
         gpui_platform::current_headless_renderer,
     );
     cx.update(parasol_app::install);
@@ -39,9 +42,23 @@ fn main() {
     settle(&mut cx);
     window
         .update(&mut cx, |main, window, cx| {
+            main.show_layout(&layout, cx);
             main.show(&game, window, cx);
-            main.show_tab(&tab, cx);
+            main.show_section(&tab, window, cx);
+            main.show_menu(&tab, cx);
+            if tab == "Edit" {
+                main.edit();
+            }
+            if !theme.is_empty() {
+                main.dress(&theme, &language, cx);
+            }
         })
+        .expect("the window is open");
+    settle(&mut cx);
+    // The clock stands still here: what moves is drawn again where it ends.
+    cx.advance_clock(Duration::from_secs(1));
+    window
+        .update(&mut cx, |_, window, _| window.refresh())
         .expect("the window is open");
     settle(&mut cx);
     let picture = cx

@@ -367,7 +367,7 @@ impl Setup {
         let path = match at.strip_prefix(&self.folder) {
             Ok(inside) => format!("./{}/{folder}/**", inside.display()),
             // Wine shows the whole disk as `Z:`.
-            Err(_) if self.slash == '\\' && cfg!(unix) => {
+            Err(_) if self.slash == '\\' => {
                 format!("Z:{}/{folder}/**", at.display())
             }
             Err(_) => format!("{}/{folder}/**", at.display()),
@@ -383,7 +383,10 @@ impl Setup {
         }
         unlink(&at)?;
         std::fs::create_dir_all(self.links()).map_err(|e| Error::file(&self.links(), e))?;
-        Ok(if symlink(&to, &at) { at } else { to })
+        Ok(match std::os::unix::fs::symlink(&to, &at) {
+            Ok(()) => at,
+            Err(_) => to,
+        })
     }
 
     fn tidy(&self) {
@@ -467,17 +470,6 @@ fn unlink(at: &Path) -> Result<()> {
     }
 }
 
-#[cfg(unix)]
-fn symlink(to: &Path, at: &Path) -> bool {
-    std::os::unix::fs::symlink(to, at).is_ok()
-}
-
-/// Windows gives links to administrators only.
-#[cfg(not(unix))]
-fn symlink(_: &Path, _: &Path) -> bool {
-    false
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -503,7 +495,6 @@ mod tests {
         store
     }
 
-    #[cfg(unix)]
     fn ids(ids: &[&str]) -> Vec<String> {
         ids.iter().map(|id| id.to_string()).collect()
     }
@@ -542,7 +533,6 @@ mod tests {
         assert_eq!(store.version("A").as_deref(), Some("2"));
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_game_gets_links_and_paths_and_gives_them_back() {
         let home = tempfile::tempdir().unwrap();
@@ -576,7 +566,6 @@ mod tests {
         assert!(store.has("A") && store.has("B"));
     }
 
-    #[cfg(unix)]
     #[test]
     fn edited_settings_keep_their_packs_for_the_next_time() {
         let home = tempfile::tempdir().unwrap();
@@ -595,7 +584,6 @@ mod tests {
         assert!(setup.ini().contains("KeyOverlay=36,0,0,0"));
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_folder_of_the_users_is_not_taken_for_a_link() {
         let home = tempfile::tempdir().unwrap();
@@ -606,7 +594,6 @@ mod tests {
         assert!(matches!(chosen, Err(Error::Occupied(_))));
     }
 
-    #[cfg(unix)]
     #[test]
     fn the_native_settings_are_what_its_reshade_writes() {
         let setup = Setup::native(Path::new("/none"), Path::new("/d"), Path::new("/c"));

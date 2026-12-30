@@ -7,6 +7,7 @@ use crate::base::feed::{Feed, Listed};
 use crate::base::files::plain_name;
 use crate::base::ini::Ini;
 use crate::base::pe::Arch;
+use crate::base::web;
 use crate::rhi::Manifest;
 use serde::Deserialize;
 use std::path::Path;
@@ -44,8 +45,61 @@ pub enum Source {
     },
     /// GitHub's answer about a release that has them.
     Release(String),
+    /// The same about all of a repository, and how the tag of the release starts.
+    Tagged(String, &'static str),
     /// In the native ReShade's own download.
     Runtime(String),
+}
+
+impl Source {
+    /// Its newest version as last asked for; none for one that has none, or was never asked for.
+    pub fn kept_version(&self, cache: &Path) -> Option<String> {
+        let release = match self {
+            Self::Release(url) => web::kept_release(cache, url),
+            Self::Tagged(url, tag) => web::kept_tagged(cache, url, tag),
+            _ => None,
+        };
+        release.map(|release| release.tag_name)
+    }
+
+    /// GitHub's release with it; none for one that is in no release.
+    pub fn release(&self, cache: &Path) -> Option<Result<web::Release>> {
+        match self {
+            Self::Release(url) => Some(web::release_at(cache, url)),
+            Self::Tagged(url, tag) => Some(web::tagged(cache, url, tag)),
+            _ => None,
+        }
+    }
+}
+
+/// The fix of depth of field that RHI has for Unreal Engine 5 with RenoDX.
+pub const DOF_FIX: &str = "uedoffix";
+
+/// Whether RHI gives a game that fix: Unreal Engine 5.0 to 5.6, and those it names.
+pub fn needs_dof_fix(name: &str, engine: Option<&str>, manifest: &Manifest) -> bool {
+    let named = |list: &[String]| list.iter().any(|one| plain_name(one) == plain_name(name));
+    if named(&manifest.dof_fix_force_games) {
+        return true;
+    }
+    let version = engine.and_then(|engine| engine.strip_prefix("Unreal Engine 5"));
+    let is_in = version.is_some_and(|rest| {
+        let minor = rest.trim_start_matches('.').split('.').next();
+        // Where the files do not tell, it is given.
+        minor.is_none_or(|minor| minor.parse::<u32>().map_or(true, |minor| minor <= 6))
+    });
+    is_in && !named(&manifest.dof_fix_skip_games)
+}
+
+/// Those the manifest names without an address, which RHI has in its code.
+fn known_files(id: &str) -> Option<Source> {
+    const SNAPSHOT: &str = "https://github.com/clshortfuse/renodx/releases/download/snapshot";
+    let at = |file: &str| Some(format!("{SNAPSHOT}/{file}"));
+    let (x86, x64) = match id {
+        "renodxdlssfix" => (None, at("renodx-dlssfix.addon64")),
+        "renodxdevkit" => (at("renodx-devkit.addon32"), at("renodx-devkit.addon64")),
+        _ => return None,
+    };
+    Some(Source::Files { x86, x64 })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,6 +121,7 @@ impl Addon {
             && match (&self.source, arch) {
                 (Source::Files { x86, .. }, Some(Arch::X86)) => x86.is_some(),
                 (Source::Files { x64, .. }, _) => x64.is_some(),
+                (Source::Tagged(..), arch) => arch != Some(Arch::X86),
                 _ => true,
             }
     }
@@ -170,6 +225,17 @@ impl Addons {
             Some(Source::Release(latest_of(RELIMITER))),
             Some(format!("https://github.com/{RELIMITER}")),
         );
+        add(
+            windows,
+            DOF_FIX.into(),
+            "DOF Fix",
+            "Fixes depth of field with RenoDX in Unreal Engine 5 games",
+            Some(Source::Tagged(
+                "https://api.github.com/repos/RankFTW/rhi-repo/releases?per_page=100".into(),
+                "ue-dof-fix-",
+            )),
+            Some("https://github.com/RankFTW/rhi-repo/releases".into()),
+        );
         for (id, rhi) in manifest.addon_packs.iter().filter(|(_, rhi)| !rhi.disabled) {
             let direct = files(
                 rhi.download_url.as_deref(),
@@ -181,7 +247,9 @@ impl Addons {
                 plain_name(id),
                 rhi.package_name.as_deref().unwrap_or(id),
                 rhi.description.as_deref().unwrap_or_default(),
-                direct.or_else(|| rhi.release_api_url.clone().map(Source::Release)),
+                direct
+                    .or_else(|| rhi.release_api_url.clone().map(Source::Release))
+                    .or_else(|| known_files(&plain_name(id))),
                 rhi.repository_url.clone(),
             );
         }
@@ -242,6 +310,20 @@ mod tests {
     use crate::rhi::Data;
 
     #[test]
+    fn the_dof_fix_is_for_the_engines_rhi_gives_it() {
+        let manifest = Manifest {
+            dof_fix_force_games: vec!["Forced".into()],
+            dof_fix_skip_games: vec!["Skipped".into()],
+            ..Manifest::default()
+        };
+        let needs = |name, engine| needs_dof_fix(name, engine, &manifest);
+        assert!(needs("A", Some("Unreal Engine 5.4.2")) && needs("A", Some("Unreal Engine 5")));
+        assert!(!needs("A", Some("Unreal Engine 5.7")) && !needs("A", Some("Unreal Engine 4.27")));
+        assert!(!needs("A", Some("Unreal Engine")) && !needs("A", None));
+        assert!(needs("Forced", None) && !needs("Skipped", Some("Unreal Engine 5.1")));
+    }
+
+    #[test]
     fn each_platform_has_its_own() {
         let dir = tempfile::tempdir().unwrap();
         let addons = Addons::load(dir.path()).all(&Data::load(dir.path()).manifest);
@@ -257,6 +339,8 @@ mod tests {
         assert!(windows.contains(&"relimiter") && windows.contains(&"restbadassbaboon"));
         assert!(!windows.iter().any(|id| native.contains(id)));
         assert!(windows.contains(&"reshadehdrmetadata"));
+        assert!(windows.contains(&"renodxdlssfix") && windows.contains(&DOF_FIX));
+        assert!(!of(Platform::Windows, Arch::X86).contains(&DOF_FIX));
         let one_only = Addon {
             source: files(None, None, Some("https://x/a.addon64")).unwrap(),
             ..addons[0].clone()

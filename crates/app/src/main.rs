@@ -1,5 +1,3 @@
-#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
-
 use parasol_core::base::dirs::Dirs;
 use parasol_core::parasol::Parasol;
 use std::process::ExitCode;

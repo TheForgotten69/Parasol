@@ -1,35 +1,26 @@
-use super::{Found, Launcher, STEAM_FLATPAK, Sandbox};
+use super::{Found, Launcher, Played, STEAM_FLATPAK, Sandbox};
 use crate::base::dirs::Dirs;
 use crate::base::error::{Error, Result};
 use crate::base::{files, process, vdf};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 /// Every Steam installed, each once.
 pub fn roots(dirs: &Dirs) -> Vec<(PathBuf, Sandbox)> {
     let flatpak = Sandbox::Flatpak(STEAM_FLATPAK.into());
-    let known = if cfg!(windows) {
-        vec![(
-            PathBuf::from(r"C:\Program Files (x86)\Steam"),
-            Sandbox::None,
-        )]
-    } else if cfg!(target_os = "macos") {
-        let support = dirs.home.join("Library/Application Support/Steam");
-        vec![(support, Sandbox::None)]
-    } else {
-        vec![
-            (dirs.user_data.join("Steam"), Sandbox::None),
-            (dirs.home.join(".local/share/Steam"), Sandbox::None),
-            (dirs.home.join(".steam/steam"), Sandbox::None),
-            (dirs.home.join(".steam/root"), Sandbox::None),
-            (flatpak.user_data(dirs).join("Steam"), flatpak),
-            (Sandbox::Snap.user_data(dirs).join("Steam"), Sandbox::Snap),
-        ]
-    };
+    let known = [
+        (dirs.user_data.join("Steam"), Sandbox::None),
+        (dirs.home.join(".local/share/Steam"), Sandbox::None),
+        (dirs.home.join(".steam/steam"), Sandbox::None),
+        (dirs.home.join(".steam/root"), Sandbox::None),
+        (flatpak.user_data(dirs).join("Steam"), flatpak),
+        (Sandbox::Snap.user_data(dirs).join("Steam"), Sandbox::Snap),
+    ];
     let mut seen = BTreeSet::new();
     known
         .into_iter()
-        .filter_map(|(path, sandbox)| Some((dunce::canonicalize(path).ok()?, sandbox)))
+        .filter_map(|(path, sandbox)| Some((std::fs::canonicalize(path).ok()?, sandbox)))
         .filter(|(path, _)| path.join("steamapps").is_dir() && seen.insert(path.clone()))
         .collect()
 }
@@ -47,7 +38,7 @@ fn libraries(root: &Path) -> Vec<PathBuf> {
             n.text("path")
                 .or_else(|| n.value.as_deref().filter(|_| n.key.parse::<u32>().is_ok()))
         });
-        out.extend(paths.filter_map(|path| dunce::canonicalize(path).ok()));
+        out.extend(paths.filter_map(|path| std::fs::canonicalize(path).ok()));
     }
     let mut seen = BTreeSet::new();
     out.retain(|path| seen.insert(path.clone()));
@@ -63,6 +54,7 @@ pub struct Library {
 }
 
 pub fn games(root: &Path, sandbox: &Sandbox) -> Library {
+    let played = played(root);
     let mut to_proton = set_to_proton(root);
     let mut games = Vec::new();
     for library in libraries(root) {
@@ -82,12 +74,14 @@ pub fn games(root: &Path, sandbox: &Sandbox) -> Library {
             if TOOLS.iter().any(|tool| name.starts_with(tool)) || !folder.is_dir() {
                 continue;
             }
-            if apps.join("compatdata").join(&app).join("pfx").is_dir() {
+            let prefix = apps.join("compatdata").join(&app);
+            if prefix.join("pfx").is_dir() {
                 to_proton.insert(app.clone());
             }
             games.push(Found {
                 id: format!("steam:{app}"),
                 name,
+                played: played.get(&app).copied().unwrap_or_default(),
                 launcher: Launcher::Steam {
                     root: root.to_path_buf(),
                     app,
@@ -96,6 +90,7 @@ pub fn games(root: &Path, sandbox: &Sandbox) -> Library {
                 root: folder,
                 executable: None,
                 kind: None,
+                prefix: Some(prefix),
             });
         }
     }
@@ -158,6 +153,13 @@ fn local_config(root: &Path) -> Result<PathBuf> {
         .ok_or_else(|| Error::refused("No Steam account has signed in on this computer yet"))
 }
 
+/// The number of the account last signed in.
+pub fn account(root: &Path) -> Option<String> {
+    let config = local_config(root).ok()?;
+    let user = config.parent()?.parent()?;
+    Some(user.file_name()?.to_string_lossy().into_owned())
+}
+
 pub fn launch_options(root: &Path, app: &str) -> Result<String> {
     let text = files::read_text(&local_config(root)?)?;
     let config = vdf::parse(&text)?;
@@ -166,6 +168,66 @@ pub fn launch_options(root: &Path, app: &str) -> Result<String> {
         .and_then(|apps| apps.child(app)?.text("LaunchOptions"))
         .unwrap_or_default()
         .to_string())
+}
+
+/// When each app was played, and for how long, by the account last signed in.
+fn played(root: &Path) -> BTreeMap<String, Played> {
+    // Steam opened in 2003, and writes one day after 1970 for a date it does not know.
+    const OLDEST: u64 = 1_063_000_000;
+    let config = local_config(root)
+        .ok()
+        .and_then(|path| std::fs::read_to_string(path).ok())
+        .and_then(|text| vdf::parse(&text).ok());
+    let apps = config.as_ref().and_then(|config| config.at(&APPS));
+    let of_app = |app: &vdf::Node| {
+        let number = |key: &str| app.text(key).and_then(|n| n.parse::<u64>().ok());
+        let last = number("LastPlayed").filter(|last| *last > OLDEST);
+        let played = Played {
+            last: last.map(|last| SystemTime::UNIX_EPOCH + Duration::from_secs(last)),
+            minutes: number("Playtime").unwrap_or_default(),
+            lately: number("Playtime2wks").unwrap_or_default(),
+        };
+        (app.key.clone(), played)
+    };
+    apps.into_iter()
+        .flat_map(|apps| &apps.children)
+        .map(of_app)
+        .collect()
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Screenshot {
+    pub picture: PathBuf,
+    pub small: PathBuf,
+}
+
+/// Those the account last signed in took of an app, the newest first.
+pub fn screenshots(root: &Path, app: &str) -> Vec<Screenshot> {
+    let user = local_config(root).ok();
+    let user = user.as_deref().and_then(|config| config.parent()?.parent());
+    let Some(folder) = user.map(|at| at.join("760/remote").join(app).join("screenshots")) else {
+        return Vec::new();
+    };
+    let taken = std::fs::read_dir(&folder).into_iter().flatten().flatten();
+    // Steam names them by when they were taken.
+    let mut names: Vec<_> = taken
+        .map(|entry| entry.file_name())
+        .filter(|name| name.to_string_lossy().ends_with(".jpg"))
+        .collect();
+    names.sort_unstable_by(|a, b| b.cmp(a));
+    let of = |name: std::ffi::OsString| {
+        let picture = folder.join(&name);
+        let small = folder.join("thumbnails").join(&name);
+        Screenshot {
+            small: if small.is_file() {
+                small
+            } else {
+                picture.clone()
+            },
+            picture,
+        }
+    };
+    names.into_iter().map(of).collect()
 }
 
 pub fn running() -> bool {
@@ -297,5 +359,41 @@ pub(crate) mod tests {
             "\"users\" { \"76561197960265733\" { \"MostRecent\" \"1\" } \"76561197960265734\" { \"MostRecent\" \"0\" } }",
         );
         assert_eq!(launch_options(steam.path(), "10").unwrap(), "5 \"a b\"");
+        assert_eq!(played(steam.path())["20"].minutes, 7);
+    }
+
+    #[test]
+    fn screenshots_are_the_newest_first() {
+        let steam = tempfile::tempdir().unwrap();
+        let user = steam.path().join("userdata/5");
+        put(user.join("config/localconfig.vdf"), CONFIG);
+        let at = user.join("760/remote/20/screenshots");
+        for name in [
+            "20250101_1.jpg",
+            "20260101_1.jpg",
+            "thumbnails/20260101_1.jpg",
+            "x.vr",
+        ] {
+            put(at.join(name), "");
+        }
+        let found = screenshots(steam.path(), "20");
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].small, at.join("thumbnails/20260101_1.jpg"));
+        assert_eq!(found[1].small, at.join("20250101_1.jpg"));
+        assert!(screenshots(steam.path(), "10").is_empty());
+    }
+
+    #[test]
+    fn a_date_steam_does_not_know_is_none() {
+        let steam = tempfile::tempdir().unwrap();
+        for (written, known) in [("86400", None), ("1790000000", Some(1_790_000_000))] {
+            put(
+                steam.path().join("userdata/5/config/localconfig.vdf"),
+                &CONFIG.replace("\"7\"", &format!("\"7\" \"LastPlayed\" \"{written}\"")),
+            );
+            let last = played(steam.path())["20"].last;
+            let known = known.map(|s| SystemTime::UNIX_EPOCH + Duration::from_secs(s));
+            assert_eq!(last, known, "{written}");
+        }
     }
 }

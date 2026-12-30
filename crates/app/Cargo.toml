@@ -16,15 +16,16 @@ path = "src/main.rs"
 
 [dependencies]
 parasol-core = { path = "../core" }
+jiff = "1.1.1"
+serde_json = "1"
 # Pinned exactly: gpui-fast changes its API from one release to the next (Apache-2.0).
 gpui = { package = "gpui-fast", version = "=0.1.22" }
-# `font-kit` is macOS's text system: without it gpui draws no text there, and says nothing.
-gpui_platform = { package = "gpui-fast-platform", version = "=0.1.22", features = ["wayland", "x11", "font-kit"] }
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.22", features = ["wayland", "x11"] }
 # The text box's editing, unstyled (Apache-2.0).
 gpui-base = { version = "=0.13.0", default-features = false, features = ["gpui-fast"] }
 
 [dev-dependencies]
 gpui = { package = "gpui-fast", version = "=0.1.22", features = ["test-support"] }
-gpui_platform = { package = "gpui-fast-platform", version = "=0.1.22", features = ["wayland", "x11", "font-kit", "test-support"] }
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.22", features = ["wayland", "x11", "test-support"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 tempfile = "3"

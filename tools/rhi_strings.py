@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""The translations of RHI's own words that Parasol says too: rhi_strings.py <RHI's Languages> <out>.
+
+RHI is GPL-3.0, as Parasol is. Where RHI names itself, Parasol does.
+"""
+
+import json
+import pathlib
+import re
+import sys
+
+SOURCES = ("crates/app/src", "crates/core/src")
+LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"', re.S)
+SHOWN = re.compile(r'\b(lf?)\(\s*"((?:[^"\\]|\\.)*)"', re.S)
+
+
+def text_of(literal):
+    literal = re.sub(r"\\\n\s*", "", literal)
+    return literal.replace('\\"', '"').replace("\\n", "\n").replace("\\\\", "\\")
+
+
+def renamed(text, old, new):
+    return re.sub(rf"\b{old}\b", new, text)
+
+
+def main(languages, out):
+    said, shown = set(), set()
+    for source in SOURCES:
+        for path in sorted(pathlib.Path(source).rglob("*.rs")):
+            code = path.read_text().split("\nmod tests {")[0]
+            said.update(text_of(m) for m in LITERAL.findall(code))
+            shown.update(text_of(m) for _, m in SHOWN.findall(code))
+    said |= shown
+    english = json.loads((languages / "en.json").read_text())
+    known = {text: renamed(text, "Parasol", "RHI") for text in said}
+    known = {ours: theirs for ours, theirs in known.items() if theirs in english and len(ours) > 1}
+    out.mkdir(parents=True, exist_ok=True)
+    for path in sorted(languages.glob("*.json")):
+        if path.stem == "en":
+            continue
+        words = json.loads(path.read_text())
+        ours = {
+            text: renamed(words[theirs], "RHI", "Parasol")
+            for text, theirs in sorted(known.items())
+            if words.get(theirs) and words[theirs] != theirs
+        }
+        body = json.dumps(ours, ensure_ascii=False, indent=0, sort_keys=True)
+        (out / path.name).write_text(body + "\n")
+        print(f"{path.stem}: {len(ours)} of {len(known)}")
+    print("Said by Parasol alone:")
+    for text in sorted(shown - known.keys()):
+        print("  ", repr(text))
+
+
+if __name__ == "__main__":
+    main(pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]))

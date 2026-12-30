@@ -5,6 +5,7 @@ use crate::Result;
 use crate::base::files::plain_name;
 use crate::base::pe::Arch;
 use crate::base::web::{self, Asset, Release};
+use crate::parasol::Listed;
 use crate::rhi::{Manifest, of_game};
 use std::path::Path;
 
@@ -29,6 +30,25 @@ impl Luma {
     pub fn refresh(&mut self, cache: &Path) -> Result<()> {
         self.0 = Some(web::release_at(cache, RELEASE)?);
         Ok(())
+    }
+
+    pub fn listed(&self) -> Vec<Listed> {
+        let assets = self.0.iter().flat_map(|release| &release.assets);
+        let names = assets.filter_map(|asset| {
+            let name = asset.name.strip_prefix("Luma-")?.strip_suffix(".zip")?;
+            Some(name.strip_suffix("-x32").unwrap_or(name)).filter(|name| !name.ends_with("Test"))
+        });
+        let mut names: Vec<&str> = names.collect();
+        names.sort_unstable();
+        names.dedup();
+        let of = |name: &str| Listed {
+            game: name.replace(['_', '-'], " "),
+            by: "Luma",
+            author: None,
+            in_progress: false,
+            page: Some("https://github.com/Filoppi/Luma-Framework/wiki".into()),
+        };
+        names.into_iter().map(of).collect()
     }
 
     pub fn of(&self, game: &str, arch: Option<Arch>, manifest: &Manifest) -> Option<Mod> {

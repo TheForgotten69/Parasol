@@ -35,17 +35,22 @@ dgVoodooWatermark = false\r
 ";
 const REFRAMEWORK_DLL: &str = "dinput8.dll";
 
+/// Khronos' own loader, which loads layers where Wine's does not; it still draws through Wine's.
+const LOADER: &str =
+    "https://sdk.lunarg.com/sdk/download/1.4.341.0/windows/VulkanRT-X64-1.4.341.0-Components.zip";
+const LOADER_SUM: &str = "20571dcc8292b80a47d68bbbfa4094d87044041f50f4e2e1f326a01e3732b226";
+pub const LOADER_DLL: &str = "vulkan-1.dll";
+/// Direct3D 8 on 9, by ReShade's author.
+const D3D8TO9: &str = "https://api.github.com/repos/crosire/d3d8to9/releases/latest";
+const D3D8_DLL: &str = "d3d8.dll";
+
 /// The DLL a game loads ReShade by.
 pub fn proxy(api: Option<Api>) -> Result<&'static str> {
     match api {
-        Some(Api::Dx9) => Ok("d3d9.dll"),
+        Some(Api::Dx8 | Api::Dx9) => Ok("d3d9.dll"),
         Some(Api::Dx10 | Api::Dx11 | Api::Dx12) => Ok("dxgi.dll"),
         Some(Api::OpenGl) => Ok("opengl32.dll"),
-        Some(Api::Dx8) => Err(Error::refused("ReShade does not support DirectX 8")),
-        Some(Api::Vulkan) => Err(Error::refused(
-            "The Windows ReShade does not load in Vulkan games run through Proton. If the game \
-             also has a DirectX mode, choose that",
-        )),
+        Some(Api::Vulkan) => Ok(LOADER_DLL),
         None => Err(Error::refused(
             "Choose the graphics API this game uses first",
         )),
@@ -88,8 +93,16 @@ fn version_in(page: &str) -> Option<&str> {
         })
 }
 
+/// ReShade's description of itself for the Vulkan loader.
+pub fn layer(arch: Arch) -> &'static str {
+    match arch {
+        Arch::X86 => "ReShade32.json",
+        Arch::X64 => "ReShade64.json",
+    }
+}
+
 /// The first file is ReShade itself, whose name `place_reshade` gives.
-pub fn fetch_reshade(cache: &Path, arch: Arch) -> Result<Package> {
+pub fn fetch_reshade(cache: &Path, arch: Arch, api: Option<Api>) -> Result<Package> {
     let version = latest_reshade()?;
     let url = format!("{RESHADE}/downloads/ReShade_Setup_{version}_Addon.exe");
     let installer = web::kept(cache, &url, None)?;
@@ -98,12 +111,45 @@ pub fn fetch_reshade(cache: &Path, arch: Arch) -> Result<Package> {
         Arch::X64 => "ReShade64.dll",
     };
     let reshade = only(archive::zip(&installer, |name| name == dll)?, dll)?;
-    let files = vec![
+    let mut files = vec![
         Payload::new(dll, checked(dll, reshade, arch)?, Rule::Owned),
         compiler(cache, arch)?,
         Payload::new("ReShade.ini", RESHADE_INI, Rule::Seed),
     ];
+    match api {
+        Some(Api::Dx8) => files.push(d3d8to9(cache, arch)?),
+        Some(Api::Vulkan) => {
+            let layer = layer(arch);
+            let described = only(archive::zip(&installer, |name| name == layer)?, layer)?;
+            files.push(Payload::new(layer, described, Rule::Owned));
+            files.push(loader(cache, arch)?);
+        }
+        _ => {}
+    }
     Ok(Package { version, files })
+}
+
+fn d3d8to9(cache: &Path, arch: Arch) -> Result<Payload> {
+    let release = web::release_at(cache, D3D8TO9)?;
+    let mut assets = release.assets.iter();
+    let asset = assets
+        .find(|a| a.name.eq_ignore_ascii_case(D3D8_DLL))
+        .ok_or_else(|| Error::format("d3d8to9 has no release to download"))?;
+    let dll = web::kept(cache, &asset.browser_download_url, asset.sha256())?;
+    let dll = checked(D3D8_DLL, dll, arch)?;
+    Ok(Payload::new(D3D8_DLL, dll, Rule::Owned))
+}
+
+fn loader(cache: &Path, arch: Arch) -> Result<Payload> {
+    let bits = if arch == Arch::X86 { "x86" } else { "x64" };
+    let inside = format!("/{bits}/{LOADER_DLL}");
+    let kept = web::kept(cache, LOADER, Some(LOADER_SUM))?;
+    let dll = only(
+        archive::zip(&kept, |name| name.ends_with(&inside))?,
+        LOADER_DLL,
+    )?;
+    let dll = checked(LOADER_DLL, dll, arch)?;
+    Ok(Payload::new(LOADER_DLL, dll, Rule::Owned))
 }
 
 fn compiler(cache: &Path, arch: Arch) -> Result<Payload> {
@@ -125,7 +171,10 @@ pub fn place_reshade(folder: &Folder, package: Package, proxy: &str, replace: bo
         .files
         .first_mut()
         .ok_or_else(|| Error::format("ReShade is missing from its download"))?;
-    reshade.path = if beside { BESIDE_OPTISCALER } else { proxy }.into();
+    // As a Vulkan layer it keeps the name its description gives.
+    if proxy != LOADER_DLL {
+        reshade.path = if beside { BESIDE_OPTISCALER } else { proxy }.into();
+    }
     folder.install(&Component::ReShade, &package, replace, Some(proxy))
 }
 
@@ -392,6 +441,10 @@ pub fn dlls(folder: &Folder) -> Result<Vec<String>> {
     {
         let proxy = folder.proxy()?;
         out.extend(proxy.map(|p| p.trim_end_matches(".dll").to_string()));
+        let files = folder.files_of(&Component::ReShade)?;
+        if files.iter().any(|f| f.eq_ignore_ascii_case(D3D8_DLL)) {
+            out.push("d3d8".into());
+        }
     }
     if installed.contains_key(&Component::Luma) {
         out.push("dxgi".into());

@@ -84,8 +84,8 @@ pub fn fetch(cache: &Path, addon: &Addon, arch: Arch) -> Result<Package> {
             let version = format!("snapshot {}", &files::sha256(&bytes)[..8]);
             (url.clone(), version, bytes)
         }
-        Source::Release(url) => {
-            let release = web::release_at(cache, url)?;
+        Source::Release(_) | Source::Tagged(..) => {
+            let release = addon.source.release(cache).ok_or_else(missing)??;
             let asset = asset(&release, arch, addon.has_effects).ok_or_else(missing)?;
             let bytes = web::bytes(&asset.browser_download_url)?;
             web::check(&asset.name, &bytes, asset.sha256())?;
@@ -240,9 +240,7 @@ impl Profile<'_> {
         }
         // It goes with the last add-on that was in it.
         std::fs::create_dir_all(self.at()).map_err(|e| Error::file(&self.at(), e))?;
-        #[cfg(unix)]
-        std::os::unix::fs::symlink(self.shared.join(name), &at).map_err(|e| Error::file(&at, e))?;
-        Ok(())
+        std::os::unix::fs::symlink(self.shared.join(name), &at).map_err(|e| Error::file(&at, e))
     }
 
     /// Back to the shared ones once nothing sets this profile apart.
@@ -366,7 +364,6 @@ mod tests {
         assert!(asset(&release(&["a.txt"]), Arch::X64, false).is_none());
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_profile_keeps_what_it_shared_when_it_gets_its_own() {
         let home = tempfile::tempdir().unwrap();

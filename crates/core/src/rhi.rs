@@ -44,6 +44,8 @@ pub struct Manifest {
     pub shader_packs: Named<packs::Change>,
     pub addon_packs: Named<addons::Rhi>,
     pub luma_name_overrides: Named<String>,
+    pub dof_fix_force_games: Vec<String>,
+    pub dof_fix_skip_games: Vec<String>,
     pub luma_requires_dg_voodoo: Vec<String>,
     /// The addresses of the versions RHI has tried.
     pub dg_voodoo_versions: Named<String>,

@@ -1,15 +1,25 @@
 mod addons;
+mod assets;
+mod cards;
 mod field;
+mod groups;
+mod lang;
+mod menus;
 mod mods;
 mod native;
 mod page;
+mod panel;
+mod settings;
 mod setup;
 mod shaders;
 mod side;
+mod tabs;
 mod theme;
+mod top;
 mod view;
 mod widgets;
 
+pub use assets::Assets;
 pub use view::Main;
 
 use gpui::{App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
@@ -26,14 +36,21 @@ pub fn install(cx: &mut App) {
 pub fn run(parasol: Parasol) {
     let parasol = Arc::new(parasol);
     gpui_platform::application()
+        .with_assets(Assets)
         .with_quit_mode(gpui::QuitMode::LastWindowClosed)
         .run(move |cx: &mut App| {
             install(cx);
-            let bounds = Bounds::centered(None, size(px(1280.), px(840.)), cx);
+            // Most of the screen: the page has more beside it the wider it is.
+            let screen = cx
+                .primary_display()
+                .or_else(|| cx.displays().into_iter().next());
+            let room = screen.map(|screen| screen.bounds().size.map(|side| side * 0.9));
+            let room = room.unwrap_or_default().max(&size(px(1440.), px(900.)));
+            let bounds = Bounds::centered(None, room, cx);
             let opened = cx.open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    window_min_size: Some(size(px(900.), px(560.))),
+                    window_min_size: Some(size(px(960.), px(600.))),
                     titlebar: Some(TitlebarOptions {
                         title: Some("Parasol".into()),
                         ..TitlebarOptions::default()

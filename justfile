@@ -10,8 +10,9 @@ scan:
     cargo run --release -q -p parasol-core --example scan
 
 # The window's picture with no window shown: `just shot out.png Stellaris 1280x840 Shaders`
+[positional-arguments]
 shot out *args:
-    cargo run --release -q -p parasol-app --example shot -- {{out}} {{args}}
+    cargo run --release -q -p parasol-app --example shot -- "$@"
 
 lint:
     cargo fmt --check
@@ -28,6 +29,20 @@ test-downloads:
 lists:
     curl -sSfL -o target/ShaderPackService.cs https://raw.githubusercontent.com/RankFTW/RHI/main/RenoDXCommander/Services/ShaderPackService.cs
     tools/rhi_packs.py target/ShaderPackService.cs crates/core/assets/lists/packs.json
+
+# RHI's translations of the words Parasol has from it; lists those only Parasol says
+strings:
+    rm -rf target/rhi
+    git clone -q --depth 1 --filter=blob:none --sparse https://github.com/RankFTW/RHI target/rhi
+    git -C target/rhi sparse-checkout set RenoDXCommander/Languages
+    tools/rhi_strings.py target/rhi/RenoDXCommander/Languages crates/app/assets/languages
+
+# This build in the applications menu; Wayland takes a window's icon from there
+desktop:
+    cargo build --release -q -p parasol-app
+    install -Dm644 crates/app/assets/parasol.svg ~/.local/share/icons/hicolor/scalable/apps/parasol.svg
+    mkdir -p ~/.local/share/applications
+    sed 's|^Exec=.*|Exec="{{justfile_directory()}}/target/release/parasol"|' crates/app/assets/parasol.desktop > ~/.local/share/applications/parasol.desktop
 
 # An AppImage, into target/packages
 package:

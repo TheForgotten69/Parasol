@@ -110,10 +110,12 @@ fn read_heroic(config: &Path) -> BTreeMap<String, Art> {
             let Some(app) = game["app_name"].as_str() else {
                 continue;
             };
+            // Heroic asks Epic for covers of the size it shows, and keeps them by that address.
             let kept = |key: &str| {
                 let url = game[key].as_str()?;
-                let name = files::sha256(url.as_bytes());
-                first(&config.join("images-cache"), &[&name])
+                let names = ["", "?h=400&resize=1&w=300"]
+                    .map(|size| files::sha256(format!("{url}{size}").as_bytes()));
+                first(&config.join("images-cache"), &[&names[0], &names[1]])
             };
             let art = Art {
                 cover: kept("art_square"),
@@ -154,6 +156,12 @@ mod tests {
             config.path().join("store_cache/gog_library.json"),
             r#"{"games": [{"app_name": "5", "art_square": "https://x/a.jpg"}, {"app_name": "6"}]}"#,
         );
+        put(
+            config.path().join("store_cache/legendary_library.json"),
+            r#"{"library": [{"app_name": "e", "art_square": "https://x/e.jpg"}]}"#,
+        );
+        let small = files::sha256(b"https://x/e.jpg?h=400&resize=1&w=300");
+        put(config.path().join("images-cache").join(small), "");
         let picture = config
             .path()
             .join("images-cache")
@@ -162,5 +170,6 @@ mod tests {
         let read = read_heroic(config.path());
         assert_eq!(read["5"].cover, Some(picture));
         assert!(!read.contains_key("6"));
+        assert!(read["e"].cover.is_some());
     }
 }

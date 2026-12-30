@@ -144,7 +144,7 @@ pub(crate) mod tests {
         out
     }
 
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[cfg(target_arch = "x86_64")]
     #[test]
     fn this_test_is_a_program_linked_with_libc() {
         let me = std::env::current_exe().unwrap();

@@ -1,50 +1,33 @@
-//! The chosen game: its picture, what is in it, and a tab for each thing that can be changed.
+//! The chosen game: its picture, what is installed in it, and what can be tuned.
 
-use crate::theme::{Fonts, Theme};
+use crate::cards::{Card, Column, placed, stacked};
+use crate::lang::{l, lf};
+use crate::menus::Menu;
+use crate::panel::Section;
+use crate::settings::Page;
+use crate::theme::{Fonts, Paint, Theme};
 use crate::view::{Main, Then};
-use crate::widgets::{Button, callout, code, dim, focusable, picture, tag};
+use crate::widgets::{
+    Button, callout, code, dim, focusable, ghost, grid, link, menu_item, menu_rule, picture, pill,
+    section, tag,
+};
 use gpui::{
-    Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
-    StatefulInteractiveElement, Styled, div, linear_color_stop, linear_gradient, px,
+    AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, Window, div,
+    linear_color_stop, linear_gradient, prelude::FluentBuilder, px,
 };
 use parasol_core::base::pe::Arch;
-use parasol_core::games::{Game, Kind, Launcher, Vulkan};
-use parasol_core::install::native;
-use parasol_core::parasol::{Launch, Status};
+use parasol_core::games::{Game, Kind, Vulkan};
+use parasol_core::install::{Component, native};
+use parasol_core::parasol::{self, Launch, Status, to_paste};
+use parasol_core::play::Running;
+use std::sync::Arc;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Tab {
-    /// The mods of a Windows game, or the native ReShade.
-    #[default]
-    Mods,
-    Shaders,
-    Addons,
-    Presets,
-    Dlss,
-    Setup,
-}
+/// Between the cards.
+pub const GAP: f32 = 20.;
 
-impl Tab {
-    pub const ALL: [Tab; 6] = [
-        Tab::Mods,
-        Tab::Shaders,
-        Tab::Addons,
-        Tab::Presets,
-        Tab::Dlss,
-        Tab::Setup,
-    ];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Tab::Mods => "Mods",
-            Tab::Shaders => "Shaders",
-            Tab::Addons => "Add-ons",
-            Tab::Presets => "Presets",
-            Tab::Dlss => "DLSS",
-            Tab::Setup => "Game",
-        }
-    }
-}
+/// A few words, some of them a value to stand out.
+type Words = Vec<(String, bool)>;
 
 pub fn row() -> Div {
     div().flex().items_center().gap(px(8.))
@@ -63,216 +46,1058 @@ pub fn group(t: &Theme, text: impl Into<gpui::SharedString>) -> Div {
         .child(text.into())
 }
 
-fn count(number: usize, one: &str, many: &str) -> String {
-    match number {
-        0 => "None yet".into(),
-        1 => format!("1 {one}"),
-        _ => format!("{number} {many}"),
+/// How many cards of at least `least` fit beside each other, and no more than there are.
+pub fn columns(width: f32, least: f32, cards: usize) -> usize {
+    ((width / least) as usize).clamp(1, cards.max(1))
+}
+
+/// What is there: one by its name, more by their number.
+fn held<'a>(names: impl Iterator<Item = &'a str>, none: &'static str, many: &'static str) -> Words {
+    let names: Vec<&str> = names.collect();
+    vec![match names.as_slice() {
+        [] => (l(none).to_string(), false),
+        [one] => (one.to_string(), true),
+        _ => (lf(many, &[&names.len()]), true),
+    }]
+}
+
+pub fn encoded(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' => {
+                char::from(byte).to_string()
+            }
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
+}
+
+/// Pages about a game on other sites.
+fn pages(game: &Game) -> Vec<(&'static str, String)> {
+    let name = encoded(&game.name);
+    let mut out = Vec::new();
+    match game.steam_app() {
+        Some(app) => {
+            let wiki = format!("https://www.pcgamingwiki.com/api/appid.php?appid={app}");
+            out.push(("PCGamingWiki", wiki));
+            if game.kind == Kind::Windows {
+                out.push(("ProtonDB", format!("https://www.protondb.com/app/{app}")));
+            }
+            let store = format!("https://store.steampowered.com/app/{app}");
+            out.push(("Steam page", store));
+        }
+        None if game.kind != Kind::Emulator => {
+            let wiki = format!("https://www.pcgamingwiki.com/w/index.php?search={name}");
+            out.push(("PCGamingWiki", wiki));
+        }
+        None => {}
+    }
+    if game.kind == Kind::Windows {
+        let mods = format!("https://www.nexusmods.com/search/?gsearch={name}");
+        out.push(("Nexus Mods", mods));
+    }
+    out
+}
+
+/// How many columns the page is in.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    One,
+    Two,
+    /// The achievements, the mods, and what is known of the game.
+    Three,
+}
+
+impl Shape {
+    fn of(width: f32) -> Self {
+        match width {
+            1640.0.. => Self::Three,
+            980.0.. => Self::Two,
+            _ => Self::One,
+        }
     }
 }
 
+/// The shape of Steam's pictures, within what a low window has room for.
+fn hero_height(width: f32, height: f32) -> f32 {
+    const SHAPE: f32 = 3840. / 1240.;
+    let own = (width / SHAPE).clamp(340., 490.);
+    own.min((height * 0.46).max(340.)).round()
+}
+
+/// A card that opens a section.
+fn tile(
+    t: &Theme,
+    id: impl Into<gpui::ElementId>,
+    told: String,
+    open: Section,
+    cx: &mut Context<Main>,
+) -> Stateful<Div> {
+    let hover = t.card_hover;
+    let element = div().id(id).role(Role::Button).aria_label(told);
+    focusable(element, t, t.line)
+        .min_w_0()
+        .px(px(16.))
+        .py(px(14.))
+        .rounded(px(12.))
+        .bg(t.card)
+        .hover(move |s| s.bg(hover))
+        .cursor_pointer()
+        .on_click(cx.listener(move |main, _, window, cx| {
+            main.pick_section(open, window, cx);
+        }))
+}
+
+/// Something installed, or that can be.
+struct Installed {
+    name: String,
+    state: String,
+    is_there: bool,
+    is_old: bool,
+    opens: Section,
+}
+
 impl Main {
-    pub(crate) fn page(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let page = div().id("page").flex_1().min_w_0().h_full();
+    /// The chosen game's page, as RHI's Spotlight lays it out or its Tabs, in `size`.
+    pub(crate) fn page(&self, t: &Theme, size: (f32, f32), cx: &mut Context<Self>) -> AnyElement {
+        /// The least that is left under the banner before the whole page scrolls instead.
+        const LOWEST: f32 = 620.;
+        let page = div().id("page").flex_1().min_w_0().h_full().bg(t.page);
         let Some(game) = self.chosen.clone() else {
-            return page;
+            // Nothing is on its way to a list that is read and empty.
+            return match self.scanned {
+                true => page.into_any_element(),
+                false => page
+                    .p(px(20.))
+                    .child(div().h(px(420.)).child(ghost(t, "hero", 16.)))
+                    .into_any_element(),
+            };
         };
-        let body = div().flex().flex_col().gap(px(16.)).p(px(20.));
-        let body = match &self.status {
-            None => body.child(dim(t, "Reading the game…")),
-            Some(status) => {
-                let tabs = self.tabs(&game, status);
-                let tab = match tabs.iter().any(|(tab, _)| *tab == self.tab) {
-                    true => self.tab,
-                    false => Tab::Mods,
-                };
-                let warnings = status.warnings.iter().cloned();
-                body.children(self.launch(t, &game, status, cx))
-                    .children(warnings.map(|text| callout(text, t.warn_ground, t.warn)))
-                    .children(installed_strip(t, status, self.parasol.native_latest()))
-                    .child(self.tab_row(t, tab, tabs, cx))
-                    .child(match (tab, game.kind) {
-                        (Tab::Mods, Kind::Windows) => self.mods(t, &game, status, cx),
-                        (Tab::Mods, _) => self.native(t, &game, status, cx),
-                        (Tab::Shaders, _) => self.shaders(t, status, cx),
-                        (Tab::Addons, _) => self.addons(t, &game, status, cx),
-                        (Tab::Presets, _) => self.presets(t, status, cx),
-                        (Tab::Dlss, _) => self.dlss(t, status, cx),
-                        (Tab::Setup, _) => self.setup(t, &game, cx),
-                    })
+        if self.is_tabs() {
+            return self.tabbed(t, page, &game, size.0, cx);
+        }
+        let pad = if size.0 >= 1500. {
+            (34., 26.)
+        } else {
+            (20., 20.)
+        };
+        let (width, height) = (size.0 - 2. * pad.0, size.1 - 2. * pad.1);
+        let shape = Shape::of(width);
+        let on = |cards: &[Card]| -> Vec<Card> {
+            cards
+                .iter()
+                .copied()
+                .filter(|one| self.has_card(*one))
+                .collect()
+        };
+        let places = placed(&self.look);
+        let on = |column: Column| on(&places[column as usize]);
+        let right = match shape {
+            Shape::One => Vec::new(),
+            _ => on(Column::Right),
+        };
+        let beside = match (shape, right.is_empty() && !self.is_editing) {
+            (Shape::One, _) | (_, true) => 0.,
+            (Shape::Three, _) => (width * 0.212).clamp(400., 580.).round(),
+            _ => (width * 0.29).clamp(364., 420.).round(),
+        };
+        let left = width - if beside > 0. { beside + GAP } else { 0. };
+        let hero = self.hero(t, &game, (left, height), cx);
+        let high = hero_height(left, height);
+        let page = page
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
+            .px(px(pad.0))
+            .py(px(pad.1));
+        if shape != Shape::Three {
+            let of = |column| on(column).into_iter().map(move |card| (card, column));
+            let mut below: Vec<_> = of(Column::Left).chain(of(Column::Middle)).collect();
+            if shape == Shape::One {
+                below.extend(of(Column::Right));
             }
+            let each = left / columns(left, 380., below.len()) as f32;
+            let below = below.into_iter().map(|(one, column)| {
+                // The list of achievements has no height of its own.
+                let card = self.card(t, one, &game, each, false, cx);
+                let card = match one {
+                    Card::Achievements if self.has_achievements() => card.h(px(520.)),
+                    _ => card,
+                };
+                self.movable(t, one, column, card, cx)
+            });
+            let below = below.collect();
+            let column = div()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .w(px(left))
+                .gap(px(GAP))
+                .child(hero)
+                .children(self.mods_of(t, &game, left, cx))
+                .children(stacked(below, left))
+                .children(self.column_end(t, Column::Middle, cx));
+            let right = right.into_iter().map(|one| {
+                let card = self.card(t, one, &game, beside, false, cx);
+                let card = match one {
+                    Card::Achievements if self.has_achievements() => card.h(px(520.)),
+                    _ => card,
+                };
+                self.movable(t, one, Column::Right, card, cx)
+            });
+            let right: Vec<_> = right.collect();
+            let right = div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .gap(px(GAP))
+                .children(right)
+                .children(self.column_end(t, Column::Right, cx));
+            return page
+                .child(
+                    div()
+                        .flex()
+                        .items_start()
+                        .gap(px(GAP))
+                        .child(column)
+                        .when(beside > 0., |d| d.child(right)),
+                )
+                .into_any_element();
+        }
+        let whole = height.max(high + GAP + LOWEST);
+        let lower = whole - high - GAP;
+        let first = on(Column::Left);
+        let wide = (left * 0.193).clamp(340., 420.).round();
+        let first = (!first.is_empty() || self.is_editing)
+            .then(|| self.column(t, Column::Left, first, &game, wide, cx));
+        let middle = match first.is_some() {
+            true => left - wide - GAP,
+            false => left,
         };
-        page.overflow_y_scroll()
-            .child(self.hero(t, &game, cx))
-            .child(body)
+        let shown = on(Column::Middle);
+        let number = columns(middle, 300., shown.len());
+        let each = (middle - GAP * (number - 1) as f32) / number as f32;
+        let rows: Vec<_> = shown
+            .chunks(number)
+            .map(|cards| {
+                let cards = cards.iter().map(|one| {
+                    let card = self.card(t, *one, &game, each, true, cx);
+                    let card = card.w(px(each)).flex_none().h_full();
+                    self.movable(t, *one, Column::Middle, card, cx)
+                });
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_h(px(260.))
+                    .gap(px(GAP))
+                    .children(cards.collect::<Vec<_>>())
+            })
+            .collect();
+        let middle = div()
+            .id("middle")
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .overflow_y_scroll()
+            .gap(px(GAP))
+            .children(self.mods_of(t, &game, middle, cx))
+            .children(rows)
+            .children(self.column_end(t, Column::Middle, cx));
+        let right = (beside > 0.).then(|| self.column(t, Column::Right, right, &game, beside, cx));
+        page.child(
+            div()
+                .flex()
+                .h(px(whole))
+                .gap(px(GAP))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_none()
+                        .w(px(left))
+                        .h_full()
+                        .gap(px(GAP))
+                        .child(hero)
+                        .child(
+                            div()
+                                .flex()
+                                .h(px(lower))
+                                .gap(px(GAP))
+                                .children(first)
+                                .child(middle),
+                        ),
+                )
+                .children(right),
+        )
+        .into_any_element()
     }
 
-    fn hero(&self, t: &Theme, game: &Game, cx: &mut Context<Self>) -> Div {
+    /// Cards over each other, `width` wide; those that can hold much share the height left.
+    fn column(
+        &self,
+        t: &Theme,
+        column: Column,
+        cards: Vec<Card>,
+        game: &Game,
+        width: f32,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let has_long = cards.iter().any(|card| card.is_long());
+        let cards = cards.into_iter().map(|one| {
+            let is_filled = one.is_long() || one == Card::About && !has_long;
+            let card = self.card(t, one, game, width, is_filled, cx);
+            let card = match is_filled {
+                true => card.flex_1().min_h(px(200.)),
+                false => card.flex_none(),
+            };
+            self.movable(t, one, column, card, cx)
+        });
+        let cards: Vec<_> = cards.collect();
+        div()
+            .id(gpui::SharedString::from(format!("{column:?}")))
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(width))
+            .h_full()
+            .overflow_y_scroll()
+            .gap(px(GAP))
+            .children(cards)
+            .children(self.column_end(t, column, cx))
+    }
+
+    fn has_achievements(&self) -> bool {
+        let all = self.beside.achievements.as_ref();
+        all.is_some_and(|all| !all.is_empty())
+    }
+
+    /// What is to be done, what is installed, and what can be tuned.
+    fn mods_of(&self, t: &Theme, game: &Game, width: f32, cx: &mut Context<Self>) -> Vec<Div> {
+        let Some(status) = &self.status else {
+            let tile = |nth: usize| div().h(px(66.)).child(ghost(t, ("tile", nth), 12.));
+            let number = columns(width, 225., 3);
+            let part = |title, from| {
+                let tiles = (from..from + number).map(tile);
+                titled(t, title)
+                    .child(grid(number).children(tiles))
+                    .flex_none()
+            };
+            return vec![
+                part(l("What's installed"), 0),
+                part(l("Tune this game"), number),
+            ];
+        };
+        let mut parts = self.banners(t, game, status, cx);
+        parts.push(self.installed(t, game, status, width, cx));
+        let tunes = Section::of(game).into_iter();
+        let tunes: Vec<_> = tunes
+            .filter(|one| ![Section::Components, Section::Game].contains(one))
+            .collect();
+        let number = columns(width, 225., 3);
+        let tiles = tunes
+            .into_iter()
+            .map(|section| self.tune(t, section, status, true, cx));
+        parts.push(titled(t, l("Tune this game")).child(grid(number).children(tiles)));
+
+        parts.into_iter().map(|part| part.flex_none()).collect()
+    }
+
+    /// What is still to be done, and what is wrong.
+    pub(crate) fn banners(
+        &self,
+        t: &Theme,
+        game: &Game,
+        status: &Status,
+        cx: &mut Context<Self>,
+    ) -> Vec<Div> {
+        let warnings = status.warnings.iter().cloned();
+        let warnings = warnings.map(|text| callout(text, t.warn_ground, t.warn));
+        let launch = self.launch(t, game, status, cx);
+        launch.into_iter().chain(warnings).collect()
+    }
+
+    /// The names of what the game is and is drawn with, then what can be done with it at once.
+    fn tags(&self, t: &Theme, game: &Game) -> Div {
         let arch = game.arch.map(|arch| match arch {
             Arch::X86 => "32-bit",
             Arch::X64 => "64-bit",
         });
         let draws = match (game.kind, game.api, game.vulkan) {
-            (Kind::Windows, Some(api), _) => api.name(),
-            (Kind::Windows, None, _) => "Graphics API unknown",
-            (_, _, Vulkan::Linked) => "Vulkan",
-            (_, _, Vulkan::Loaded) => "Can use Vulkan",
-            (_, _, Vulkan::Absent) => "No Vulkan found",
+            (Kind::Windows, Some(api), _) => api.name().replace("DirectX ", "DX"),
+            (Kind::Windows, None, _) => l("Graphics API unknown").into(),
+            (_, _, Vulkan::Linked) => "Vulkan".into(),
+            (_, _, Vulkan::Loaded) => l("Can use Vulkan").into(),
+            (_, _, Vulkan::Absent) => l("No Vulkan found").into(),
         };
-        let start = cx.listener(|main, _, window, cx| {
-            main.work(
-                "Starting…".into(),
-                "Started.".into(),
-                Then::Status,
-                window,
-                cx,
-                |parasol, game| parasol.start(game),
-            );
+        let author = self.status.as_ref().and_then(|s| s.mod_author.as_ref());
+        wrapping()
+            .gap(px(6.))
+            .child(tag(t, game.source()))
+            .children((game.source() != game.kind_name()).then(|| tag(t, game.kind_name())))
+            .children(self.beside.engine.clone().map(|engine| tag(t, engine)))
+            .child(tag(t, draws))
+            .children(arch.map(|arch| tag(t, arch)))
+            .children(author.map(|name| pill(t.action, lf("RenoDX by {0}", &[name]))))
+    }
+
+    fn actions(&self, t: &Theme, game: &Game, cx: &mut Context<Self>) -> Option<Div> {
+        let parts = self.status.as_ref().map(|status| status.parts.as_slice());
+        let parts = parts
+            .filter(|_| game.kind == Kind::Windows)
+            .unwrap_or_default();
+        // One that cannot be had is not waited for.
+        let is_there = |one: &Component| {
+            let mut parts = parts.iter();
+            let part = parts.find(|part| part.component == *one)?;
+            let is_there = part.version.is_some();
+            (is_there || part.blocked.is_none()).then_some(is_there)
+        };
+        let found = [Component::ReShade, Component::RenoDx].map(|one| is_there(&one));
+        let tune = found[0].map(|_| {
+            let is_done = found.iter().all(|one| *one != Some(false));
+            let button = match is_done {
+                true => Button::new("tune", l("Tuned")).paint(t.update),
+                false => Button::new("tune", l("Tune game")).paint(t.action),
+            };
+            let button = button
+                .sized(26., 12.)
+                .light()
+                .enabled(self.busy.is_none())
+                .on_click(cx.listener(move |main, _, window, cx| match is_done {
+                    true => main.toggle_menu(Menu::Tune, cx),
+                    false => main.tune_game(window, cx),
+                }));
+            let choice = self.parasol.choice(&game.id);
+            let has_own = !choice.tuned.is_empty() || choice.tuned_hdr;
+            let lines = |cx: &mut Context<Self>| {
+                let again = cx.listener(|main, _, window, cx| main.tune_game(window, cx));
+                let open = cx.listener(|main, _, window, cx| {
+                    main.open_section(Some(Section::Components), window, cx);
+                });
+                let edit = cx.listener(|main, _, window, cx| {
+                    main.at = Page::Tune;
+                    main.open_section(Some(Section::Settings), window, cx);
+                });
+                let mut lines =
+                    vec![menu_item(t, l("Update the tuning"), false, again).into_any_element()];
+                if has_own {
+                    let away = cx.listener(|main, _, window, cx| main.untune_game(window, cx));
+                    let line = menu_item(t, l("Remove tuning"), false, away);
+                    lines.push(line.into_any_element());
+                }
+                lines.push(menu_rule(t).into_any_element());
+                lines.push(menu_item(t, l("Components"), false, open).into_any_element());
+                lines.push(menu_item(t, l("Tune settings…"), false, edit).into_any_element());
+                lines
+            };
+            self.with_menu(t, Menu::Tune, false, button, lines, cx)
         });
-        let clear = gpui::Hsla { a: 0., ..t.window };
-        let shade = linear_gradient(
-            180.,
-            linear_color_stop(clear, 0.1),
-            linear_color_stop(t.window, 0.97),
+        if self.is_tabs() {
+            // The others have a tab, or are shown in Spotlight only.
+            return tune.map(|tune| wrapping().child(tune));
+        }
+        let shots = Button::new("shots", l("Screenshots"))
+            .sized(26., 12.)
+            .light()
+            .paint(t.chip)
+            .on_click(cx.listener(|main, _, window, cx| {
+                main.open_section(Some(Section::Screenshots), window, cx);
+            }));
+        let components = Button::new("components", l("Components"))
+            .sized(26., 12.)
+            .light()
+            .paint(t.chip)
+            .on_click(cx.listener(|main, _, window, cx| {
+                main.open_section(Some(Section::Components), window, cx);
+            }));
+        let all = wrapping().gap(px(6.)).children(tune);
+        Some(all.child(components).child(shots))
+    }
+
+    fn tune_game(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(game) = self.chosen.clone() else {
+            return;
+        };
+        self.menu = None;
+        self.work(
+            l("Working...").into(),
+            lf("Tuned {0}.", &[&game.name]),
+            Then::Status,
+            window,
+            cx,
+            |parasol, game| parasol.tune(game),
         );
+    }
+
+    fn untune_game(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(game) = self.chosen.clone() else {
+            return;
+        };
+        self.menu = None;
+        self.work(
+            l("Working...").into(),
+            lf("What Tune put in {0} is removed.", &[&game.name]),
+            Then::Status,
+            window,
+            cx,
+            |parasol, game| parasol.untune(game),
+        );
+    }
+
+    fn hero(&self, t: &Theme, game: &Arc<Game>, size: (f32, f32), cx: &mut Context<Self>) -> Div {
+        const ROUND: f32 = 16.;
+        let height = hero_height(size.0, size.1);
+        let large = if size.0 < 820. { 34. } else { 44. };
+        // RHI's fades. A gradient here has two stops, so three take two of them.
+        let fade = |angle: f32, from: f32, to: f32| {
+            linear_gradient(
+                angle,
+                linear_color_stop(t.window.opacity(from), 0.),
+                linear_color_stop(t.window.opacity(to), 1.),
+            )
+        };
+        // Whole, or a line shows between the two.
+        let split = (height * 0.45).round();
+        let over = || div().absolute().left_0().right_0();
         // A name on an empty colour would say the title twice.
         let wide = match &game.art.hero {
-            Some(_) => picture(t, game.art.hero.as_ref(), "", 0.),
-            None => div().bg(crate::widgets::colour(&game.name)),
+            Some(_) => picture(t, game.art.hero.as_ref(), "", ROUND),
+            None => div()
+                .rounded(px(ROUND))
+                .bg(crate::widgets::colour(&game.name)),
         };
+        let pointed = game.clone();
         div()
             .relative()
-            .h(px(250.))
+            .flex()
+            .flex_col()
+            .justify_end()
+            .flex_none()
+            .min_h(px(height))
             .w_full()
-            .overflow_hidden()
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |main, event: &gpui::MouseDownEvent, _, cx| {
+                    main.point_at(pointed.clone(), event.position, cx);
+                }),
+            )
             .child(wide.absolute().inset_0().size_full())
-            .child(div().absolute().inset_0().bg(shade))
+            .child(
+                over()
+                    .top_0()
+                    .bottom(px(height - split))
+                    .rounded_t(px(ROUND))
+                    .bg(fade(180., 0.15, 0.6)),
+            )
+            .child(
+                over()
+                    .bottom_0()
+                    .h(px(height - split))
+                    .rounded_b(px(ROUND))
+                    .bg(fade(180., 0.6, 0.95)),
+            )
+            .child(
+                over()
+                    .top_0()
+                    .bottom_0()
+                    .rounded(px(ROUND))
+                    .bg(fade(90., 0.7, 0.)),
+            )
             .child(
                 div()
                     .absolute()
-                    .left_0()
-                    .right_0()
-                    .bottom_0()
+                    .inset_0()
+                    .rounded(px(ROUND))
+                    .border_1()
+                    .border_color(t.line),
+            )
+            .child(
+                div()
+                    .relative()
                     .flex()
-                    .items_end()
-                    .gap(px(16.))
-                    .px(px(20.))
-                    .pb(px(6.))
+                    .items_start()
+                    .gap(px(20.))
+                    .p(px(28.))
+                    .child(self.title(t, game, large, cx))
+                    .child(self.start_column(t, game, 280., cx)),
+            )
+    }
+
+    /// The game's name in letters `large` high, and what is known of it under that.
+    pub(crate) fn title(
+        &self,
+        t: &Theme,
+        game: &Arc<Game>,
+        large: f32,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let marked = game.clone();
+        let is_favourite = self.parasol.choice(&game.id).is_favourite;
+        let star = match is_favourite {
+            true => Button::icon(
+                "star",
+                "star-on",
+                l("Favourite. Click to remove it from Favourites."),
+            )
+            .paint(t.starred),
+            false => Button::icon("star", "star", l("Add this game to Favourites")),
+        };
+        let title = wrapping()
+            .gap(px(12.))
+            .child(
+                div()
+                    .max_w_full()
+                    .text_size(px(large))
+                    .line_height(px(large + 4.))
+                    .font_weight(match self.is_tabs() {
+                        true => FontWeight::BOLD,
+                        false => FontWeight::EXTRA_BOLD,
+                    })
+                    .child(game.name.clone()),
+            )
+            .child(
+                star.sized(36., 14.)
+                    .on_click(cx.listener(move |main, _, _, cx| {
+                        main.mark(&marked, cx, |c| c.is_favourite = !c.is_favourite);
+                    })),
+            )
+            .child(
+                Button::icon("game-settings", "gear", l("Game settings"))
+                    .sized(36., 14.)
+                    .on_click(cx.listener(|main, _, window, cx| {
+                        let is_shut = main.open != Some(Section::Game);
+                        main.open_section(is_shut.then_some(Section::Game), window, cx);
+                    })),
+            );
+        let root = game.root.clone();
+        let pages = pages(game)
+            .into_iter()
+            .map(|(name, url)| link(name, None, l(name), move |_, _, cx| cx.open_url(&url)));
+        let prefix = game.prefix.clone().map(|at| {
+            link(
+                "open-prefix",
+                Some("folder"),
+                l("Open Wine folder"),
+                move |_, _, cx| cx.open_with_system(&at),
+            )
+        });
+        let folders = wrapping()
+            .gap_x(px(16.))
+            .gap_y(px(4.))
+            .child(link(
+                "open-folder",
+                Some("folder"),
+                l("Open game folder"),
+                move |_, _, cx| cx.open_with_system(&root),
+            ))
+            .children(prefix);
+        let size = self.beside.size.map(|size| {
+            // As the launchers count them.
+            let size = size as f64 / f64::from(1 << 30);
+            div()
+                .flex_none()
+                .whitespace_nowrap()
+                .pl(px(18.))
+                .child(format!("·   {size:.2} GB"))
+        });
+        let path = div()
+            .flex()
+            .font_family(cx.global::<Fonts>().mono.clone())
+            .text_size(px(12.))
+            .text_color(t.text)
+            .child(
+                div()
+                    .min_w_0()
+                    .whitespace_nowrap()
+                    .overflow_hidden()
+                    .text_ellipsis_start()
+                    .child(game.root.display().to_string()),
+            )
+            .children(size);
+        div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(title)
+            .child(self.tags(t, game))
+            .children(self.actions(t, game, cx))
+            .child(path)
+            .child(folders)
+            .child(wrapping().gap_x(px(16.)).gap_y(px(4.)).children(pages))
+    }
+
+    pub(crate) fn start_column(
+        &self,
+        t: &Theme,
+        game: &Arc<Game>,
+        width: f32,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let idle = self.busy.is_none();
+        let (played, running) = (game.clone(), self.running);
+        let start = cx.listener(move |main, _, window, cx| match running {
+            Running::Suspended => main.suspend(played.clone(), false, window, cx),
+            _ => main.play(played.clone(), false, window, cx),
+        });
+        let (start_text, can_start) = match running {
+            Running::No => (l("Launch"), true),
+            Running::Yes => (l("Running"), false),
+            Running::Suspended => (l("Resume"), true),
+        };
+        let native = self.status.as_ref().filter(|status| {
+            game.kind != Kind::Windows && !matches!(status.launch, Launch::Unclear(_))
+        });
+        let toggle = |id: &'static str, text: &'static str, on: bool| {
+            Button::new(id, text)
+                .sized(36., 12.)
+                .wide()
+                .when(on, |b| b.paint(t.on))
+                .when(!on, Button::light)
+                .enabled(idle)
+        };
+        let native = native.map(|status| {
+            let on = status.native_on;
+            toggle("native-toggle", l("ReShade on launch"), on).on_click(cx.listener(
+                move |main, _, window, cx| {
+                    main.switch_native(!on, window, cx);
+                },
+            ))
+        });
+        let hdr = self.status.as_ref().and_then(|status| status.hdr);
+        let hdr = hdr.map(|on| {
+            toggle("hdr-toggle", l("HDR on launch"), on).on_click(cx.listener(
+                move |main, _, window, cx| {
+                    let done = match on {
+                        true => l("Proton gives this game HDR no more."),
+                        false => {
+                            l("Proton gives this game HDR, on a screen that has it switched on.")
+                        }
+                    };
+                    main.work(
+                        l("Working...").into(),
+                        done.into(),
+                        Then::Status,
+                        window,
+                        cx,
+                        move |parasol, game| parasol.set_hdr(game, !on),
+                    );
+                },
+            ))
+        });
+        let bare = Paint {
+            line: gpui::transparent_black(),
+            ..t.launch
+        };
+        let more = Paint {
+            ground: t.launch_more,
+            ..bare
+        };
+        let launch = div()
+            .flex()
+            .rounded(px(10.))
+            .bg(t.launch.ground)
+            .border_1()
+            .border_color(t.launch.line)
+            .child(
+                Button::new("launch", start_text)
+                    .with_icon("play")
+                    .paint(bare)
+                    .sized(46., 16.)
+                    .wide()
+                    .enabled(idle && can_start)
+                    .on_click(start),
+            )
+            .child(div().w(px(1.)).h(px(46.)).bg(t.launch.line))
+            .child(self.launch_menu(t, game, more, cx));
+        div()
+            .flex()
+            .flex_none()
+            .flex_col()
+            .gap(px(10.))
+            .w(px(width))
+            .child(launch)
+            .child(div().flex().gap(px(8.)).children(hdr).children(native))
+    }
+
+    fn launch_menu(
+        &self,
+        t: &Theme,
+        game: &Arc<Game>,
+        paint: Paint,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let button = Button::icon("launch-options", "down", l("Launch options"))
+            .paint(paint)
+            .sized(46., 13.)
+            .on_click(cx.listener(|main, _, _, cx| main.toggle_menu(Menu::Launch, cx)));
+        let program = game.executable.as_ref().and_then(|at| at.file_name());
+        let program = program.map(|name| name.to_string_lossy().into_owned());
+        let program = lf(
+            "Executable: {0}",
+            &[&program.unwrap_or_else(|| l("Not found").into())],
+        );
+        let line = self
+            .status
+            .as_ref()
+            .and_then(|status| match &status.launch {
+                Launch::Options { wanted, .. } => Some(to_paste(game, wanted)),
+                _ => None,
+            });
+        let line = line.filter(|line| !line.is_empty());
+        let arguments = self.status.as_ref().and_then(|s| s.arguments.clone());
+        let arguments = arguments.filter(|text| !text.is_empty());
+        let steam = game
+            .steam_app()
+            .map(|app| format!("steam://gameproperties/{app}"));
+        let lines = |cx: &mut Context<Self>| {
+            let open = cx.listener(|main, _, window, cx| {
+                main.open_section(Some(Section::Game), window, cx);
+            });
+            let mut lines = vec![menu_item(t, program, false, open).into_any_element()];
+            if let Some(arguments) = arguments {
+                let open = cx.listener(|main, _, window, cx| {
+                    main.open_section(Some(Section::Game), window, cx);
+                });
+                let text = lf("Launch arguments: {0}", &[&arguments]);
+                lines.push(menu_item(t, text, false, open).into_any_element());
+            }
+            lines.extend(self.play_lines(t, game, self.running, cx));
+            lines.extend(line.map(|line| {
+                let copy = cx.listener(move |main, _, _, cx| {
+                    main.menu = None;
+                    main.copy(line.clone(), cx);
+                });
+                menu_item(t, l("Copy launch options"), false, copy).into_any_element()
+            }));
+            lines.extend(steam.map(|url| {
+                let open = cx.listener(move |main, _, _, cx| {
+                    main.menu = None;
+                    cx.open_url(&url);
+                    cx.notify();
+                });
+                menu_item(t, l("Launch options in Steam…"), false, open).into_any_element()
+            }));
+            lines
+        };
+        self.with_menu(t, Menu::Launch, true, button, lines, cx)
+    }
+
+    fn installed(
+        &self,
+        t: &Theme,
+        game: &Game,
+        status: &Status,
+        width: f32,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let shows_buttons = self.look.shows_buttons;
+        let text = l(if shows_buttons {
+            "Compact view"
+        } else {
+            "Show buttons"
+        });
+        let turn = Button::new("shows-buttons", text)
+            .sized(22., 11.)
+            .light()
+            .on_click(cx.listener(move |main, _, _, cx| {
+                main.keep_look(cx, |look| look.shows_buttons = !shows_buttons);
+            }));
+        let head = div()
+            .flex()
+            .items_center()
+            .child(section(t, l("What's installed")).flex_1())
+            .child(turn);
+        let body = if shows_buttons {
+            let cards = self.components(t, game, status, cx);
+            grid(columns(width, 290., cards.len())).children(cards)
+        } else {
+            let found = self.found(game, status);
+            let number = columns(width, 200., found.len());
+            let tiles = found.into_iter().map(|one| {
+                let (ink, dot) = match (one.is_old, one.is_there) {
+                    (true, _) => (t.update.ink, t.dots[2]),
+                    (_, true) => (t.good, t.dots[1]),
+                    _ => (t.text, t.dots[0]),
+                };
+                let told = format!("{}: {}", one.name, one.state);
+                tile(t, told.clone(), told, one.opens, cx)
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(div().flex_none().size(px(10.)).rounded(px(5.)).bg(dot))
                     .child(
                         div()
                             .flex_1()
                             .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .gap(px(8.))
                             .child(
                                 div()
-                                    .text_size(px(30.))
-                                    .line_height(px(36.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(game.name.clone()),
+                                    .text_size(px(14.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .truncate()
+                                    .child(one.name),
                             )
                             .child(
-                                wrapping()
-                                    .child(tag(t, game.source()))
-                                    .children(
-                                        (game.source() != game.kind_name())
-                                            .then(|| tag(t, game.kind_name())),
-                                    )
-                                    .child(tag(t, draws))
-                                    .children(arch.map(|arch| tag(t, arch))),
-                            )
-                            .child(
-                                dim(t, game.root.display().to_string())
-                                    .font_family(cx.global::<Fonts>().mono.clone())
-                                    .text_size(px(11.))
-                                    .truncate(),
+                                div()
+                                    .text_size(px(12.))
+                                    .line_height(px(16.))
+                                    .text_color(ink)
+                                    .line_clamp(2)
+                                    .child(one.state),
                             ),
                     )
-                    .child(
-                        Button::new("launch", "Launch")
-                            .primary()
-                            .large()
-                            .enabled(self.busy.is_none())
-                            .on_click(start),
-                    ),
-            )
+            });
+            grid(number).children(tiles)
+        };
+        div().flex().flex_col().gap(px(10.)).child(head).child(body)
     }
 
-    /// Each tab that has something for this game, with what it holds now.
-    fn tabs(&self, game: &Game, status: &Status) -> Vec<(Tab, String)> {
-        let on = status.packs.iter().filter(|p| p.is_on).count();
-        let own = status.addons.iter().filter(|a| a.version.is_some()).count();
-        let shared = status.shared_addons.iter().filter(|a| a.is_on).count();
-        let updates = status.parts.iter().filter(|p| p.version.is_some());
-        let first = match (game.kind, updates.count()) {
-            (Kind::Windows, number) => count(number, "installed", "installed"),
-            _ if status.native_on => "ReShade is on".into(),
-            _ => "ReShade is off".into(),
+    fn found(&self, game: &Game, status: &Status) -> Vec<Installed> {
+        let one = |name: &str, state: String, is_there, is_old, opens| Installed {
+            name: name.to_string(),
+            state,
+            is_there,
+            is_old,
+            opens,
         };
-        let chosen = status.presets.iter().find(|p| p.is_chosen);
-        let mut out = vec![
-            (Tab::Mods, first),
-            (Tab::Shaders, count(on, "pack", "packs")),
-            (Tab::Addons, count(own + shared, "add-on", "add-ons")),
-            (
-                Tab::Presets,
-                chosen.map_or("None chosen".into(), |p| p.file.clone()),
-            ),
-        ];
-        if !status.dlss.is_empty() {
-            let version = status.dlss[0].version.clone();
-            out.push((Tab::Dlss, version.unwrap_or("Found".into())));
+        let versioned = |name: &str, version: Option<&String>, new: Option<&String>, opens| {
+            let state = match (version, new) {
+                (None, _) => l("Not installed").to_string(),
+                (Some(now), None) => now.clone(),
+                (Some(now), Some(_)) => format!("{} · {now}", l("Update available")),
+            };
+            one(name, state, version.is_some(), new.is_some(), opens)
+        };
+        let mut out = Vec::new();
+        if game.kind != Kind::Windows {
+            let state = l(if status.native_on { "On" } else { "Off" });
+            let here = Section::Components;
+            out.push(one(
+                l("ReShade in this game"),
+                state.into(),
+                status.native_on,
+                false,
+                here,
+            ));
+            let latest = self.parasol.native_latest();
+            out.extend(status.native.as_ref().map(|native| match native {
+                native::Status::Installed(now) => {
+                    let new = latest.as_ref().filter(|new| *new != now);
+                    versioned("Native ReShade", Some(now), new, here)
+                }
+                native::Status::Theirs(_) => one(
+                    "Native ReShade",
+                    l("Installed by you").into(),
+                    true,
+                    false,
+                    here,
+                ),
+                native::Status::Damaged => one(
+                    "Native ReShade",
+                    l("Needs repair").into(),
+                    false,
+                    true,
+                    here,
+                ),
+                native::Status::Missing => versioned("Native ReShade", None, None, here),
+            }));
         }
-        out.push((Tab::Setup, "What was detected".into()));
+        let parts = status.parts.iter();
+        // One that can be had is told of in its own section.
+        let parts =
+            parts.filter(|part| part.component != Component::OptiScaler || part.version.is_some());
+        out.extend(parts.map(|part| {
+            let new = part.update.as_ref().filter(|_| part.is_outdated());
+            let opens = match part.component {
+                Component::OptiScaler => Section::Extras,
+                _ => Section::Components,
+            };
+            versioned(part.component.name(), part.version.as_ref(), new, opens)
+        }));
+        let is_windows = game.kind == Kind::Windows;
+        if is_windows {
+            let of = |role| status.addons.iter().filter(move |one| one.role == role);
+            out.extend(of(parasol::Role::Recommended).map(|one| {
+                let (version, new) = (one.version.as_ref(), one.update.as_ref());
+                versioned(&one.name, version, new, Section::Components)
+            }));
+            let limiter = of(parasol::Role::Limiter).find(|one| one.version.is_some());
+            out.push(match limiter {
+                Some(there) => {
+                    let (version, new) = (there.version.as_ref(), there.update.as_ref());
+                    versioned(&there.name, version, new, Section::Components)
+                }
+                None => one(
+                    l("Frame limiter"),
+                    l("Choose ReLimiter or Display Commander").into(),
+                    false,
+                    false,
+                    Section::Components,
+                ),
+            });
+        }
+        let addons = status.addons.iter().filter(|one| one.version.is_some());
+        let addons = addons.filter(|one| !is_windows || one.role == parasol::Role::Other);
+        out.extend(addons.map(|addon| {
+            let (version, new) = (addon.version.as_ref(), addon.update.as_ref());
+            versioned(&addon.name, version, new, Section::Addons)
+        }));
         out
     }
 
-    fn tab_row(
+    /// A section by its name and what it holds; `is_quick` puts what it can do at once on it.
+    pub(crate) fn tune(
         &self,
         t: &Theme,
-        open: Tab,
-        tabs: Vec<(Tab, String)>,
+        section: Section,
+        status: &Status,
+        is_quick: bool,
         cx: &mut Context<Self>,
-    ) -> Div {
-        let is_native = self
-            .chosen
-            .as_ref()
-            .is_some_and(|game| game.kind != Kind::Windows);
-        let tabs = tabs.into_iter().enumerate().map(|(nth, (tab, holds))| {
-            let chosen = tab == open;
-            let name = match tab {
-                Tab::Mods if is_native => "ReShade",
-                tab => tab.name(),
-            };
-            let (ground, line) = match chosen {
-                true => (t.chosen, t.accent),
-                false => (t.card, t.line),
-            };
-            let hover = if chosen { t.chosen } else { t.control };
-            let element = div()
-                .id(("tab", nth))
-                .role(Role::Tab)
-                .aria_label(format!("{name}: {holds}"))
-                .aria_selected(chosen);
-            focusable(element, t, line)
-                .flex_1()
-                .min_w_0()
-                .px(px(12.))
-                .py(px(8.))
-                .rounded(px(9.))
-                .bg(ground)
-                .hover(move |s| s.bg(hover))
-                .cursor_pointer()
-                .on_click(cx.listener(move |main, _, window, cx| {
-                    main.tab = tab;
-                    main.find.update(cx, |field, cx| field.set("", window, cx));
-                    cx.notify();
-                }))
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
-                .child(dim(t, holds).text_size(px(12.)).truncate())
+    ) -> Stateful<Div> {
+        let words = holds(section, status);
+        let told: String = words.iter().map(|(text, _)| text.as_str()).collect();
+        let name = l(section.name());
+        let words = words.into_iter().map(|(text, is_value)| {
+            let ink = if is_value { t.good } else { t.text };
+            div().max_w_full().text_color(ink).child(text)
         });
-        div().flex().gap(px(8.)).children(tabs)
+        let has_quick = is_quick && section == Section::Dlss && !status.dlss.is_empty();
+        let quick = has_quick.then(|| {
+            let apply = cx.listener(|main, _, window, cx| {
+                // Its tile would open too.
+                cx.stop_propagation();
+                main.quick_dlss(window, cx);
+            });
+            let button = Button::new("quick-tile", l("Quick Apply"))
+                .sized(26., 12.)
+                .light()
+                .enabled(self.busy.is_none())
+                .on_click(apply);
+            div().absolute().top(px(10.)).right(px(14.)).child(button)
+        });
+        tile(t, name, format!("{name}: {told}"), section, cx)
+            .relative()
+            .children(quick)
+            .flex()
+            .flex_col()
+            .gap(px(5.))
+            .child(
+                div()
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(name),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_x(px(5.))
+                    .text_size(px(13.))
+                    .children(words),
+            )
     }
 
     /// What is still to be set where the game is started, above all else: nothing works without.
@@ -284,45 +1109,50 @@ impl Main {
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         let copy = |text: String, cx: &mut Context<Self>| {
-            Button::new("copy", "Copy")
+            Button::new("copy", l("Copy"))
                 .on_click(cx.listener(move |main, _, _, cx| main.copy(text.clone(), cx)))
         };
         let shown = |line: &str| match line.is_empty() {
-            true => "(empty)".to_string(),
+            true => l("(empty)").to_string(),
             false => line.to_string(),
         };
-        let banner = |title: &'static str, about: String| {
+        let launcher = game.launcher_name();
+        let banner = |title: String, about: String| {
             div()
                 .flex()
                 .flex_col()
+                .flex_none()
                 .gap(px(10.))
-                .p(px(14.))
-                .rounded(px(10.))
-                .bg(t.card)
+                .px(px(16.))
+                .py(px(14.))
+                .rounded(px(12.))
+                .bg(t.action.ground)
                 .border_1()
-                .border_color(t.accent)
+                .border_color(t.action.line)
                 .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
                 .child(dim(t, about))
         };
         match &status.launch {
-            Launch::Steam { now, wanted } if now != wanted => Some(
+            Launch::Options { now, wanted } if now != wanted => Some(
                 banner(
-                    "One step left: Steam's launch options",
-                    "Without this the game does not load what is installed. Close Steam to set it \
-                     from here, or paste it in the game's Properties in Steam."
-                        .into(),
+                    lf("One step left: {0}'s launch options", &[&launcher]),
+                    lf(
+                        "Without this the game does not load what is installed. Close {0} to set \
+                         it from here, or set it in the game's settings there.",
+                        &[&launcher],
+                    ),
                 )
-                .child(code(t, shown(wanted), cx))
+                .child(code(t, shown(&to_paste(game, wanted)), cx))
                 .child(
                     row()
                         .child(
-                            Button::new("apply", "Apply to Steam")
+                            Button::new("apply", lf("Apply to {0}", &[&launcher]))
                                 .primary()
                                 .enabled(self.busy.is_none())
-                                .on_click(cx.listener(|main, _, window, cx| {
+                                .on_click(cx.listener(move |main, _, window, cx| {
                                     main.work(
-                                        "Writing Steam's launch options…".into(),
-                                        "Steam's launch options are set.".into(),
+                                        l("Working...").into(),
+                                        lf("{0}'s launch options are set.", &[&launcher]),
                                         Then::Status,
                                         window,
                                         cx,
@@ -330,28 +1160,9 @@ impl Main {
                                     );
                                 })),
                         )
-                        .child(copy(wanted.clone(), cx)),
+                        .child(copy(to_paste(game, wanted), cx)),
                 ),
             ),
-            Launch::Variables(text) if !text.is_empty() => {
-                let launcher = match game.launcher {
-                    Launcher::Heroic => "Heroic",
-                    Launcher::Lutris => "Lutris",
-                    _ => "its launcher",
-                };
-                let about = match game.kind {
-                    Kind::Windows => "Without them the game does not load what is installed.",
-                    _ => "They switch the native ReShade on for this game.",
-                };
-                Some(
-                    banner(
-                        "Environment variables to set",
-                        format!("Set these for this game in {launcher}. {about}"),
-                    )
-                    .child(code(t, text.clone(), cx))
-                    .child(row().child(copy(text.clone(), cx))),
-                )
-            }
             Launch::Unclear(why) if !status.parts.iter().any(|p| p.version.is_some()) => {
                 // Nothing is installed, so nothing waits on it.
                 (game.executable.is_none() && game.kind == Kind::Windows)
@@ -363,66 +1174,79 @@ impl Main {
     }
 }
 
-fn installed_strip(t: &Theme, status: &Status, latest: Option<String>) -> Option<Div> {
-    let mut found: Vec<(String, String, bool)> = status
-        .parts
-        .iter()
-        .filter_map(|part| {
-            let version = part.version.clone()?;
-            let is_old = part.update.is_some() && !version.starts_with("snapshot");
-            Some((part.component.name().to_string(), version, is_old))
-        })
-        .collect();
-    if let Some(native::Status::Installed(version)) = &status.native {
-        let is_old = latest.is_some_and(|new| new != *version);
-        found.push(("Native ReShade".into(), version.clone(), is_old));
-    }
-    if let Some(native::Status::Theirs(_)) = &status.native {
-        found.push(("Native ReShade".into(), "installed by you".into(), false));
-    }
-    found.extend(status.dlss.iter().filter(|d| d.is_swapped).map(|d| {
-        let version = d.version.clone().unwrap_or_default();
-        (d.kind.name().to_string(), version, false)
-    }));
-    found.extend(status.addons.iter().filter_map(|addon| {
-        let version = addon.version.clone()?;
-        Some((addon.name.clone(), version, false))
-    }));
-    if found.is_empty() {
-        return None;
-    }
-    let chips = found.into_iter().map(|(name, version, is_old)| {
-        let ink = if is_old { t.warn } else { t.good };
-        row()
-            .px(px(12.))
-            .py(px(7.))
-            .rounded(px(9.))
-            .bg(t.card)
-            .border_1()
-            .border_color(t.line)
-            .child(div().flex_none().size(px(8.)).rounded(px(4.)).bg(ink))
-            .child(
-                div()
-                    .text_size(px(13.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(name),
+/// What a section holds now.
+fn holds(section: Section, status: &Status) -> Words {
+    let text = |text: &'static str| vec![(l(text).to_string(), false)];
+    let between = |many: Vec<Words>| {
+        let mut out = Words::new();
+        for (nth, words) in many.into_iter().enumerate() {
+            if nth > 0 {
+                out.push(("·".into(), false));
+            }
+            out.extend(words);
+        }
+        out
+    };
+    match section {
+        Section::Components
+        | Section::Screenshots
+        | Section::Notes
+        | Section::Settings
+        | Section::Collections
+        | Section::Mods => Words::new(),
+        Section::Shaders => {
+            let packs = status.packs.iter().filter(|p| p.is_on);
+            held(
+                packs.map(|p| p.pack.name.as_str()),
+                "Effects to add to the picture",
+                "{0} packs",
             )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .text_color(ink)
-                    .child(match is_old {
-                        true => format!("{version}, update ready"),
-                        false => version,
-                    }),
-            )
-    });
-    Some(
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .child(group(t, "What's installed"))
-            .child(wrapping().children(chips)),
-    )
+        }
+        Section::Addons => {
+            let own = status.addons.iter().filter(|a| a.version.is_some());
+            let shared = status.shared_addons.iter().filter(|a| a.is_on);
+            let names = own
+                .map(|a| a.name.as_str())
+                .chain(shared.map(|a| a.file.as_str()));
+            held(names, "Frame limiters, HDR and more", "{0} addons")
+        }
+        Section::Presets => {
+            let chosen = status.presets.iter().filter(|p| p.is_chosen);
+            let chosen = chosen.map(|p| p.file.as_str());
+            held(chosen, "Someone's choice of effects", "{0} presets")
+        }
+        Section::Management => text("Install folder, reset and report"),
+        Section::Extras if status.settings.is_empty() => {
+            text("OptiScaler, frame generation and upscaling")
+        }
+        Section::Dlss if status.dlss.is_empty() => text("No DLSS or Streamline files found"),
+        Section::Extras => {
+            let settings = status.settings.iter().map(|setting| {
+                let choice = setting.chosen.and_then(|nth| setting.choices.get(nth));
+                let choice = choice.map_or(l("Set by you"), |choice| l(choice.name));
+                vec![(l(setting.name).to_string(), false), (choice.into(), true)]
+            });
+            between(settings.collect())
+        }
+        Section::Dlss => {
+            let found = status.dlss.iter().map(|one| {
+                let version = one.version.clone().unwrap_or_else(|| l("Found").into());
+                vec![(one.kind.name().to_string(), false), (version, true)]
+            });
+            between(found.collect())
+        }
+        Section::Profile => {
+            let name = status.profile.as_deref().into_iter();
+            held(name, "This game's own", "{0}")
+        }
+        Section::Game => text("What was detected, to put right"),
+    }
+}
+
+pub fn titled(t: &Theme, title: &str) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .child(section(t, title))
 }

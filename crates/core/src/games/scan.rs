@@ -1,14 +1,14 @@
 use super::art::{Art, Pictures};
 use super::{
-    Found, Game, Kind, Launcher, Sandbox, Vulkan, anticheat, emulators, heroic, lutris, programs,
-    steam,
+    Found, Game, Kind, Launcher, Played, Sandbox, Vulkan, anticheat, emulators, gog, heroic,
+    lutris, programs, sessions, steam,
 };
 use crate::base::dirs::Dirs;
-use crate::base::{files, pe};
+use crate::base::{files, pe, registry};
 use crate::rhi::{Manifest, of_game};
 use crate::settings::{Added, Choice, Settings};
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Every game found, by name. Reads the programs of each, so it takes a second or two.
 pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> {
@@ -20,6 +20,7 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
         .collect();
     for (root, sandbox) in steam::roots(dirs) {
         let library = steam::games(&root, &sandbox);
+
         found.extend(library.games.into_iter().map(|game| {
             let proton = matches!(&game.launcher, Launcher::Steam { app, .. }
                 if library.to_proton.contains(app));
@@ -32,11 +33,27 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
         emulators::games(dirs),
     ];
     found.extend(others.into_iter().flatten().map(|game| (game, false)));
+    let known: Vec<PathBuf> = found.iter().map(|(game, _)| game.root.clone()).collect();
+    let mut own = gog::games(dirs);
+    own.extend(settings.folders.iter().flat_map(|at| of_folder(at)));
+    // One a launcher has too is the launcher's.
+    own.retain(|game| !known.contains(&game.root));
+    found.extend(own.into_iter().map(|game| (game, false)));
     let mut seen = BTreeSet::new();
-    found.retain(|(game, _)| !manifest.hides(&game.name) && seen.insert(game.id.clone()));
+    found.retain(|(game, _)| {
+        !manifest.hides(&game.name)
+            && !settings.removed.contains_key(&game.id)
+            && seen.insert(game.id.clone())
+    });
+    for (game, _) in &mut found {
+        if let Some(name) = settings.of(&game.id).name {
+            game.name = name;
+        }
+    }
+    let started = sessions::played(&dirs.data);
 
     let art = Pictures::read(dirs);
-    let art = &art;
+    let (art, started) = (&art, &started);
     let workers = std::thread::available_parallelism().map_or(4, usize::from);
     let share = found.len().div_ceil(workers).max(1);
     let mut games: Vec<Game> = std::thread::scope(|scope| {
@@ -48,7 +65,11 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
                         .filter_map(|(game, proton)| {
                             inspect(game, *proton, &settings.of(&game.id), manifest).map(|game| {
                                 Game {
-                                    art: art.of(&game),
+                                    art: chosen_art(art.of(&game), settings.of(&game.id)),
+                                    played: match started.get(&game.id) {
+                                        Some(ours) if game.played == Played::default() => *ours,
+                                        _ => game.played,
+                                    },
                                     ..game
                                 }
                             })
@@ -66,6 +87,52 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
     games
 }
 
+/// The user's own pictures over a store's, while their files are there.
+fn chosen_art(art: Art, choice: Choice) -> Art {
+    let own = |own: Option<PathBuf>, other| own.filter(|at| at.is_file()).or(other);
+    Art {
+        cover: own(choice.cover, art.cover),
+        hero: own(choice.banner, art.hero),
+    }
+}
+
+/// The games in a folder of the user's own: one in each folder inside, or one there itself.
+fn of_folder(folder: &Path) -> Vec<Found> {
+    let has_program = |at: &Path| {
+        let inside = std::fs::read_dir(at).into_iter().flatten().flatten();
+        inside.map(|e| e.path()).any(|path| {
+            path.extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("exe"))
+                || path.is_file() && crate::base::elf::is_program(&path)
+        })
+    };
+    let mut roots: Vec<PathBuf> = match has_program(folder) {
+        true => vec![folder.to_path_buf()],
+        false => {
+            let inside = std::fs::read_dir(folder).into_iter().flatten().flatten();
+            inside.map(|e| e.path()).filter(|at| at.is_dir()).collect()
+        }
+    };
+    roots.sort_unstable();
+    let game = |root: PathBuf| {
+        gog::read(&root).or_else(|| {
+            Some(Found {
+                id: format!("folder:{}", root.display()),
+                name: root.file_name()?.to_string_lossy().into_owned(),
+                // What it starts is known once its programs are read.
+                launcher: Launcher::Own(Vec::new()),
+                sandbox: Sandbox::None,
+                root,
+                executable: None,
+                kind: None,
+                prefix: None,
+                played: Played::default(),
+            })
+        })
+    };
+    roots.into_iter().filter_map(game).collect()
+}
+
 pub fn added_id(executable: &Path) -> String {
     format!("added:{}", executable.display())
 }
@@ -80,7 +147,19 @@ fn added(added: &Added) -> Option<Found> {
         root: executable.parent()?.to_path_buf(),
         executable: Some(executable),
         kind: None,
+        prefix: None,
+        played: Played::default(),
     })
+}
+
+/// The folder a launcher names holds the prefix, or is it: Proton keeps one inside its own.
+fn prefix(found: &Found) -> Option<PathBuf> {
+    let within = found.root.ancestors().find(|at| at.ends_with("drive_c"));
+    let places = [found.prefix.as_deref(), within.and_then(Path::parent)];
+    let places = places.into_iter().flatten();
+    places
+        .flat_map(|at| [at.join("pfx"), at.to_path_buf()])
+        .find(|at| registry::is_there(at))
 }
 
 /// None for a folder that holds no program, unless the user said what it is.
@@ -88,7 +167,11 @@ fn inspect(found: &Found, proton: bool, choice: &Choice, manifest: &Manifest) ->
     // An emulator stands among other programs, and is known by its own path.
     let mut inside = match found.kind {
         Some(Kind::Emulator) => programs::Programs::default(),
-        _ if matches!(found.launcher, Launcher::Own(_)) => beside(found),
+        _ if matches!(&found.launcher, Launcher::Own(to) if !to.is_empty())
+            && found.executable.is_some() =>
+        {
+            beside(found)
+        }
         _ => programs::find(&found.root),
     };
     let kind = choice
@@ -123,14 +206,19 @@ fn inspect(found: &Found, proton: bool, choice: &Choice, manifest: &Manifest) ->
         .and_then(pe::read);
     let vulkan = match (kind, &executable) {
         (Kind::Native, Some(executable)) => programs::vulkan(executable),
-        // Each of the four draws with Vulkan, by default or by a setting.
+        // Only those that can are looked for (`emulators::KNOWN`).
         (Kind::Emulator, _) => Vulkan::Loaded,
         _ => Vulkan::Absent,
     };
     Some(Game {
         id: found.id.clone(),
         name: found.name.clone(),
-        launcher: found.launcher.clone(),
+        launcher: match (&found.launcher, &executable) {
+            (Launcher::Own(to), Some(executable)) if to.is_empty() => {
+                Launcher::Own(vec![executable.to_string_lossy().into_owned()])
+            }
+            (launcher, _) => launcher.clone(),
+        },
         sandbox: found.sandbox.clone(),
         root: found.root.clone(),
         kind,
@@ -151,6 +239,8 @@ fn inspect(found: &Found, proton: bool, choice: &Choice, manifest: &Manifest) ->
         executable,
         executables,
         art: Art::default(),
+        played: found.played,
+        prefix: prefix(found).filter(|_| kind == Kind::Windows),
     })
 }
 
@@ -195,7 +285,7 @@ fn of_manifest(
         .cloned()
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use super::super::steam::tests::put;
     use super::*;

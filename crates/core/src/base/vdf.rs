@@ -114,6 +114,74 @@ pub fn parse(text: &str) -> Result<Node> {
     }
 }
 
+/// The binary form Steam keeps its caches in. A number is given as its text.
+pub fn parse_binary(bytes: &[u8]) -> Result<Node> {
+    let short = || Error::format("a binary VDF file ends too early");
+    let mut rest = bytes;
+    let mut take = |number: usize| {
+        let (taken, left) = rest.split_at_checked(number).ok_or_else(short)?;
+        rest = left;
+        Ok::<_, Error>(taken)
+    };
+    let mut open = vec![Node::default()];
+    loop {
+        let kind = match take(1) {
+            Ok(kind) => kind[0],
+            // The last block's end is not always written.
+            Err(_) if open.len() == 1 => break,
+            Err(e) => return Err(e),
+        };
+        const END: u8 = 8;
+        if kind == END {
+            let done = open.pop().ok_or_else(short)?;
+            match open.last_mut() {
+                Some(parent) => parent.children.push(done),
+                None => return Ok(done),
+            }
+            continue;
+        }
+        let mut text = || {
+            let mut out = Vec::new();
+            loop {
+                match take(1)?[0] {
+                    0 => return Ok::<_, Error>(String::from_utf8_lossy(&out).into_owned()),
+                    byte => out.push(byte),
+                }
+            }
+        };
+        let key = text()?;
+        let value = match kind {
+            0 => {
+                open.push(Node {
+                    key,
+                    ..Node::default()
+                });
+                continue;
+            }
+            1 => text()?,
+            2 | 4 | 6 => {
+                let four = take(4)?.try_into().map_err(|_| short())?;
+                i32::from_le_bytes(four).to_string()
+            }
+            3 => {
+                let four = take(4)?.try_into().map_err(|_| short())?;
+                f32::from_le_bytes(four).to_string()
+            }
+            7 | 10 => {
+                let eight = take(8)?.try_into().map_err(|_| short())?;
+                i64::from_le_bytes(eight).to_string()
+            }
+            _ => return Err(Error::format("a binary VDF file holds an unknown kind")),
+        };
+        open.last_mut().ok_or_else(short)?.children.push(Node {
+            key,
+            value: Some(value),
+            ..Node::default()
+        });
+    }
+    open.pop().ok_or_else(short)
+}
+
 pub fn quoted(value: &str) -> String {
     format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
 }
@@ -121,6 +189,16 @@ pub fn quoted(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_binary_form_is_read_and_a_cut_one_refused() {
+        let whole = b"\0a\0\x01b\0hi\0\x02n\0\xff\xff\xff\xff\x08\x08";
+        let root = parse_binary(whole).unwrap();
+        assert_eq!(root.at(&["a"]).unwrap().text("b"), Some("hi"));
+        assert_eq!(root.at(&["a"]).unwrap().text("n"), Some("-1"));
+        assert!(parse_binary(&whole[..9]).is_err());
+        assert!(parse_binary(b"\x55a\0").is_err());
+    }
 
     #[test]
     fn values_blocks_and_places_are_read() {

@@ -4,6 +4,7 @@ use super::{Kind, Vulkan};
 use crate::base::elf;
 use crate::base::files::plain_name;
 use crate::base::pe::{self, Api};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 const DEEPEST: usize = 6;
@@ -89,16 +90,9 @@ fn walk(folder: &Path, depth: usize, left: &mut usize, found: &mut Programs) {
     }
 }
 
-#[cfg(unix)]
 fn native(entry: &std::fs::DirEntry, path: PathBuf) -> Option<PathBuf> {
-    use std::os::unix::fs::PermissionsExt;
     let can_run = entry.metadata().ok()?.permissions().mode() & 0o111 != 0;
     (can_run && elf::is_program(&path)).then_some(path)
-}
-
-#[cfg(not(unix))]
-fn native(_: &std::fs::DirEntry, _: PathBuf) -> Option<PathBuf> {
-    None
 }
 
 /// The likeliest first. `names` are what the game is called: its title and its folder.
@@ -336,10 +330,9 @@ mod tests {
         assert_eq!(kind(&Programs::default(), true), None);
     }
 
-    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    #[cfg(target_arch = "x86_64")]
     #[test]
     fn a_native_program_is_found_and_told_from_its_script() {
-        use std::os::unix::fs::PermissionsExt;
         let dir = game(&[("start.sh", 10), ("data.bin", 10)]);
         let copy = dir.path().join("game.x86_64");
         std::fs::copy("/proc/self/exe", &copy).unwrap();

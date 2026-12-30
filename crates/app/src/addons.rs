@@ -1,3 +1,4 @@
+use crate::lang::l;
 use crate::mods::entry;
 use crate::page::{group, row};
 use crate::theme::Theme;
@@ -18,10 +19,10 @@ impl Main {
         let idle = self.busy.is_none();
         let is_windows = game.kind == Kind::Windows;
         let add = cx.listener(|_, _, window, cx| {
-            Self::pick_file(window, cx, "Add add-on", |main, path, window, cx| {
+            Self::pick_file(window, cx, l("Add"), |main, path, window, cx| {
                 main.work(
-                    "Adding the add-on…".into(),
-                    "The add-on is installed.".into(),
+                    l("Working...").into(),
+                    l("Addon Installed").into(),
                     Then::Status,
                     window,
                     cx,
@@ -40,16 +41,16 @@ impl Main {
                 .into_iter()
                 .map(|addon| self.addon(t, addon, cx))
                 .collect();
-            (!rows.is_empty()).then(|| card(t).child(group(t, name)).children(rows))
+            (!rows.is_empty()).then(|| card(t).child(group(t, l(name))).children(rows))
         };
-        let (on, off) = (list("In this game", on), list("To add", off));
+        let (on, off) = (list("Installed", on), list("Not installed", off));
         let about = match (is_windows, status.has_reshade) {
-            (true, true) => "For the Windows ReShade. Linux add-ons do not load in this game.",
-            (true, false) => "Adding one installs ReShade too.",
-            (false, _) => {
-                "Built for Linux, for the native ReShade. Windows add-ons such as RenoDX do not \
-                 load in it, so they are not listed."
-            }
+            (true, true) => l("For the Windows ReShade. Linux addons do not load in this game."),
+            (true, false) => l("Adding one installs ReShade too."),
+            (false, _) => l(
+                "Built for Linux, for the native ReShade. Windows addons such as \
+                              RenoDX do not load in it, so they are not listed.",
+            ),
         };
         div()
             .flex()
@@ -57,7 +58,7 @@ impl Main {
             .gap(px(12.))
             .child(
                 row().child(div().flex_1().child(self.find.clone())).child(
-                    Button::new("add-addon", "Add a file…")
+                    Button::new("add-addon", l("Choose..."))
                         .enabled(idle)
                         .on_click(add),
                 ),
@@ -75,11 +76,10 @@ impl Main {
         let rows = status.shared_addons.iter().map(|addon| {
             let (file, on) = (addon.file.clone(), !addon.is_on);
             let switch = cx.listener(move |main, _, window, cx| {
-                let (file, said) = (file.clone(), file.clone());
-                let state = if on { "on" } else { "off" };
+                let file = file.clone();
                 main.work(
-                    "Changing this game's add-ons…".into(),
-                    format!("{said} is {state} for this game only."),
+                    l("Working...").into(),
+                    l("Saved.").into(),
                     Then::Status,
                     window,
                     cx,
@@ -98,7 +98,7 @@ impl Main {
         });
         Some(
             card(t)
-                .child(group(t, "Yours, shared by every native game"))
+                .child(group(t, l("Yours, shared by every native game")))
                 .children(rows),
         )
     }
@@ -118,27 +118,30 @@ impl Main {
         });
         let row = entry(t, &addon.name, addon.version.clone(), &addon.about).children(
             addon.page.clone().map(|page| {
-                Button::new(format!("page-{id}"), "Page")
+                Button::new(format!("page-{id}"), l("Open"))
                     .quiet()
                     .on_click(move |_, _, cx| cx.open_url(&page))
             }),
         );
         match addon.version.is_some() {
             true => row
-                .when(addon.update.is_some(), |d| {
-                    d.child(
-                        Button::new(format!("update-{id}"), "Update")
-                            .enabled(idle)
-                            .on_click(install),
-                    )
+                .when(addon.is_listed, |d| {
+                    let button = match &addon.update {
+                        Some(new) => {
+                            Button::new(format!("update-{id}"), format!("{} → {new}", l("Update")))
+                                .update()
+                        }
+                        None => Button::new(format!("update-{id}"), l("Reinstall")),
+                    };
+                    d.child(button.enabled(idle).on_click(install))
                 })
                 .child(
-                    Button::new(format!("remove-{id}"), "Remove")
+                    Button::new(format!("remove-{id}"), l("Remove"))
                         .enabled(idle)
                         .on_click(remove),
                 ),
             false => row.child(
-                Button::new(format!("install-{id}"), "Add")
+                Button::new(format!("install-{id}"), l("Add"))
                     .enabled(idle)
                     .on_click(install),
             ),

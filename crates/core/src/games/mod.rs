@@ -1,20 +1,25 @@
+pub mod achievements;
 pub mod anticheat;
 pub mod art;
 pub mod emulators;
+pub mod engine;
+pub mod gog;
 pub mod heroic;
 pub mod lutris;
 pub mod programs;
 pub mod scan;
+pub mod sessions;
 pub mod steam;
 
 use crate::base::dirs::Dirs;
 use crate::base::pe::{Api, Arch};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Kind {
-    /// A Windows program, run through Proton or Wine on Linux.
+    /// A Windows program, run through Proton or Wine.
     Windows,
     Native,
     Emulator,
@@ -98,6 +103,9 @@ pub struct Found {
     pub root: PathBuf,
     pub executable: Option<PathBuf>,
     pub kind: Option<Kind>,
+    /// Wine's folder for the game, as its launcher names it.
+    pub prefix: Option<PathBuf>,
+    pub played: Played,
 }
 
 #[derive(Clone, Debug)]
@@ -118,9 +126,28 @@ pub struct Game {
     pub vulkan: Vulkan,
     pub anticheat: Vec<&'static str>,
     pub art: art::Art,
+    pub played: Played,
+    /// Wine's folder for the game, once it was started there.
+    pub prefix: Option<PathBuf>,
+}
+
+/// As the game's launcher counted, or Parasol for what it starts; nothing where neither tells.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Played {
+    pub last: Option<SystemTime>,
+    pub minutes: u64,
+    /// In the last two weeks.
+    pub lately: u64,
 }
 
 impl Game {
+    pub fn steam_app(&self) -> Option<&str> {
+        match &self.launcher {
+            Launcher::Steam { app, .. } => Some(app),
+            _ => None,
+        }
+    }
+
     /// Beside the executable, where Windows looks for a program's DLLs first.
     pub fn folder(&self) -> Option<&Path> {
         self.executable.as_deref()?.parent()
@@ -131,8 +158,14 @@ impl Game {
             (Launcher::Steam { .. }, Sandbox::None) => "Steam",
             (Launcher::Steam { .. }, Sandbox::Flatpak(_)) => "Steam (Flatpak)",
             (Launcher::Steam { .. }, Sandbox::Snap) => "Steam (Snap)",
-            (Launcher::Heroic, _) => "Heroic",
+            (Launcher::Heroic, _) => match self.id.split(':').nth(1) {
+                Some("epic") => "Epic (Heroic)",
+                Some("gog") => "GOG (Heroic)",
+                Some("amazon") => "Amazon (Heroic)",
+                _ => "Heroic",
+            },
             (Launcher::Lutris, _) => "Lutris",
+            (Launcher::Own(_), _) if self.id.starts_with("gog:") => "GOG",
             (Launcher::Own(_), Sandbox::Flatpak(_)) => "Flatpak",
             (Launcher::Own(command), _) if self.kind == Kind::Emulator => {
                 let image = |c: &String| c.to_ascii_lowercase().ends_with(".appimage");
@@ -145,9 +178,18 @@ impl Game {
         }
     }
 
+    /// Who starts it, as the user calls it.
+    pub fn launcher_name(&self) -> &'static str {
+        match self.launcher {
+            Launcher::Steam { .. } => "Steam",
+            Launcher::Heroic => "Heroic",
+            Launcher::Lutris => "Lutris",
+            Launcher::Own(_) => "Parasol",
+        }
+    }
+
     pub fn kind_name(&self) -> &'static str {
         match self.kind {
-            Kind::Windows if cfg!(windows) => "Windows",
             Kind::Windows if matches!(self.launcher, Launcher::Steam { .. }) => "Proton",
             Kind::Windows => "Wine",
             Kind::Native => "Native",

@@ -1,13 +1,18 @@
 //! What can be put in a Windows game, and the DLSS files it has.
 
-use crate::page::{row, wrapping};
-use crate::theme::Theme;
+use crate::lang::{l, l_of, lf};
+use crate::page::{columns, group, row, wrapping};
+use crate::panel::Section;
+use crate::theme::{Paint, Theme};
 use crate::view::{Main, Then};
-use crate::widgets::{Button, card, dim, heading};
-use gpui::{Context, Div, FontWeight, ParentElement, Styled, div, prelude::FluentBuilder, px};
-use parasol_core::games::Game;
+use crate::widgets::{Button, Switch, callout, card, dim, grid, heading, link, pill, segment};
+use gpui::{
+    Context, Div, FontWeight, ParentElement, StatefulInteractiveElement, Styled, Window, div,
+    prelude::FluentBuilder, px,
+};
+use parasol_core::games::{Game, Kind};
 use parasol_core::install::Component;
-use parasol_core::parasol::{Part, Status};
+use parasol_core::parasol::{AddonState, Part, Role, Status, Told};
 
 /// A line with a name, what is known of it, and its buttons on the right.
 pub fn entry(t: &Theme, name: &str, version: Option<String>, about: &str) -> Div {
@@ -30,133 +35,551 @@ pub fn entry(t: &Theme, name: &str, version: Option<String>, about: &str) -> Div
     )
 }
 
+/// Core's words in the user's language.
+fn told(told: &Told) -> String {
+    let holds: Vec<&dyn std::fmt::Display> = told.holds.iter().map(|one| one as _).collect();
+    lf(told.text, &holds)
+}
+
+/// `ReLimiter by RankFTW` without who made it.
+fn short_name(name: &str) -> &str {
+    name.split(" by ").next().unwrap_or(name)
+}
+
+fn project(component: &Component) -> Option<&'static str> {
+    Some(match component {
+        Component::ReShade => "https://reshade.me",
+        Component::RenoDx => "https://github.com/clshortfuse/renodx/wiki/Mods",
+        Component::Luma => "https://github.com/Filoppi/Luma-Framework/wiki/Mods-List",
+        Component::OptiScaler => "https://github.com/optiscaler/OptiScaler/wiki/Compatibility-List",
+        Component::ReFramework => "https://github.com/praydog/REFramework",
+        _ => return None,
+    })
+}
+
+/// A card for one thing that can be installed: what it is, its version, and its buttons below.
+pub fn component(
+    t: &Theme,
+    what: &'static str,
+    name: &str,
+    version: Option<Div>,
+    about: impl Into<gpui::SharedString>,
+) -> Div {
+    component_card(t, what, name, version).child(dim(t, about))
+}
+
+fn component_card(t: &Theme, what: &'static str, name: &str, version: Option<Div>) -> Div {
+    card(t).min_h(px(172.)).min_w_0().child(
+        div()
+            .flex()
+            .items_start()
+            .gap(px(8.))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        dim(t, l(what))
+                            .text_size(px(12.))
+                            .line_height(px(16.))
+                            .text_color(t.dim),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(18.))
+                            .line_height(px(26.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(name.to_string()),
+                    ),
+            )
+            .children(version),
+    )
+}
+
+/// The buttons of a component, at the foot of its card whatever its neighbours' height.
+pub fn foot() -> Div {
+    row().mt_auto().pt(px(4.))
+}
+
+fn what(component: &Component) -> &'static str {
+    match component {
+        Component::ReShade => "Injector",
+        Component::RenoDx | Component::Luma => "HDR mod",
+        Component::OptiScaler => "Upscaler",
+        Component::ReFramework => "Mod framework",
+        _ => "Mod",
+    }
+}
+
+/// What is shown of a component in the panel, in place of its section.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cog {
+    Info,
+    Settings,
+}
+
+/// What the card of a component shows, whether it is one of its own or an add-on.
+struct Shown {
+    what: &'static str,
+    component: Component,
+    name: String,
+    about: String,
+    version: Option<String>,
+    /// A newer one; its button says so.
+    is_old: bool,
+    can_install: bool,
+    page: Option<String>,
+    /// The game has notes about it.
+    has_notes: bool,
+}
+
 impl Main {
-    pub(crate) fn mods(
+    pub(crate) fn components(
         &self,
         t: &Theme,
         game: &Game,
         status: &Status,
         cx: &mut Context<Self>,
-    ) -> Div {
-        let mut rows = Vec::new();
-        for part in &status.parts {
-            rows.push(self.part(t, part, cx));
-            if part.component == Component::OptiScaler {
-                rows.extend(self.options(t, status, cx));
-            }
+    ) -> Vec<Div> {
+        if game.kind != Kind::Windows {
+            return self.native(t, game, status, cx);
         }
-        let note = |title: &'static str, text: &Option<String>| {
-            let text = text.clone()?;
-            Some(card(t).child(heading(t, title)).child(dim(t, text)))
+        let parts = status.parts.iter();
+        let mut out: Vec<_> = parts
+            .filter(|part| part.component != Component::OptiScaler)
+            .map(|part| self.part(t, part, status, cx))
+            .collect();
+        let of = |role| status.addons.iter().filter(move |one| one.role == role);
+        out.extend(of(Role::Recommended).map(|one| self.helper(t, "Recommended", one, cx)));
+        let mut limiters: Vec<_> = of(Role::Limiter).collect();
+        // RHI's own comes first there.
+        limiters.sort_by_key(|one| !one.name.starts_with("ReLimiter"));
+        out.extend(self.limiters(t, &limiters, cx));
+        out
+    }
+
+    fn helper(
+        &self,
+        t: &Theme,
+        what: &'static str,
+        one: &AddonState,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let shown = Shown {
+            what,
+            component: one.component.clone(),
+            name: one.name.clone(),
+            about: l_of(&one.about),
+            version: one.version.clone(),
+            is_old: one.update.is_some(),
+            can_install: true,
+            page: None,
+            has_notes: false,
         };
+        self.shown(t, shown, cx)
+    }
+
+    /// The one frame limiter there is, or which of them to install.
+    fn limiters(&self, t: &Theme, all: &[&AddonState], cx: &mut Context<Self>) -> Option<Div> {
+        if let Some(there) = all.iter().find(|one| one.version.is_some()) {
+            return Some(self.helper(t, "Frame limiter", there, cx));
+        }
+        let chosen = all.get(self.limiter).or(all.first())?;
+        let choices = all.iter().enumerate().map(|(nth, one)| {
+            let name = short_name(&one.name).to_string();
+            let is_on = one.component == chosen.component;
+            segment(("limiter", nth), name, is_on, t).on_click(cx.listener(
+                move |main, _, _, cx| {
+                    main.limiter = nth;
+                    cx.notify();
+                },
+            ))
+        });
+        let choices = div()
+            .flex()
+            .p(px(3.))
+            .rounded(px(8.))
+            .bg(t.side)
+            .border_1()
+            .border_color(t.line)
+            .children(choices.collect::<Vec<_>>());
+        let component = chosen.component.clone();
+        let install = cx.listener(move |main, _, window, cx| {
+            main.install(component.clone(), false, window, cx);
+        });
+        let what = "Frame limiter · choose one";
+        let card = component_card(t, what, short_name(&chosen.name), None).child(choices);
+        Some(
+            card.child(
+                foot().child(
+                    Button::new("install-limiter", l("Install"))
+                        .primary()
+                        .wide()
+                        .enabled(self.busy.is_none())
+                        .on_click(install),
+                ),
+            ),
+        )
+    }
+
+    /// What RHI keeps apart from what most games are given.
+    pub(crate) fn extras(
+        &self,
+        t: &Theme,
+        status: &Status,
+        width: f32,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let parts = status.parts.iter();
+        let parts = parts.filter(|part| part.component == Component::OptiScaler);
+        let cards: Vec<_> = parts.map(|part| self.part(t, part, status, cx)).collect();
         div()
             .flex()
             .flex_col()
-            .gap(px(16.))
-            .child(
-                card(t)
-                    .gap(px(16.))
-                    .children(rows)
-                    .when(game.executable.is_none(), |d| {
-                        d.child(dim(
-                            t,
-                            "Choose the program this game starts in the Game tab.",
-                        ))
-                    }),
-            )
-            .children(note("About the RenoDX mod", &status.mod_notes))
-            .children(note("Notes from RHI", &status.notes))
+            .gap(px(14.))
+            .child(grid(columns(width, 290., cards.len())).children(cards))
+            .when(!status.settings.is_empty(), |d| {
+                d.child(self.options(t, status, cx))
+            })
     }
 
-    fn part(&self, t: &Theme, part: &Part, cx: &mut Context<Self>) -> Div {
+    fn part(&self, t: &Theme, part: &Part, status: &Status, cx: &mut Context<Self>) -> Div {
+        let has_notes = match part.component {
+            Component::RenoDx => status.mod_notes.is_some() || status.notes.is_some(),
+            _ => false,
+        };
+        let shown = Shown {
+            what: what(&part.component),
+            component: part.component.clone(),
+            name: part.component.name().into(),
+            about: match &part.blocked {
+                Some(why) if part.version.is_none() => l_of(why),
+                _ => told(&part.about),
+            },
+            version: part.version.clone(),
+            is_old: part.is_outdated(),
+            can_install: part.blocked.is_none(),
+            page: part.page.clone(),
+            has_notes,
+        };
+        self.shown(t, shown, cx)
+    }
+
+    fn shown(&self, t: &Theme, one: Shown, cx: &mut Context<Self>) -> Div {
         let idle = self.busy.is_none();
-        let component = part.component.clone();
-        let name = component.name().to_string();
-        let version = match (&part.version, &part.update) {
-            (Some(now), Some(new)) if !now.starts_with("snapshot") => {
-                Some(format!("{now} → {new} is out"))
-            }
-            (now, _) => now.clone(),
-        };
-        let about = match &part.blocked {
-            Some(why) if part.version.is_none() => why,
-            _ => &part.about,
-        };
+        let (component, name, is_old) = (one.component, one.name, one.is_old);
+        let version = one.version.as_ref().map(|version| match is_old {
+            true => pill(t.update, version.clone()),
+            false => pill(t.add, version.clone()),
+        });
+        let is_there = one.version.is_some();
         let install = {
             let component = component.clone();
             cx.listener(move |main, _, window, cx| {
                 main.install(component.clone(), false, window, cx);
             })
         };
+        type Click = Box<dyn Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App)>;
+        let turn = |cog: Cog, cx: &mut Context<Self>| -> Click {
+            let component = component.clone();
+            Box::new(cx.listener(move |main, _, window, cx| {
+                if main.is_tabs() {
+                    let one = Some((component.clone(), cog));
+                    main.cog = if main.cog == one { None } else { one };
+                    cx.notify();
+                    return;
+                }
+                // It is the same view from the page itself, where the buttons may be too.
+                if main.open.is_none() {
+                    main.open_section(Some(Section::Components), window, cx);
+                }
+                main.cog = Some((component.clone(), cog));
+                cx.notify();
+            }))
+        };
+        let info_text = match one.has_notes {
+            true => l("This game has notes. Click to read them."),
+            false => l("Info"),
+        };
+        let info = Button::icon(format!("info-{name}"), "info", info_text)
+            .when(one.has_notes, |b| {
+                b.paint(Paint {
+                    line: t.accent,
+                    ..t.plain
+                })
+            })
+            .on_click(turn(Cog::Info, cx));
+        let settings = is_there.then(|| {
+            let text = lf("{0} settings", &[&name]);
+            Button::icon(format!("cog-{name}"), "gear", text).on_click(turn(Cog::Settings, cx))
+        });
         let remove = cx.listener(move |main, _, window, cx| {
             main.remove(component.clone(), window, cx);
         });
-        let page = part.page.clone().filter(|_| part.version.is_none());
-        entry(t, &name, version, about)
-            .when_some(page, |d, page| {
-                d.child(
-                    Button::new(format!("page-{name}"), "Open its page")
-                        .on_click(move |_, _, cx| cx.open_url(&page)),
-                )
-            })
-            .map(|d| match part.version.is_some() {
-                true => d
-                    .when(part.update.is_some() && part.blocked.is_none(), |d| {
+        let open = one
+            .page
+            .map(|page| move |_: &_, _: &mut _, cx: &mut gpui::App| cx.open_url(&page));
+        let id = format!("install-{name}");
+        let main = match (is_there, open) {
+            (false, Some(open)) => Button::new(id, l("Open")).on_click(open),
+            (false, None) => Button::new(id, l("Install"))
+                .primary()
+                .enabled(idle && one.can_install)
+                .on_click(install),
+            (true, _) if is_old => Button::new(id, l("Update"))
+                .update()
+                .enabled(idle)
+                .on_click(install),
+            (true, _) => Button::new(id, l("Reinstall"))
+                .enabled(idle && one.can_install)
+                .on_click(install),
+        };
+        self::component(t, one.what, &name, version, one.about)
+            .when(is_old, |d| d.border_color(t.update.line))
+            .child(
+                foot()
+                    .child(main.wide())
+                    .child(info)
+                    .children(settings)
+                    .when(is_there, |d| {
+                        let text = lf("Remove {0}", &[&name]);
                         d.child(
-                            Button::new(format!("update-{name}"), "Update")
+                            Button::icon(format!("remove-{name}"), "close", text)
+                                .paint(t.remove)
                                 .enabled(idle)
-                                .on_click(install),
+                                .on_click(remove),
                         )
-                    })
-                    .child(
-                        Button::new(format!("remove-{name}"), "Remove")
-                            .enabled(idle)
-                            .on_click(remove),
-                    ),
-                false if part.page.is_some() => d,
-                false => d.child(
-                    Button::new(format!("install-{name}"), "Install")
-                        .primary()
-                        .enabled(idle && part.blocked.is_none())
-                        .on_click(install),
-                ),
-            })
+                    }),
+            )
     }
 
-    /// OptiScaler's settings, below it.
-    fn options(&self, t: &Theme, status: &Status, cx: &mut Context<Self>) -> Vec<Div> {
+    /// What there is to read, or to set, of one component of the game.
+    pub(crate) fn cog_view(
+        &self,
+        t: &Theme,
+        game: &Game,
+        status: &Status,
+        (component, cog): &(Component, Cog),
+        cx: &mut Context<Self>,
+    ) -> Vec<Div> {
+        match cog {
+            Cog::Info => self.cog_info(t, status, component),
+            Cog::Settings => self.cog_settings(t, game, status, component, cx),
+        }
+    }
+
+    /// Its name, as its card has it.
+    pub(crate) fn cog_name(status: &Status, component: &Component) -> String {
+        let addon = status.addons.iter().find(|one| one.component == *component);
+        addon.map_or_else(|| component.name().to_string(), |one| one.name.clone())
+    }
+
+    fn cog_info(&self, t: &Theme, status: &Status, component: &Component) -> Vec<Div> {
+        let part = status.parts.iter().find(|one| one.component == *component);
+        let addon = status.addons.iter().find(|one| one.component == *component);
+        let version = part.and_then(|one| one.version.as_ref());
+        let version = version.or_else(|| addon.and_then(|one| one.version.as_ref()));
+        let state = match version {
+            Some(version) => lf("Installed: {0}", &[version]),
+            None => l("Not installed").to_string(),
+        };
+        let about = part.map(|one| told(&one.about));
+        let about = about.or_else(|| addon.map(|one| l_of(&one.about)));
+        let is_reno = *component == Component::RenoDx;
+        let progress = (is_reno && status.mod_in_progress).then(|| l("HDR mod in progress"));
+        let first = card(t)
+            .gap(px(6.))
+            .children(about.map(|about| div().text_size(px(14.)).child(about)))
+            .child(dim(t, state))
+            .children(progress.map(|text| dim(t, text).text_color(t.warn)));
+        let mut out = vec![first];
+        let blocked = part.and_then(|one| one.blocked.as_ref());
+        if let Some(why) = blocked.filter(|_| version.is_some()) {
+            out.push(callout(l_of(why), t.warn_ground, t.warn));
+        }
+        if is_reno {
+            let notes = [
+                (l("RenoDX notes"), &status.mod_notes),
+                (l("Mod notes"), &status.notes),
+            ];
+            let notes = notes.into_iter().filter_map(|(title, text)| {
+                let title = heading(t, title).text_size(px(14.));
+                Some(
+                    card(t)
+                        .gap(px(5.))
+                        .child(title)
+                        .child(dim(t, text.clone()?)),
+                )
+            });
+            let notes: Vec<_> = notes.collect();
+            if notes.is_empty() {
+                let text = l("No additional RenoDX notes for this game.");
+                out.push(card(t).child(dim(t, text)));
+            }
+            out.extend(notes);
+        }
+        let own = part.and_then(|one| one.page.clone());
+        let own = own.or_else(|| addon.and_then(|one| one.page.clone()));
+        let more = status.notes_page.clone().filter(|_| is_reno);
+        let project = project(component).map(String::from);
+        let pages = [
+            ("info-own", l("Open its page"), own),
+            ("info-more", l("More about this game"), more),
+            ("info-project", l("The project's own page"), project),
+        ];
+        let pages = pages.into_iter().filter_map(|(id, text, url)| {
+            let url = url?;
+            Some(link(id, Some("link"), text, move |_, _, cx| {
+                cx.open_url(&url)
+            }))
+        });
+        out.push(wrapping().gap(px(18.)).children(pages.collect::<Vec<_>>()));
+        out
+    }
+
+    fn cog_settings(
+        &self,
+        t: &Theme,
+        game: &Game,
+        status: &Status,
+        component: &Component,
+        cx: &mut Context<Self>,
+    ) -> Vec<Div> {
+        let name = Self::cog_name(status, component);
+        let is_alone = self.parasol.choice(&game.id).left_alone.contains(component);
+        let turn = {
+            let component = component.clone();
+            cx.listener(move |main, _, window, cx| {
+                let component = component.clone();
+                main.work(
+                    l("Working...").into(),
+                    l("Saved.").into(),
+                    Then::Status,
+                    window,
+                    cx,
+                    move |parasol, game| {
+                        parasol.choose(game, |c| {
+                            if !c.left_alone.remove(&component) {
+                                c.left_alone.insert(component);
+                            }
+                        })
+                    },
+                );
+            })
+        };
+        let idle = self.busy.is_none();
+        let about = lf(
+            "Include: Update All and automatic updates update {0} in this game. Exclude: they \
+             leave it as it is.",
+            &[&name],
+        );
+        let updates = card(t).child(
+            row()
+                .gap(px(16.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().text_size(px(14.)).child(l("Update All")))
+                        .child(dim(t, about)),
+                )
+                .child(Switch::new(
+                    "in-update-all",
+                    l("Update All"),
+                    !is_alone,
+                    idle,
+                    turn,
+                )),
+        );
+        let mut out = Vec::new();
+        if *component == Component::OptiScaler && !status.settings.is_empty() {
+            out.push(self.options(t, status, cx));
+        }
+        if *component == Component::ReShade {
+            let to = [Section::Shaders, Section::Addons, Section::Presets];
+            let to = to.map(|section| {
+                Button::new(section.name(), l(section.name())).on_click(cx.listener(
+                    move |main, _, window, cx| main.open_section(Some(section), window, cx),
+                ))
+            });
+            out.push(
+                card(t)
+                    .child(group(t, l("Shaders and addons")))
+                    .child(wrapping().children(to)),
+            );
+        }
+        out.push(updates);
+        let files = self.parasol.files_of(game, component);
+        if !files.is_empty() {
+            let buttons = files.into_iter().flat_map(|(name, at)| {
+                let copied = at.clone();
+                let copy = name.ends_with(".log").then(|| {
+                    Button::new(format!("copy-{name}"), lf("Copy {0}", &[&name])).on_click(
+                        cx.listener(move |main, _, _, cx| {
+                            match std::fs::read(&copied) {
+                                Ok(text) => {
+                                    main.copy(String::from_utf8_lossy(&text).into_owned(), cx);
+                                }
+                                Err(problem) => main.tell(problem.to_string(), true),
+                            }
+                            cx.notify();
+                        }),
+                    )
+                });
+                let open = Button::new(format!("open-{name}"), lf("Open {0}", &[&name]))
+                    .on_click(move |_, _, cx| cx.open_with_system(&at));
+                std::iter::once(open).chain(copy)
+            });
+            let buttons: Vec<_> = buttons.collect();
+            out.push(
+                card(t)
+                    .child(group(t, l("Files")))
+                    .child(wrapping().children(buttons)),
+            );
+        }
+        out
+    }
+
+    pub(crate) fn options(&self, t: &Theme, status: &Status, cx: &mut Context<Self>) -> Div {
         let idle = self.busy.is_none();
         let settings = status.settings.iter();
-        settings
-            .map(|setting| {
-                let name = setting.name;
-                let choices = setting.choices.iter().enumerate().map(|(nth, choice)| {
-                    Button::new((name, nth), choice.name)
-                        .chosen(setting.chosen == Some(nth))
-                        .enabled(idle)
-                        .on_click(cx.listener(move |main, _, window, cx| {
-                            main.work(
-                                "Writing OptiScaler's settings…".into(),
-                                format!("{name} is set. The rest is in OptiScaler's own menu, on Insert."),
-                                Then::Status,
-                                window,
-                                cx,
-                                move |parasol, game| parasol.set_option(game, name, nth),
-                            );
-                        }))
-                });
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .pl(px(14.))
-                    .border_l_2()
-                    .border_color(t.line)
-                    .child(div().text_size(px(13.)).child(name))
-                    .child(dim(t, setting.about))
-                    .child(wrapping().children(choices))
-            })
-            .collect()
+        card(t).gap(px(18.)).children(settings.map(|setting| {
+            let name = setting.name;
+            let choices = setting.choices.iter().enumerate().map(|(nth, choice)| {
+                Button::new((name, nth), l(choice.name))
+                    .chosen(setting.chosen == Some(nth))
+                    .enabled(idle)
+                    .on_click(cx.listener(move |main, _, window, cx| {
+                        main.work(
+                            l("Working...").into(),
+                            l("Saved.").into(),
+                            Then::Status,
+                            window,
+                            cx,
+                            move |parasol, game| parasol.set_option(game, name, nth),
+                        );
+                    }))
+            });
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(div().font_weight(FontWeight::MEDIUM).child(l(name)))
+                .child(dim(t, l(setting.about)))
+                .child(wrapping().children(choices))
+        }))
+    }
+
+    /// The newest of each file that fits the game.
+    pub(crate) fn quick_dlss(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.work(
+            l("Applying...").into(),
+            l("All up to date").into(),
+            Then::Status,
+            window,
+            cx,
+            |parasol, game| parasol.newest_dlss(game).map(|_| ()),
+        );
     }
 
     pub(crate) fn dlss(&self, t: &Theme, status: &Status, cx: &mut Context<Self>) -> Div {
@@ -167,9 +590,9 @@ impl Main {
             let component = Component::Dlss(kind);
             let now = one.version.as_deref();
             let about = match (one.is_swapped, one.versions.is_empty()) {
-                (true, _) => "Swapped. The game's own is kept aside.",
-                (false, true) => "The game's own. No other version fits it.",
-                (false, false) => "The game's own.",
+                (true, _) => l("Swapped. The game's own is kept aside."),
+                (false, true) => l("The game's own. No other version fits it."),
+                (false, false) => l("The game's own."),
             };
             let versions = one.versions.iter().take(MOST).enumerate();
             let versions = versions.map(|(nth, download)| {
@@ -180,8 +603,8 @@ impl Main {
                     .on_click(cx.listener(move |main, _, window, cx| {
                         let version = version.clone();
                         main.work(
-                            format!("Downloading {} {version}…", kind.name()),
-                            format!("{} is now {version}.", kind.name()),
+                            lf("Downloading {0} {1}...", &[&kind.name(), &version]),
+                            lf("{0} is now {1}.", &[&kind.name(), &version]),
                             Then::Status,
                             window,
                             cx,
@@ -200,7 +623,7 @@ impl Main {
                     one.is_swapped,
                     |d| {
                         d.child(
-                            Button::new(("restore", kind as usize), "Put the game's own back")
+                            Button::new(("restore", kind as usize), l("Put the game's own back"))
                                 .enabled(idle)
                                 .on_click(restore),
                         )
@@ -208,10 +631,22 @@ impl Main {
                 ))
                 .child(wrapping().children(versions))
         });
-        card(t).gap(px(18.)).children(rows).child(dim(
+        let rows: Vec<_> = rows.collect();
+        if rows.is_empty() {
+            return card(t).child(dim(t, l("No DLSS or Streamline files found")));
+        }
+        let newest = row()
+            .child(
+                Button::new("quick-apply", l("Quick Apply"))
+                    .primary()
+                    .enabled(idle)
+                    .on_click(cx.listener(|main, _, window, cx| main.quick_dlss(window, cx))),
+            )
+            .child(dim(t, l("The newest of each that fits.")));
+        card(t).gap(px(18.)).child(newest).children(rows).child(dim(
             t,
-            "Newer files usually look better at the same setting. Online games may refuse a file \
-             that is not theirs.",
+            l("Newer files usually look better at the same setting. Online games may refuse a file \
+               that is not theirs."),
         ))
     }
 }

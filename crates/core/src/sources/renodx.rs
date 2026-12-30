@@ -4,6 +4,7 @@ use crate::Result;
 use crate::base::feed::Feed;
 use crate::base::files::plain_name;
 use crate::base::pe::Arch;
+use crate::parasol::Listed;
 use crate::rhi::{Manifest, of_game};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -114,15 +115,58 @@ impl Catalogue {
         problem.map_or(Ok(()), Err)
     }
 
+    pub fn listed(&self) -> Vec<Listed> {
+        let named = self.named.iter().map(|one| Listed {
+            game: one.name.clone(),
+            by: "RenoDX",
+            author: one.author.clone(),
+            in_progress: is_in_progress(one.status.as_deref()),
+            page: one.nexus_url.clone().or_else(|| one.discord_url.clone()),
+        });
+        let tried = |list: &'_ [Tried], by| {
+            let of = move |one: &Tried| Listed {
+                game: one.name.clone(),
+                by,
+                author: None,
+                in_progress: is_in_progress(one.status.as_deref()),
+                page: None,
+            };
+            list.iter().map(of).collect::<Vec<_>>()
+        };
+        named
+            .chain(tried(&self.unreal, "RenoDX for Unreal Engine"))
+            .chain(tried(&self.unity, "RenoDX for Unity"))
+            .collect()
+    }
+
     pub fn is_empty(&self) -> bool {
         self.named.is_empty() && self.unreal.is_empty() && self.unity.is_empty()
     }
 
-    pub fn of(&self, game: &str, arch: Option<Arch>, manifest: &Manifest) -> Option<Mod> {
+    /// `engine` is what the game was made with, as its files tell: RHI gives a mod for all of an
+    /// engine's games to those no list names.
+    pub fn of(
+        &self,
+        game: &str,
+        arch: Option<Arch>,
+        engine: Option<&str>,
+        manifest: &Manifest,
+    ) -> Option<Mod> {
         let plain = plain_name(game);
+        let is_unlinked = manifest.wiki_unlinks.iter().any(|n| plain_name(n) == plain);
+        let general = || engine.and_then(|engine| general(engine, arch, manifest));
         let mut found = self
             .named(game, arch, manifest)
-            .or_else(|| self.for_engine(&plain, arch, manifest));
+            .or_else(|| self.for_engine(&plain, arch, manifest))
+            .or_else(|| general().filter(|_| !is_unlinked));
+        // One that is listed and leads nowhere has its engine's.
+        if let Some(found) = &mut found
+            && found.download.is_none()
+            && found.page.is_none()
+            && let Some(general) = general()
+        {
+            (found.download, found.author) = (general.download, general.author);
+        }
         if let Some(url) = of_game(&manifest.snapshot_overrides, game) {
             found
                 .get_or_insert_with(|| Mod {
@@ -176,29 +220,55 @@ impl Catalogue {
 
     fn for_engine(&self, plain: &str, arch: Option<Arch>, manifest: &Manifest) -> Option<Mod> {
         let tried = |list: &[Tried]| list.iter().find(|t| plain_name(&t.name) == plain).cloned();
-        let url = |key: &str, usual: &str| {
-            let set = manifest.component_urls.get(key).cloned();
-            Some(set.unwrap_or_else(|| usual.to_string()))
+        let (game, engine) = match tried(&self.unreal) {
+            Some(game) => (game, UNREAL_ENGINE),
+            None => (tried(&self.unity)?, UNITY_ENGINE),
         };
-        let (game, engine, download) = if let Some(game) = tried(&self.unreal) {
-            let download = (arch != Some(Arch::X86)).then(|| FOR_UNREAL.to_string());
-            (game, "Unreal Engine", download)
-        } else {
-            let download = match arch {
-                Some(Arch::X86) => url("unity32", FOR_UNITY_32),
-                _ => url("unity64", FOR_UNITY_64),
-            };
-            (tried(&self.unity)?, "Unity", download)
-        };
-        Some(Mod {
+        let found = general(engine, arch, manifest).unwrap_or_else(|| Mod {
             name: format!("RenoDX for {engine}"),
             author: None,
-            in_progress: is_in_progress(game.status.as_deref()),
-            download,
+            in_progress: false,
+            download: None,
             page: None,
+            notes: None,
+        });
+        Some(Mod {
+            in_progress: is_in_progress(game.status.as_deref()),
             notes: game.comments,
+            ..found
         })
     }
+}
+
+const UNREAL_ENGINE: &str = "Unreal Engine";
+const UNITY_ENGINE: &str = "Unity";
+
+/// The mod for every game of an engine; none where it has none for this kind of game.
+fn general(engine: &str, arch: Option<Arch>, manifest: &Manifest) -> Option<Mod> {
+    let is_32 = arch == Some(Arch::X86);
+    let set = |key: &str, usual: &str| {
+        let set = manifest.component_urls.get(key).cloned();
+        set.unwrap_or_else(|| usual.to_string())
+    };
+    let (engine, author, download) = if engine.starts_with(UNREAL_ENGINE) && !is_32 {
+        (UNREAL_ENGINE, "ShortFuse", FOR_UNREAL.to_string())
+    } else if engine.starts_with(UNITY_ENGINE) {
+        let download = match is_32 {
+            true => set("unity32", FOR_UNITY_32),
+            false => set("unity64", FOR_UNITY_64),
+        };
+        (UNITY_ENGINE, "Voosh", download)
+    } else {
+        return None;
+    };
+    Some(Mod {
+        name: format!("RenoDX for {engine}"),
+        author: Some(author.into()),
+        in_progress: false,
+        download: Some(download),
+        page: None,
+        notes: None,
+    })
 }
 
 fn is_in_progress(status: Option<&str>) -> bool {
@@ -224,13 +294,13 @@ mod tests {
     }
 
     fn download(game: &str, arch: Arch, manifest: &Manifest) -> Option<String> {
-        catalogue().of(game, Some(arch), manifest)?.download
+        catalogue().of(game, Some(arch), None, manifest)?.download
     }
 
     #[test]
     fn a_game_gets_its_own_mod_or_its_engines() {
         let none = Manifest::default();
-        let own = catalogue().of("SOME GAME™", None, &none).unwrap();
+        let own = catalogue().of("SOME GAME™", None, None, &none).unwrap();
         assert!(own.in_progress);
         assert_eq!(own.author.as_deref(), Some("A"));
         assert_eq!(
@@ -246,12 +316,19 @@ mod tests {
             download("Unity Game", Arch::X86, &none).as_deref(),
             Some(FOR_UNITY_32)
         );
-        let elsewhere = catalogue().of("On Nexus", None, &none).unwrap();
+        let elsewhere = catalogue().of("On Nexus", None, None, &none).unwrap();
         assert_eq!(
             (elsewhere.download, elsewhere.page),
             (None, Some("https://nexus".into()))
         );
-        assert_eq!(catalogue().of("Another", None, &none), None);
+        assert_eq!(catalogue().of("Another", None, None, &none), None);
+        let of = |engine, arch| catalogue().of("Another", Some(arch), Some(engine), &none);
+        let general = of("Unreal Engine 5.3.2", Arch::X64).unwrap();
+        assert_eq!(general.download.as_deref(), Some(FOR_UNREAL));
+        assert_eq!(general.author.as_deref(), Some("ShortFuse"));
+        assert_eq!(of("Unreal Engine", Arch::X86), None);
+        assert!(of("Unity 2022.3", Arch::X86).is_some());
+        assert_eq!(of("Godot", Arch::X64), None);
     }
 
     #[test]
@@ -262,8 +339,11 @@ mod tests {
                 "forceExternalOnly": {"Short": {"url": "https://e", "label": "l"}}}"#,
         )
         .unwrap();
-        assert_eq!(catalogue().of("Some Game", None, &manifest), None);
-        let short = catalogue().of("Short", None, &manifest).unwrap();
+        assert_eq!(
+            catalogue().of("Some Game", None, Some("Unity 6"), &manifest),
+            None
+        );
+        let short = catalogue().of("Short", None, None, &manifest).unwrap();
         assert_eq!(
             (short.download, short.page),
             (None, Some("https://e".into()))

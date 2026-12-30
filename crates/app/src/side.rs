@@ -1,180 +1,802 @@
+//! The games: found, sorted and chosen.
+
+use crate::cards::Card;
+use crate::lang::{l, lf};
+use crate::menus::Menu;
 use crate::theme::Theme;
 use crate::view::Main;
-use crate::widgets::{Button, dim, focusable, picture, segment};
-use gpui::{
-    Context, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
-    StatefulInteractiveElement, Styled, div, px, uniform_list,
+use crate::widgets::{
+    Button, Tip, dim, ghost, menu_item, menu_rule, menu_title, picture, pill, segment, thumb,
 };
+use gpui::{
+    AnyElement, AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, div, list,
+    prelude::FluentBuilder, px,
+};
+use jiff::ZonedDateTime;
 use parasol_core::games::{Game, Kind};
+use parasol_core::play::Running;
+use parasol_core::settings::{Covers, Layout, Order};
 use std::sync::Arc;
+use std::time::SystemTime;
 
-const COLUMNS: usize = 3;
-const COVER: (f32, f32) = (98., 147.);
+const PAD: (f32, f32) = (14., 18.);
+const GAP: f32 = 8.;
+const FEWEST: usize = 3;
+const MOST: usize = 20;
+/// The least that is left for the page.
+const PAGE: f32 = 640.;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Shown {
     #[default]
     All,
-    Only(Kind),
+    Installed,
+    Favourites,
+    Hidden,
 }
 
-impl Shown {
-    fn holds(self, game: &Game) -> bool {
+/// What the list is narrowed to. A game is to fit one of each group that has any chosen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fits {
+    Kind(Kind),
+    From(&'static str),
+    Unreal,
+    Unity,
+    Other,
+    Mod(&'static str),
+    Outdated,
+}
+
+impl Fits {
+    fn group(self) -> &'static str {
         match self {
-            Shown::All => true,
-            Shown::Only(kind) => game.kind == kind,
+            Self::Kind(_) => "Kind of game",
+            Self::From(_) => "Platform",
+            Self::Unreal | Self::Unity | Self::Other => "Engine",
+            Self::Mod(_) => "HDR mod",
+            Self::Outdated => "Updates",
         }
     }
 }
 
+const ORDERS: [(Order, &str); 4] = [
+    (Order::Played, "Last played"),
+    (Order::Name, "Name"),
+    (Order::Longest, "Time played"),
+    (Order::Platform, "Platform"),
+];
+
+/// A cover's width; it is half as high again.
+fn cover_width(covers: Covers) -> f32 {
+    match covers {
+        Covers::Small => 90.,
+        Covers::Medium => 120.,
+        Covers::Large => 180.,
+    }
+}
+
+/// How many covers are side by side in a window `width` wide, and what the list takes with them.
+pub fn measure(chosen: Option<usize>, covers: Covers, width: f32) -> (usize, f32) {
+    let slot = cover_width(covers) + GAP;
+    let pads = PAD.0 + PAD.1;
+    // Of a window as wide as RHI's own picture of itself, its list is a fifth.
+    let usual = (width * 0.21 - pads) / slot;
+    let fits = (((width - PAGE - pads) / slot) as usize).max(1);
+    let least = (290. / slot).ceil() as usize;
+    let least = if slot > 150. { 2 } else { least.min(FEWEST) };
+    let columns = chosen.unwrap_or(usual as usize);
+    let columns = columns.clamp(least, MOST).min(fits);
+    (columns, columns as f32 * slot + pads)
+}
+
+/// The columns of a list whose edge is dragged to `width`.
+pub fn columns_at(width: f32, covers: Covers) -> usize {
+    let slot = cover_width(covers) + GAP;
+    ((width - PAD.0 - PAD.1) / slot).round().max(1.) as usize
+}
+
+pub enum Row {
+    Title(&'static str),
+    Covers(Vec<Arc<Game>>),
+}
+
+/// Its group by when it was last played: by the calendar's days, not by hours.
+fn when(last: Option<SystemTime>, now: &ZonedDateTime) -> &'static str {
+    let last = last.and_then(|last| jiff::Timestamp::try_from(last).ok());
+    let days = last.map(|last| {
+        let day = ZonedDateTime::new(last, now.time_zone().clone()).date();
+        day.duration_until(now.date()).as_hours() / 24
+    });
+    match days {
+        Some(..=0) => "Played today",
+        Some(1..=6) => "Played this week",
+        Some(7..=29) => "Played this month",
+        Some(_) => "Played earlier",
+        None => "Never played",
+    }
+}
+
+/// The games by when they were last played, a title before each group.
+fn by_play(mut games: Vec<Arc<Game>>, now: &ZonedDateTime) -> Vec<(&'static str, Vec<Arc<Game>>)> {
+    games.sort_by_key(|game| std::cmp::Reverse(game.played.last));
+    let mut groups: Vec<(&'static str, Vec<Arc<Game>>)> = Vec::new();
+    for game in games {
+        let title = when(game.played.last, now);
+        match groups.last_mut() {
+            Some((last, games)) if *last == title => games.push(game),
+            _ => groups.push((title, vec![game])),
+        }
+    }
+    groups
+}
+
+const EMULATORS: &str = "Emulators";
+
+/// Where a game is from; emulators are together, however they were installed.
+fn platform(game: &Game) -> &'static str {
+    match game.kind {
+        Kind::Emulator => EMULATORS,
+        _ => game.source(),
+    }
+}
+
+/// How well a name answers what is searched: it starts with it, a word in it does, or it is
+/// somewhere in it.
+fn answers(name: &str, text: &str) -> u8 {
+    let name = name.to_lowercase();
+    let starts_word = || {
+        let words = name.split(|c: char| !c.is_alphanumeric());
+        words.into_iter().any(|word| word.starts_with(text))
+    };
+    match name.starts_with(text) {
+        true => 0,
+        false if starts_word() => 1,
+        false => 2,
+    }
+}
+
+/// The best answer to a search comes first, whatever the order.
+fn rows(mut games: Vec<Arc<Game>>, order: Order, search: &str, columns: usize) -> Vec<Row> {
+    let covers = |games: Vec<Arc<Game>>| {
+        let rows: Vec<Row> = games
+            .chunks(columns)
+            .map(|row| Row::Covers(row.to_vec()))
+            .collect();
+        rows
+    };
+    if !search.is_empty() {
+        games.sort_by_key(|game| answers(&game.name, search));
+        return covers(games);
+    }
+    match order {
+        Order::Platform => {
+            games.sort_by_key(|game| platform(game));
+            let groups = games.chunk_by(|a, b| platform(a) == platform(b));
+            groups
+                .flat_map(|games| {
+                    std::iter::once(Row::Title(platform(&games[0]))).chain(covers(games.to_vec()))
+                })
+                .collect()
+        }
+        Order::Name => covers(games),
+        Order::Longest => {
+            games.sort_by_key(|game| std::cmp::Reverse(game.played.minutes));
+            covers(games)
+        }
+        Order::Played => by_play(
+            games,
+            &ZonedDateTime::new(jiff::Timestamp::now(), jiff::tz::TimeZone::system()),
+        )
+        .into_iter()
+        .flat_map(|(title, games)| std::iter::once(Row::Title(title)).chain(covers(games)))
+        .collect(),
+    }
+}
+
 impl Main {
-    fn listed(&self, cx: &Context<Self>) -> Vec<Arc<Game>> {
+    pub(crate) fn listed(&self, cx: &Context<Self>) -> Vec<Arc<Game>> {
         let text = self.search.read(cx).text(cx).to_lowercase();
+        let collection = self.collection.as_deref();
+        let collection = collection.and_then(|name| self.group(name));
         let wanted = |game: &&Arc<Game>| {
-            self.shown.holds(game) && game.name.to_lowercase().contains(text.trim())
+            let choice = self.parasol.choice(&game.id);
+            let is_shown = match (collection, self.shown) {
+                (None, Shown::Hidden) => choice.is_hidden,
+                _ if choice.is_hidden => false,
+                (Some(one), _) => one.games.contains(&game.id),
+                (_, Shown::Installed) => self.modded.contains(&game.id),
+                (_, Shown::Favourites) => choice.is_favourite,
+                _ => true,
+            };
+            is_shown
+                && self.fits.iter().all(|one| {
+                    let mut group = self.fits.iter().filter(|f| f.group() == one.group());
+                    group.any(|fits| self.does_fit(game, *fits))
+                })
+                && game.name.to_lowercase().contains(text.trim())
         };
         self.games.iter().filter(wanted).cloned().collect()
     }
 
-    pub(crate) fn side(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn does_fit(&self, game: &Game, fits: Fits) -> bool {
+        let engine = self.engines.get(&game.id).map_or("", String::as_str);
+        let (is_unreal, is_unity) = (engine.starts_with("Unreal"), engine.starts_with("Unity"));
+        match fits {
+            Fits::Kind(kind) => game.kind == kind,
+            Fits::From(source) => platform(game) == source,
+            Fits::Outdated => self.is_outdated(game),
+            Fits::Unreal => is_unreal,
+            Fits::Unity => is_unity,
+            Fits::Other => !is_unreal && !is_unity,
+            Fits::Mod(name) => {
+                let mut mods = self.mods.iter();
+                mods.any(|(one, id)| one.by == name && id.as_ref() == Some(&game.id))
+            }
+        }
+    }
+
+    pub(crate) fn is_outdated(&self, game: &Game) -> bool {
+        self.outdated.iter().any(|one| one.game == game.id)
+    }
+
+    /// `columns` covers side by side, `width` wide.
+    pub(crate) fn side(
+        &self,
+        t: &Theme,
+        (columns, width): (usize, f32),
+        cx: &mut Context<Self>,
+    ) -> Div {
         let listed = self.listed(cx);
-        let empty = match (self.scanned, self.games.is_empty(), listed.is_empty()) {
-            (false, ..) => Some("Looking for games…"),
-            (_, true, _) => Some("No games found. Add one below."),
-            (_, _, true) => Some("No game here has that name."),
+        let number = listed.len();
+        let search = self.search.read(cx).text(cx).trim().to_lowercase();
+        let group = self.collection.as_deref();
+        let group = group.and_then(|name| self.group(name));
+        let empty: Option<String> = match (self.scanned, self.games.is_empty(), number) {
+            (false, ..) => Some(l("Looking for games…").into()),
+            (_, true, _) => Some(l("No games found. Add one with the + above.").into()),
+            (_, _, 0) => Some(match group {
+                Some(one) if one.games.is_empty() => lf(
+                    "No games in {0} yet. Add games from a game's menu or with Manage.",
+                    &[&one.name],
+                ),
+                Some(one) if !search.is_empty() || !self.fits.is_empty() => {
+                    lf("None of the games in {0} match the search.", &[&one.name])
+                }
+                Some(one) => lf(
+                    "The games in {0} are hidden or no longer detected.",
+                    &[&one.name],
+                ),
+                None => l("No game to show here.").into(),
+            }),
             _ => None,
         };
-        let windows = if cfg!(target_os = "linux") {
-            "Proton"
-        } else {
-            "Windows"
-        };
-        let kinds = [
-            (Shown::All, "All"),
-            (Shown::Only(Kind::Windows), windows),
-            (Shown::Only(Kind::Native), "Native"),
-            (Shown::Only(Kind::Emulator), "Emulators"),
-        ];
-        let kinds = kinds.into_iter().enumerate().map(|(nth, (shown, name))| {
-            segment(("shown", nth), name, self.shown == shown, t).on_click(cx.listener(
-                move |main, _, _, cx| {
-                    main.shown = shown;
-                    cx.notify();
-                },
-            ))
+        let is_tabs = self.is_tabs();
+        let ghosts = (!self.scanned && is_tabs).then(|| {
+            let ghosts =
+                (0..12_usize).map(|nth| div().h(px(32.)).child(ghost(t, ("line", nth), 6.)));
+            let lines = div().flex().flex_col().flex_none().gap(px(8.)).px(px(8.));
+            lines.children(ghosts)
         });
+        let ghosts = ghosts.or((!self.scanned).then(|| {
+            let high = cover_width(self.look.covers) * 1.5;
+            let ghosts = (0..columns * 4).map(|nth| {
+                div()
+                    .w(px(cover_width(self.look.covers)))
+                    .h(px(high))
+                    .child(ghost(t, ("cover", nth), 10.))
+            });
+            div()
+                .flex()
+                .flex_wrap()
+                .flex_none()
+                .overflow_hidden()
+                .gap_x(px(GAP))
+                .gap_y(px(42.))
+                .pl(px(PAD.0 + GAP / 2.))
+                .pt(px(18.))
+                .children(ghosts)
+        }));
+        let mut rows = rows(listed, self.look.order, &search, columns);
+        if is_tabs {
+            // There the order goes without titles.
+            rows.retain(|row| matches!(row, Row::Covers(_)));
+        }
+        let layout = self.look.layout as usize;
+        let mut shape: Vec<usize> = vec![columns, self.look.covers as usize, layout];
+        shape.extend(rows.iter().map(|row| match row {
+            Row::Title(_) => 0,
+            Row::Covers(_) => 1,
+        }));
+        if *self.shape.borrow() != shape {
+            self.list.reset(rows.len());
+            self.shape.replace(shape);
+        }
         let theme = *t;
-        let list = uniform_list(
-            "games",
-            listed.len().div_ceil(COLUMNS),
-            cx.processor(move |main, range: std::ops::Range<usize>, _, cx| {
-                range
-                    .map(|row| {
-                        let first = row * COLUMNS;
-                        let games = listed.iter().enumerate().skip(first).take(COLUMNS);
-                        let covers = games
-                            .map(|(nth, game)| main.cover(&theme, nth, game, cx))
-                            .collect::<Vec<_>>();
-                        div().flex().gap(px(8.)).pb(px(10.)).children(covers)
-                    })
-                    .collect::<Vec<_>>()
+        let list = list(
+            self.list.clone(),
+            cx.processor(move |main, nth: usize, _, cx| match rows.get(nth) {
+                Some(row) => main.row(&theme, row, cx),
+                None => div().into_any_element(),
             }),
         );
+        let bar = thumb(
+            t,
+            -f32::from(self.list.scroll_px_offset_for_scrollbar().y),
+            f32::from(self.list.max_offset_for_scrollbar().y),
+            f32::from(self.list.viewport_bounds().size.height),
+        );
+        let edge = div()
+            .id("edge")
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .right(px(-4.))
+            .w(px(8.))
+            .cursor_ew_resize()
+            .hover(|s| s.bg(t.accent.opacity(0.35)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|main, event: &gpui::MouseDownEvent, _, cx| {
+                    if event.click_count == 2 {
+                        main.is_dragging = false;
+                        main.keep_look(cx, |look| match look.layout {
+                            Layout::Spotlight => look.columns = None,
+                            Layout::Tabs => look.list_width = None,
+                        });
+                    } else {
+                        main.is_dragging = true;
+                    }
+                }),
+            );
         div()
+            .relative()
             .flex()
             .flex_col()
             .flex_none()
-            .w(px(350.))
+            .w(px(width))
             .h_full()
             .bg(t.side)
             .border_r_1()
             .border_color(t.line)
+            .child(self.filters(t, number, cx))
+            .children(empty.map(|text| dim(t, text).px(px(18.)).pt(px(12.))))
+            .children(ghosts)
+            .child(
+                div()
+                    .relative()
+                    .flex()
+                    .flex_1()
+                    .min_h_0()
+                    .child(list.size_full().when(!is_tabs, |d| d.pl(px(PAD.0))))
+                    .children(bar),
+            )
+            .child(edge)
+    }
+
+    fn filters(&self, t: &Theme, number: usize, cx: &mut Context<Self>) -> Div {
+        let shown = [
+            (Shown::All, "All"),
+            (Shown::Installed, "Installed"),
+            (Shown::Favourites, "Favourites"),
+            (Shown::Hidden, "Hidden"),
+        ];
+        let shown = shown.into_iter().enumerate().map(|(nth, (shown, name))| {
+            let is_chosen = self.collection.is_none() && self.shown == shown;
+            segment(("shown", nth), l(name), is_chosen, t).on_click(cx.listener(
+                move |main, _, _, cx| {
+                    (main.shown, main.collection) = (shown, None);
+                    cx.notify();
+                },
+            ))
+        });
+        let shown: Vec<_> = shown.collect();
+        let modded = self.modded.len();
+        let hidden = self.games.iter();
+        let hidden = hidden.filter(|game| self.parasol.choice(&game.id).is_hidden);
+        let hidden = Some(hidden.count()).filter(|number| *number > 0);
+        let is_tabs = self.is_tabs();
+        let chips = (is_tabs && self.shows_filters).then(|| {
+            let lines = self.filter_lines(t, cx);
+            // Its groups are padded for a menu.
+            div().flex().flex_col().mx(px(-9.)).children(lines)
+        });
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap(px(12.))
+            .px(px(16.))
+            .pt(px(16.))
+            .pb(px(8.))
             .child(
                 div()
                     .flex()
-                    .flex_col()
-                    .gap(px(8.))
-                    .p(px(12.))
-                    .child(self.search.clone())
+                    .items_center()
+                    .gap(px(6.))
+                    .child(div().flex_1().min_w_0().child(self.search.clone()))
+                    .child(self.order_menu(t, cx))
                     .child(
-                        div()
-                            .flex()
-                            .p(px(3.))
-                            .rounded(px(8.))
-                            .bg(t.window)
-                            .children(kinds),
+                        Button::icon("add", "plus", l("Add Game"))
+                            .sized(32., 12.)
+                            .paint(t.add)
+                            .on_click(cx.listener(|main, _, window, cx| main.add_game(window, cx))),
                     ),
             )
-            .children(empty.map(|text| dim(t, text).px(px(16.))))
-            .child(list.flex_1().px(px(12.)))
             .child(
                 div()
                     .flex()
-                    .gap(px(8.))
-                    .p(px(12.))
-                    .border_t_1()
+                    .p(px(3.))
+                    .rounded(px(8.))
+                    .bg(t.card)
+                    .border_1()
                     .border_color(t.line)
+                    .children(shown),
+            )
+            .child(self.collections(t, cx))
+            .children(chips)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(match is_tabs {
+                        true => div().child(self.filter_switch(cx)),
+                        false => self.filter_menu(t, cx),
+                    })
+                    .children((!is_tabs).then(|| self.list_menu(t, cx)))
+                    .child(div().size(px(7.)).rounded(px(4.)).bg(t.good))
                     .child(
-                        Button::new("add", "Add game…")
-                            .on_click(cx.listener(|main, _, window, cx| main.add_game(window, cx))),
+                        div()
+                            .text_size(px(12.))
+                            .text_color(t.dim.opacity(0.6))
+                            .child(lf("{0} shown", &[&number])),
                     )
                     .child(
-                        Button::new("refresh", "Refresh")
-                            .enabled(self.busy.is_none())
-                            .on_click(cx.listener(|main, _, window, cx| main.refresh(window, cx))),
-                    ),
+                        div()
+                            .text_size(px(12.))
+                            .text_color(t.good.opacity(0.7))
+                            .child(lf("{0} installed", &[&modded])),
+                    )
+                    .children(hidden.map(|number| {
+                        div()
+                            .text_size(px(12.))
+                            .text_color(t.dots[2].opacity(0.7))
+                            .child(lf("· {0} hidden", &[&number]))
+                    })),
+            )
+    }
+
+    fn order_menu(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
+        let now = self.look.order;
+        let name = ORDERS.iter().find(|(order, _)| *order == now);
+        let button = Button::new("order", name.map_or("", |(_, name)| l(name)))
+            .sized(32., 12.)
+            .light()
+            .on_click(cx.listener(|main, _, _, cx| main.toggle_menu(Menu::Order, cx)));
+        let lines = |cx: &mut Context<Self>| {
+            let line = |(order, name)| {
+                let choose = cx.listener(move |main, _, _, cx| {
+                    main.menu = None;
+                    main.keep_look(cx, |look| look.order = order);
+                });
+                menu_item(t, l(name), now == order, choose).into_any_element()
+            };
+            ORDERS.map(line).into()
+        };
+        self.with_menu(t, Menu::Order, false, button, lines, cx)
+    }
+
+    fn filter_menu(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
+        let button = match self.fits.len() {
+            0 => Button::icon("filter", "funnel", l("Filters")),
+            number => Button::new("filter", number.to_string())
+                .with_icon("funnel")
+                .chosen(true),
+        };
+        let button = button
+            .sized(30., 12.)
+            .on_click(cx.listener(|main, _, _, cx| main.toggle_menu(Menu::Filter, cx)));
+        let lines = |cx: &mut Context<Self>| self.filter_lines(t, cx);
+        self.with_menu(t, Menu::Filter, false, button, lines, cx)
+    }
+
+    /// Shows the filters in the list itself, or puts them away.
+    fn filter_switch(&self, cx: &mut Context<Self>) -> Button {
+        let text = match self.fits.len() {
+            0 => l("Filters").into(),
+            number => lf("Filters ({0})", &[&number]),
+        };
+        Button::new("filter", text)
+            .with_icon("funnel")
+            .sized(30., 12.)
+            .light()
+            .chosen(self.shows_filters)
+            .on_click(cx.listener(|main, _, _, cx| {
+                main.shows_filters = !main.shows_filters;
+                cx.notify();
+            }))
+    }
+
+    fn filter_lines(&self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let mut sources: Vec<_> = self.games.iter().map(|game| platform(game)).collect();
+        sources.sort_unstable();
+        sources.dedup();
+        // It is a kind of game already.
+        sources.retain(|name| *name != EMULATORS);
+        let sources = sources.into_iter().map(|name| (Fits::From(name), name));
+        let mut fits = vec![
+            (Fits::Kind(Kind::Windows), "Proton and Wine"),
+            (Fits::Kind(Kind::Native), "Native"),
+            (Fits::Kind(Kind::Emulator), EMULATORS),
+        ];
+        fits.extend(sources);
+        fits.extend([
+            (Fits::Unreal, "Unreal"),
+            (Fits::Unity, "Unity"),
+            (Fits::Other, "Other"),
+            (Fits::Mod("RenoDX"), "RenoDX"),
+            (Fits::Mod("Luma"), "Luma"),
+            (Fits::Outdated, "Update available"),
+        ]);
+        let mut lines = Vec::new();
+        for group in fits.chunk_by(|(a, _), (b, _)| a.group() == b.group()) {
+            let chips = group.iter().map(|(fits, name)| {
+                let fits = *fits;
+                let is_on = self.fits.contains(&fits);
+                // It stays open: more than one may be chosen.
+                let turn = cx.listener(move |main, _, _, cx| {
+                    match main.fits.iter().position(|one| *one == fits) {
+                        Some(at) => drop(main.fits.remove(at)),
+                        None => main.fits.push(fits),
+                    }
+                    cx.notify();
+                });
+                Button::new(*name, l(name))
+                    .sized(28., 12.)
+                    .light()
+                    .chosen(is_on)
+                    .on_click(turn)
+            });
+            lines.push(menu_title(t, l(group[0].0.group())).into_any_element());
+            let chips = div().flex().flex_wrap().gap(px(6.)).children(chips);
+            lines.push(
+                chips
+                    .max_w(px(400.))
+                    .px(px(9.))
+                    .py(px(4.))
+                    .into_any_element(),
+            );
+        }
+        if !self.fits.is_empty() {
+            let clear = cx.listener(|main, _, _, cx| {
+                main.fits.clear();
+                cx.notify();
+            });
+            lines.push(menu_rule(t).into_any_element());
+            lines.push(menu_item(t, l("Clear filters"), false, clear).into_any_element());
+        }
+        lines
+    }
+
+    fn list_menu(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
+        let button = Button::icon("list", "gear", l("Game list options"))
+            .sized(30., 13.)
+            .on_click(cx.listener(|main, _, _, cx| main.toggle_menu(Menu::List, cx)));
+        let sizes = [
+            (Covers::Small, "Small"),
+            (Covers::Medium, "Medium"),
+            (Covers::Large, "Large"),
+        ];
+        let lines = |cx: &mut Context<Self>| {
+            let sizes = sizes.map(|(covers, name)| {
+                let choose = cx.listener(move |main, _, _, cx| {
+                    main.menu = None;
+                    main.keep_look(cx, |look| (look.covers, look.columns) = (covers, None));
+                });
+                menu_item(t, l(name), self.look.covers == covers, choose).into_any_element()
+            });
+            let reset = cx.listener(|main, _, _, cx| {
+                main.menu = None;
+                main.keep_look(cx, |look| look.columns = None);
+            });
+            let edit = cx.listener(|main, _, window, cx| {
+                main.open_section(None, window, cx);
+                main.is_editing = true;
+            });
+            let mut lines = vec![
+                menu_item(t, l("Edit layout"), false, edit).into_any_element(),
+                menu_rule(t).into_any_element(),
+                menu_title(t, l("Cover size")).into_any_element(),
+            ];
+            lines.extend(sizes);
+            lines.push(menu_title(t, l("Width")).into_any_element());
+            let is_usual = self.look.columns.is_none();
+            let line = menu_item(t, l("Suits the window"), is_usual, reset);
+            lines.push(line.into_any_element());
+            lines.push(menu_title(t, l("Cards")).into_any_element());
+            lines.extend(Card::ALL.map(|card| {
+                let turn = cx.listener(move |main, _, _, cx| main.turn_card(card, cx));
+                menu_item(t, l(card.name()), self.has_card(card), turn).into_any_element()
+            }));
+            lines
+        };
+        self.with_menu(t, Menu::List, false, button, lines, cx)
+    }
+
+    fn row(&self, t: &Theme, row: &Row, cx: &mut Context<Self>) -> AnyElement {
+        match row {
+            Row::Title(title) => div()
+                .flex()
+                .items_end()
+                .h(px(34.))
+                .pb(px(8.))
+                .px(px(6.))
+                .text_size(px(13.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(t.text)
+                .child(l(title))
+                .into_any_element(),
+            Row::Covers(games) if self.is_tabs() => {
+                let lines: Vec<_> = games.iter().map(|game| self.line(t, game, cx)).collect();
+                div().children(lines).into_any_element()
+            }
+            Row::Covers(games) => {
+                let covers: Vec<_> = games.iter().map(|game| self.cover(t, game, cx)).collect();
+                div()
+                    .flex()
+                    .px(px(GAP / 2.))
+                    .gap(px(GAP))
+                    .pb(px(17.))
+                    .children(covers)
+                    .into_any_element()
+            }
+        }
+    }
+
+    /// What a game in the list does when it is pointed at, chosen or started.
+    pub(crate) fn answering(
+        &self,
+        element: Stateful<Div>,
+        t: &Theme,
+        game: &Arc<Game>,
+        tip: String,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let (picked, pointed, focus) = (game.clone(), game.clone(), t.focus);
+        element
+            .focusable()
+            .tab_index(0)
+            .focus_visible(move |s| s.bg(focus.opacity(0.2)))
+            .cursor_pointer()
+            .tooltip(move |_, cx| cx.new(|_| Tip(tip.clone().into())).into())
+            .on_click(
+                cx.listener(move |main, event: &gpui::ClickEvent, window, cx| {
+                    main.notice = None;
+                    main.pick_game(picked.clone(), window, cx);
+                    if event.click_count() == 2 && main.running == Running::No {
+                        main.play(picked.clone(), false, window, cx);
+                    }
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |main, event: &gpui::MouseDownEvent, _, cx| {
+                    main.point_at(pointed.clone(), event.position, cx);
+                }),
             )
     }
 
     fn cover(
         &self,
         t: &Theme,
-        nth: usize,
         game: &Arc<Game>,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
+        let wide = cover_width(self.look.covers);
         let chosen = self.chosen.as_ref().is_some_and(|g| g.id == game.id);
-        let picked = game.clone();
+        let is_outdated = self.is_outdated(game);
+        let is_suspended = chosen && self.running == Running::Suspended;
+        let tip = match is_outdated {
+            true => lf("{0}: update available", &[&game.name]),
+            false => game.name.clone(),
+        };
         let element = div()
-            .id(("game", nth))
+            .id(gpui::SharedString::from(game.id.clone()))
             .role(Role::Button)
             .aria_label(format!("{}, {}", game.name, game.kind_name()))
             .aria_selected(chosen);
-        let line = if chosen { t.accent } else { t.side };
-        let hover = if chosen { t.accent } else { t.control_hover };
-        focusable(element, t, line)
+        // RHI's own purple around a game with an update is brighter than its marks'.
+        let line = match (chosen, is_suspended, is_outdated) {
+            (true, false, _) => t.accent,
+            (_, true, _) => t.warn,
+            (_, _, true) => t.dots[2].opacity(0.8),
+            _ => t.line,
+        };
+        let hover = if chosen || is_outdated {
+            line
+        } else {
+            t.cover_hover
+        };
+        self.answering(element, t, game, tip, cx)
+            .group("cover")
             .flex()
             .flex_col()
             .flex_none()
-            .w(px(COVER.0 + 6.))
-            .p(px(1.))
-            .rounded(px(9.))
-            .hover(move |s| s.border_color(hover))
-            .cursor_pointer()
-            .on_click(cx.listener(move |main, _, window, cx| {
-                main.notice = None;
-                main.choose_game(picked.clone(), window, cx);
-            }))
+            .w(px(wide))
+            .rounded(px(10.))
             .child(
-                picture(t, game.art.cover.as_ref(), &game.name, 7.)
-                    .w(px(COVER.0))
-                    .h(px(COVER.1)),
+                div()
+                    .relative()
+                    .w(px(wide))
+                    .h(px(wide * 1.5))
+                    .rounded(px(10.))
+                    .border_2()
+                    .border_color(line)
+                    .group_hover("cover", move |s| s.border_color(hover))
+                    .child(picture(t, game.art.cover.as_ref(), &game.name, 8.).size_full())
+                    .when(is_outdated, |d| {
+                        let mark = Self::update_mark(t);
+                        d.child(mark.absolute().top(px(6.)).left(px(6.)))
+                    })
+                    .when(is_suspended, |d| {
+                        let mark = pill(t.starred, l("Suspended")).text_size(px(10.5));
+                        let place = div().absolute().bottom(px(5.)).left_0().right_0();
+                        d.child(
+                            place
+                                .flex()
+                                .justify_center()
+                                .child(mark.px(px(5.)).py(px(1.))),
+                        )
+                    })
+                    .when(self.parasol.choice(&game.id).is_hidden, |d| d.opacity(0.6)),
             )
             .child(
                 div()
-                    .px(px(3.))
-                    .pt(px(4.))
+                    .px(px(2.))
+                    .pt(px(8.))
                     .text_size(px(12.))
-                    .line_height(px(16.))
-                    .font_weight(FontWeight::MEDIUM)
+                    .line_height(px(17.))
+                    .font_weight(FontWeight::SEMIBOLD)
                     .truncate()
                     .child(game.name.clone()),
             )
-            .child(
-                dim(t, game.kind_name())
-                    .px(px(3.))
-                    .text_size(px(11.))
-                    .line_height(px(14.)),
-            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_game_played_last_night_was_not_played_today() {
+        let now = "2026-03-10T09:00:00Z".parse().unwrap();
+        let now = ZonedDateTime::new(now, jiff::tz::TimeZone::UTC);
+        let at = |text: &str| {
+            let at: jiff::Timestamp = text.parse().unwrap();
+            when(Some(at.try_into().unwrap()), &now)
+        };
+        assert_eq!(at("2026-03-10T00:10:00Z"), "Played today");
+        assert_eq!(at("2026-03-09T23:50:00Z"), "Played this week");
+        assert_eq!(at("2026-03-03T10:00:00Z"), "Played this month");
+        assert_eq!(at("2026-02-01T10:00:00Z"), "Played earlier");
+        assert_eq!(when(None, &now), "Never played");
+    }
+
+    #[test]
+    fn the_name_that_starts_with_the_search_answers_best() {
+        let best = ["War Thunder", "Total War", "Stewart"].map(|name| answers(name, "war"));
+        assert_eq!(best, [0, 1, 2]);
+    }
+
+    #[test]
+    fn the_list_keeps_whole_columns_and_leaves_the_page_its_room() {
+        let small = |chosen, width| measure(chosen, Covers::Small, width);
+        assert_eq!(small(None, 3440.), (7, 718.));
+        assert_eq!(small(None, 1440.).0, 3);
+        assert_eq!(small(Some(12), 1440.).0, 7);
+        assert_eq!(small(Some(1), 3440.).0, 3);
+        assert_eq!(columns_at(718., Covers::Small), 7);
+        assert_eq!(columns_at(760., Covers::Small), 7);
     }
 }
