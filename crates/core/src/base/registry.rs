@@ -21,10 +21,24 @@ fn file(prefix: &Path) -> PathBuf {
     prefix.join("system.reg")
 }
 
-/// Wine shows the whole disk as `Z:`, and the file doubles each backslash.
+/// Wine shows the whole disk as `Z:`, and writes what is not ASCII by its UTF-16 numbers, in four
+/// digits where the next letter would be read as one more.
 fn value(layer: &Path) -> String {
-    let path = layer.to_string_lossy().replace('/', r"\\");
-    format!("\"Z:{path}\"=dword:00000000")
+    let path: Vec<u16> = layer.to_string_lossy().encode_utf16().collect();
+    let mut out = String::from("\"Z:");
+    for (nth, unit) in path.iter().enumerate() {
+        let next = path.get(nth + 1).and_then(|next| u8::try_from(*next).ok());
+        match u8::try_from(*unit).ok().filter(u8::is_ascii) {
+            Some(b'/' | b'\\') => out.push_str(r"\\"),
+            Some(b'"') => out.push_str("\\\""),
+            Some(letter) => out.push(letter.into()),
+            None if next.is_some_and(|next| next.is_ascii_hexdigit()) => {
+                out.push_str(&format!("\\x{unit:04x}"));
+            }
+            None => out.push_str(&format!("\\x{unit:x}")),
+        }
+    }
+    out + "\"=dword:00000000"
 }
 
 fn read(prefix: &Path) -> Result<String> {
@@ -128,6 +142,17 @@ mod tests {
         assert_eq!(text.matches("\\\\c\\\\").count(), 1);
         set(one, false);
         assert!(!has(one) && has(two));
+    }
+
+    #[test]
+    fn letters_are_written_as_wine_writes_them() {
+        let is = |path: &str, expected: &str| {
+            let expected = format!("\"Z:{expected}\"=dword:00000000");
+            assert_eq!(value(Path::new(path)), expected);
+        };
+        is("/a b/R.json", r"\\a b\\R.json");
+        is("/é/éa/éz/ł", r"\\\xe9\\\x00e9a\\\xe9z\\\x142");
+        is("/🎮", r"\\\xd83c\xdfae");
     }
 
     #[test]

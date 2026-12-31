@@ -1,34 +1,64 @@
 name: lists
 
-# RHI keeps its shader packs in its source, which Parasol cannot read at runtime as it does the
-# rest. A source that no longer reads fails here, and the last good list stays.
+# ReShade's installers and a few add-ons are published without a checksum. This writes down the one
+# of each new file, and Parasol reads the list as it reads the others.
 on:
   schedule:
-    - cron: "17 5 * * 1"
+    - cron: "17 5 * * *"
   workflow_dispatch:
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
-  packs:
+  # What runs the project's code, and its dependencies', may write nothing.
+  read:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      is_new: ${{ steps.list.outputs.is_new }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-      - name: Read RHI's shader packs
-        run: |
-          curl -sSfL -o "$RUNNER_TEMP/ShaderPackService.cs" \
-            https://raw.githubusercontent.com/RankFTW/RHI/main/RenoDXCommander/Services/ShaderPackService.cs
-          python3 tools/rhi_packs.py "$RUNNER_TEMP/ShaderPackService.cs" crates/core/assets/lists/packs.json
+          persist-credentials: false
+      - name: Add the new checksums
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: tools/checksums.py crates/core/assets/lists/checksums.json
+      - id: list
+        run: git diff --quiet || echo "is_new=true" >> "$GITHUB_OUTPUT"
       - name: Read them as Parasol does
-        run: |
-          git diff --quiet || cargo test --release -p parasol-core sources::packs
+        if: steps.list.outputs.is_new
+        run: cargo test --release -p parasol-core sources::sums
+      - if: steps.list.outputs.is_new
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checksums
+          path: crates/core/assets/lists/checksums.json
+          retention-days: 1
+
+  keep:
+    needs: read
+    if: needs.read.outputs.is_new
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: checksums
+          path: crates/core/assets/lists
       - name: Keep the new list
         run: |
-          git diff --quiet && exit 0
+          jq --exit-status 'length > 0 and all(.[]; test("^[0-9a-f]{64}$"))' \
+            crates/core/assets/lists/checksums.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Update RHI's shader packs"
+          git add crates/core/assets/lists/checksums.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Update the checksums"
           git push

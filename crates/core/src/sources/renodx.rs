@@ -7,7 +7,6 @@ use crate::base::pe::Arch;
 use crate::parasol::Listed;
 use crate::rhi::{Manifest, of_game};
 use serde::Deserialize;
-use serde::de::DeserializeOwned;
 use std::path::Path;
 
 macro_rules! list {
@@ -18,7 +17,7 @@ macro_rules! list {
                 "https://raw.githubusercontent.com/RankFTW/rhi-repo/main/database/",
                 $name
             ),
-            bundled: None,
+            bundled: Some(include_str!(concat!("../../assets/rhi/", $name))),
             is_ours: false,
         }
     };
@@ -84,13 +83,10 @@ pub struct Mod {
 
 impl Catalogue {
     pub fn load(cache: &Path) -> Self {
-        fn kept<T: DeserializeOwned>(feed: &Feed, cache: &Path) -> Vec<T> {
-            feed.load(cache).map(|(list, _)| list).unwrap_or_default()
-        }
         Self {
-            named: kept(&NAMED, cache),
-            unreal: kept(&UNREAL, cache),
-            unity: kept(&UNITY, cache),
+            named: NAMED.load_or_default(cache),
+            unreal: UNREAL.load_or_default(cache),
+            unity: UNITY.load_or_default(cache),
         }
     }
 

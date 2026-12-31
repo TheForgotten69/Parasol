@@ -3,7 +3,7 @@
 use crate::lang::{l, lf};
 use crate::mods::{entry, listed};
 use crate::page::{group, row, wrapping};
-use crate::theme::Theme;
+use crate::theme::{Theme, text};
 use crate::view::{Main, Then};
 use crate::widgets::{Button, Switch, card, dim};
 use gpui::{Context, Div, ParentElement, Styled, Window, div, prelude::FluentBuilder, px};
@@ -44,7 +44,7 @@ impl Main {
         let chips = all.into_iter().map(|(name, number)| {
             let is_on = self.tag == Some(name);
             Button::new(format!("tag-{name}"), l(name))
-                .sized(26., 12.)
+                .sized(26., text::SMALL)
                 .light()
                 .count(number)
                 .chosen(is_on)

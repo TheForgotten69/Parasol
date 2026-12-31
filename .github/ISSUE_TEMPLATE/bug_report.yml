@@ -1,0 +1,56 @@
+name: Report a bug
+description: Tell us what went wrong in Parasol.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Check [Troubleshooting](https://github.com/TheForgotten69/Parasol/wiki/Troubleshooting) first. Remove private details from your report before posting."
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: List the steps in order.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Game report
+      description: "Open **Game settings**, choose **Copy Report** and paste the report here. If Parasol does not start or you cannot select the game, say so and include any error message."
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: safe-mode
+    attributes:
+      label: Does it also happen without mods?
+      description: "Choose **Launch in safe mode (no mods)** to check."
+      options:
+        - "Yes"
+        - "No"
+        - I could not try it
+        - Does not apply
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: How did you install Parasol?
+      options:
+        - AppImage
+        - Built from source
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: You can attach screenshots here.
+    validations:
+      required: false

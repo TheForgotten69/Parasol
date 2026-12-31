@@ -69,6 +69,10 @@ fn words(line: &str) -> Result<Vec<Word>> {
                 (None | Some('"'), '\\') => match chars.next() {
                     Some((at, c)) => {
                         end = at + c.len_utf8();
+                        // In quotes a shell takes it away before these alone.
+                        if quote.is_some() && !matches!(c, '$' | '`' | '"' | '\\' | '\n') {
+                            value.push('\\');
+                        }
                         value.push(c);
                     }
                     None => return refused("end in the middle of a word"),
@@ -259,7 +263,7 @@ pub fn apply(line: &str, added: &[String], wanted: &Wanted) -> Result<(String, V
     match wanted.hdr {
         Some(true) => {
             out = set(&out, HDR, Some("1"))?;
-            if is_wayland_ours || value(&out, WAYLAND)?.is_none() {
+            if is_wayland_ours || value(&out, WAYLAND)?.as_deref() != Some("1") {
                 out = set(&out, WAYLAND, Some("1"))?;
                 now_added.push(WAYLAND.into());
             }
@@ -282,7 +286,11 @@ pub fn apply(line: &str, added: &[String], wanted: &Wanted) -> Result<(String, V
         out = set(&out, name, None)?;
         now_added.retain(|one| one != name);
     }
+    let has_hdr = wanted.hdr == Some(true);
     for (name, wanted) in &wanted.variables {
+        if has_hdr && name == WAYLAND {
+            continue;
+        }
         out = set(&out, name, Some(wanted))?;
         if !now_added.contains(name) {
             now_added.push(name.clone());
@@ -435,6 +443,8 @@ pub fn variables_in(line: &str) -> Result<Vec<(String, String)>> {
         .into_iter()
         .take_while(|word| word.raw != COMMAND)
         .filter_map(|word| {
+            // `--width=9` is an option of a program before the game.
+            assigned(&word.raw)?;
             let (name, value) = word
                 .value?
                 .split_once('=')
@@ -525,6 +535,8 @@ mod tests {
         assert_eq!(arguments("").as_deref(), Some(""));
         assert_eq!(split("-b 'c d'").unwrap(), ["-b", "c d"]);
         assert!(split("$X").is_err());
+        let windows = split(r#""Z:\a b\c" "\"\$\\" Z:\\a"#).unwrap();
+        assert_eq!(windows, [r"Z:\a b\c", r#""$\"#, r"Z:\a"]);
         let open = Wanted {
             arguments: Some("'".into()),
             ..wanted(&[], Native::Off)
@@ -549,6 +561,12 @@ mod tests {
         assert_eq!(added, [WAYLAND]);
         assert_eq!(turn(&on, &added, None), (on.clone(), added.clone()));
         assert_eq!(turn(&on, &added, Some(false)).0, "mangohud %command%");
+        let mut off = wanted(&[], Native::Never);
+        off.hdr = Some(true);
+        off.variables = vec![(WAYLAND.into(), "0".into())];
+        let (on, _) = apply("PROTON_ENABLE_WAYLAND=0 %command%", &[], &off).unwrap();
+        assert!(on.contains("PROTON_ENABLE_WAYLAND=1"), "{on}");
+
         let theirs = "PROTON_ENABLE_WAYLAND=1 %command%";
         let (on, added) = turn(theirs, &[], Some(true));
         assert!(added.is_empty());

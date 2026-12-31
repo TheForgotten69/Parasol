@@ -1,0 +1,856 @@
+[
+  {
+    "Name": "A Way Out",
+    "Status": "WIP",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "Abiotic Factor",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "ABZU",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`B8G8R8A8_TYPELESS` `Output Ratio`",
+    "Comments": null
+  },
+  {
+    "Name": "ABZÛ",
+    "Status": "Done",
+    "Method": null,
+    "Upgrades": null,
+    "Comments": "SDR to HDR \n B8G8R8A8_TYPELESS Output Size for 100% render resolution or Output Ratio for other percentages."
+  },
+  {
+    "Name": "Assetto Corsa Competizione",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": "Native HDR, need to load in-game for HDR to toggle."
+  },
+  {
+    "Name": "Assetto Corsa Rally",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Astroneer",
+    "Status": "WIP",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "Atomic Heart",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`B8G8R8A8_TYPELESS` `Output Size` `R10G10B10A2_UNORM` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Avowed",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Black Myth: Wukong",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Only add `r.HDR.EnableHDROutput=1`."
+  },
+  {
+    "Name": "BLACKTAIL",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Bodycam",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Borderlands 4",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Broken Pieces",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Chained Together",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Choo-Choo Charles",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Chromatic Conundrum",
+    "Status": "WIP",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "CODE VEIN II",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Conan Exiles Enhanced",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Conarium",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Crab Champions",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Cthulu: The Cosmin Abyss",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Dead as Disco",
+    "Status": "WIP",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "Deep Rock Galactic",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Deep Rock Galactic: Rogue Core",
+    "Status": "WIP",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "Deliver Us The Moon",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`B8G8R8A8_TYPELESS` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Destroy All Humans",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`B8G8R8A8_TYPELESS` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Destroy All Humans! 2 Reprobed",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Directive 8020",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "End of Abyss",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`B10G10R10A2_UNORM` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Escape the Backrooms",
+    "Status": "WIP",
+    "Method": "upgrade",
+    "Upgrades": "`B8G8R8A8_TYPELESS` `Output Size`",
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "Eternal Strands",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`R10G10B10A2_UNORM` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Everwind",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Far Far West",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "FlyKnight",
+    "Status": "WIP",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "Frostpunk 2",
+    "Status": "WIP",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Needs Testing ans UI Shader Dump"
+  },
+  {
+    "Name": "Garfield - Escape from Monday",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Gears of War: E-Day",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": "ReShade with addon support requires EAC being disabled."
+  },
+  {
+    "Name": "Ghostrunner",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Ghostrunner 2",
+    "Status": "WIP",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "Ghostwire Tokyo",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Goat Simulator 3",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Gothic 1 Remake",
+    "Status": "WIP",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "Grand Theft Auto III - The Definitive Edition",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Grand Theft Auto: San Andreas - The Definitive Edition",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Grand Theft Auto: The Trilogy - The Definitive Edition (III, Vice City, San Andreas)",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Grand Theft Auto: Vice City - The Definitive Edition",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Grounded 2",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Half Sword",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Engine.ini"
+  },
+  {
+    "Name": "Halo - Campaign Evolved",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Hellblade II: Senua’s Saga",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Hogwarts Legacy",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": "Native HDR must be on."
+  },
+  {
+    "Name": "Hydroneer",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "inZOI",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "It Takes Two",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Jusant",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "LEGO® Batman™: Legacy of the Dark Knight",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Lies of P",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Like a Dragon: Ishin!",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`R8G8B8A8_TYPELESS` `Output Size` `R10G10B10A2_UNORM` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Little Nightmares",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Little Nightmares Enhanced",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Little Nightmares II",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Little Nightmares II Enhanced",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Lords of the Fallen",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Lost Soul Aside",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Mafia: The Old Country",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Marsupilami 2: Salsa Palombia",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Engine.ini"
+  },
+  {
+    "Name": "Marvel's Midnight Suns",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": "In game HDR toggle only shows if Windows HDR is set to on."
+  },
+  {
+    "Name": "MECCHA CHAMELEON",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Mortal Shell II",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Motor Town: Behind The Wheel",
+    "Status": "WIP",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Needs Testing and UI Shader Dump"
+  },
+  {
+    "Name": "Nikoderiko: The Magical World",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Engine.ini"
+  },
+  {
+    "Name": "Nobody Wants to Die",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Pacific Drive",
+    "Status": "WIP",
+    "Method": "upgrade",
+    "Upgrades": "`B8G8R8A8_TYPELESS` `Output Size`",
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "Palworld",
+    "Status": "WIP",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "Persona 3 Reload",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Phantom Blade Zero",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": "U+ is required for sliders to work in real time"
+  },
+  {
+    "Name": "Pih",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Pinball FX",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": "Turn in game HDR on"
+  },
+  {
+    "Name": "Pinball FX Midnight",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": "In game HDR must be on"
+  },
+  {
+    "Name": "Quarantine Zone: The Last Check",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Queen's Domain",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`R8G8B8A8_TYPELESS` `Output Ratio`",
+    "Comments": null
+  },
+  {
+    "Name": "Ready or Not",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "RV There Yet",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "S.T.A.L.K.E.R. 2: Heart of Chornobyl",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Satisfactory",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Scorn",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Sifu",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "SILENT HILL: Townfall",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Solarpunk",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Song of Nunu: A League of Legends Story",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "SPRAWL",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`B8G8R8A8_TYPELESS` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "STAR WARS Jedi: Fallen Order™",
+    "Status": "Done",
+    "Method": null,
+    "Upgrades": null,
+    "Comments": "⛔"
+  },
+  {
+    "Name": "STAR WARS Zero Company™",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "STAR WARS: Galactic Racer™",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "State Of Decay 2",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`B8G8R8A8_TYPELESS` `Output Size` `R10G10B10A2_UNORM` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Stellar Blade",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": "Disable in game HDR"
+  },
+  {
+    "Name": "Still Wakes the Deep",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": "Sliders do not change in real-time."
+  },
+  {
+    "Name": "Stray",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Subnautica 2",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "System Shock Remake",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Engine.ini"
+  },
+  {
+    "Name": "Terminator Resistance",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`B8G8R8A8_TYPELESS` `Output Size` `Proxy_Revert_State` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "The Alters",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Stubborn accepting the ini tweaks. If you have issues, try installing the U+ mod"
+  },
+  {
+    "Name": "The Blood of Dawnwalker",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Bridge Curse: Road to Salvation",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Chant",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Use DX11"
+  },
+  {
+    "Name": "The Enjenir",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Enjenir: The Engineering Physics Building Simulator",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The First Berserker: Khazan",
+    "Status": "WIP",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "The Forgotten City",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`B8G8R8A8_TYPELESS` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "The Midnight Walk",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Outer Worlds 2",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Suicide of Rachel Foster",
+    "Status": "Done",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Talos Principle 2",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Talos Principle: Reawakened",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "THRESHOLD",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`B8G8R8A8_TYPELESS` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Tokyo Xtreme Racer",
+    "Status": "WIP",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "Tormented Souls 2",
+    "Status": "Done",
+    "Method": "upgrade",
+    "Upgrades": "`R10G10B10A2_UNORM` `Output Size`",
+    "Comments": "Turn off in game HDR"
+  },
+  {
+    "Name": "Transient",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Until Dawn",
+    "Status": "Done",
+    "Method": "native",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "VHOLUME",
+    "Status": "WIP",
+    "Method": "ini",
+    "Upgrades": null,
+    "Comments": "Needs Testing"
+  },
+  {
+    "Name": "What Remains of Edith Finch",
+    "Status": "WIP",
+    "Method": "upgrade",
+    "Upgrades": null,
+    "Comments": "needs DPI override"
+  }
+]

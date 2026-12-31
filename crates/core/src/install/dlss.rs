@@ -2,11 +2,13 @@
 
 use super::folder::Folder;
 use super::{Component, Package, Payload, Rule};
+use crate::base::archive;
 use crate::base::error::{Error, Result};
 use crate::base::pe::{self, Arch};
-use crate::base::{archive, web};
+use crate::base::version::numbers;
 use crate::rhi::{Dlss, Download};
-use std::collections::BTreeMap;
+use crate::sources::sums::Downloads;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -84,18 +86,22 @@ pub struct Found {
     pub version: Option<String>,
 }
 
-/// The DLLs a game has, its own or swapped.
+/// The DLLs a game has, its own or swapped. Those that came with what is installed are not among
+/// them: they go when it does.
 pub fn find(root: &Path) -> Vec<Found> {
     const DEEPEST: usize = 8;
     let mut by_kind: BTreeMap<Kind, Vec<PathBuf>> = BTreeMap::new();
+    let mut brought = BTreeSet::new();
     let mut left = vec![(root.to_path_buf(), 0)];
-    while let Some((folder, depth)) = left.pop() {
-        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+    while let Some((at, depth)) = left.pop() {
+        for entry in std::fs::read_dir(&at).into_iter().flatten().flatten() {
             let Ok(kind) = entry.file_type() else {
                 continue;
             };
             let name = entry.file_name();
-            if kind.is_dir() && depth < DEEPEST && !name.eq_ignore_ascii_case(".parasol") {
+            if kind.is_dir() && name.eq_ignore_ascii_case(".parasol") {
+                brought.extend(Folder::of_game(&at).paths().unwrap_or_default());
+            } else if kind.is_dir() && depth < DEEPEST {
                 left.push((entry.path(), depth + 1));
             } else if kind.is_file()
                 && let Some(kind) = Kind::of_file(&name.to_string_lossy())
@@ -104,8 +110,15 @@ pub fn find(root: &Path) -> Vec<Found> {
             }
         }
     }
+    for swapped in folder(root).paths().unwrap_or_default() {
+        brought.remove(&swapped);
+    }
     by_kind
         .into_iter()
+        .filter_map(|(kind, mut paths)| {
+            paths.retain(|path| !brought.contains(path));
+            (!paths.is_empty()).then_some((kind, paths))
+        })
         .map(|(kind, mut paths)| {
             paths.sort();
             let versions = paths.iter().filter_map(|path| pe::version(path));
@@ -122,19 +135,6 @@ pub fn find(root: &Path) -> Vec<Found> {
         .collect()
 }
 
-fn numbers(version: &str) -> Vec<u64> {
-    let parts = version.split(|c: char| !c.is_ascii_digit());
-    let mut out: Vec<u64> = parts.map_while(|part| part.parse().ok()).collect();
-    while out.last() == Some(&0) {
-        out.pop();
-    }
-    out
-}
-
-pub fn is_newer(version: &str, than: &str) -> bool {
-    numbers(version) > numbers(than)
-}
-
 /// Streamline 1 and 2 are called in different ways, so a game takes its own only.
 pub fn fits(kind: Kind, version: &str, now: Option<&str>) -> bool {
     let major = |version: &str| numbers(version).first().copied();
@@ -146,7 +146,7 @@ pub fn folder(root: &Path) -> Folder {
     Folder::with_records(root, &root.join(".parasol-dlss"))
 }
 
-pub fn swap(cache: &Path, root: &Path, found: &Found, to: &Download) -> Result<()> {
+pub fn swap(from: Downloads, root: &Path, found: &Found, to: &Download) -> Result<()> {
     if !fits(found.kind, &to.version, found.version.as_deref()) {
         return Err(Error::refused(format!(
             "Streamline {} for this game cannot be replaced with {}",
@@ -154,7 +154,7 @@ pub fn swap(cache: &Path, root: &Path, found: &Found, to: &Download) -> Result<(
             to.version
         )));
     }
-    let bytes = web::kept(cache, &to.url, None)?;
+    let bytes = from.file(&to.url)?;
     let dlls = archive::zip(&bytes, |name| name.to_ascii_lowercase().ends_with(".dll"))?;
     put(root, found, &to.version, &dlls)
 }
@@ -196,6 +196,24 @@ mod tests {
     use crate::base::pe::tests::versioned;
 
     #[test]
+    fn what_a_mod_brought_is_not_the_games() {
+        let game = tempfile::tempdir().unwrap();
+        let program = game.path().join("bin");
+        files::write(&program.join("nvngx_dlss.dll"), &versioned([2, 3, 1, 0])).unwrap();
+        let brought = Payload::new("sl.common.dll", versioned([2, 7, 0, 0]), Rule::Owned);
+        let package = Package {
+            version: "1".into(),
+            files: vec![brought],
+        };
+        Folder::of_game(&program)
+            .install(&Component::OptiScaler, &package, false, None)
+            .unwrap();
+        let found = find(game.path());
+        let kinds: Vec<_> = found.iter().map(|one| one.kind).collect();
+        assert_eq!(kinds, [Kind::Upscaling]);
+    }
+
+    #[test]
     fn a_games_dlls_are_swapped_and_put_back() {
         let game = tempfile::tempdir().unwrap();
         let at = game.path().join("Engine/Plugins/nvngx_dlss.dll");
@@ -232,12 +250,5 @@ mod tests {
         files::write(&at, &old).unwrap();
         folder(game.path()).remove(&dlss).unwrap();
         assert_eq!(files::read(&at).unwrap(), old);
-    }
-
-    #[test]
-    fn versions_are_compared_by_number() {
-        assert!(is_newer("310.10.0", "310.9.16"));
-        assert!(!is_newer("2.14.16.0", "2.14.16"));
-        assert!(!is_newer("310.9.16 (20/30/40/50)", "310.9.16"));
     }
 }

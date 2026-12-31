@@ -1,7 +1,6 @@
 //! Luma Framework's mods (github.com/Filoppi/Luma-Framework): one archive for each game, in the
 //! release's own list.
 
-use crate::Result;
 use crate::base::files::plain_name;
 use crate::base::pe::Arch;
 use crate::base::web::{self, Asset, Release};
@@ -9,7 +8,7 @@ use crate::parasol::Listed;
 use crate::rhi::{Manifest, of_game};
 use std::path::Path;
 
-const RELEASE: &str = "https://api.github.com/repos/Filoppi/Luma-Framework/releases/latest";
+pub const RELEASE: &str = "https://api.github.com/repos/Filoppi/Luma-Framework/releases/latest";
 
 #[derive(Clone, Debug, Default)]
 pub struct Luma(Option<Release>);
@@ -25,11 +24,6 @@ pub struct Mod {
 impl Luma {
     pub fn load(cache: &Path) -> Self {
         Self(web::kept_release(cache, RELEASE))
-    }
-
-    pub fn refresh(&mut self, cache: &Path) -> Result<()> {
-        self.0 = Some(web::release_at(cache, RELEASE)?);
-        Ok(())
     }
 
     pub fn listed(&self) -> Vec<Listed> {

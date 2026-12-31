@@ -3,7 +3,7 @@
 use crate::cards::stacks;
 use crate::lang::{l, lf};
 use crate::page::row;
-use crate::theme::Theme;
+use crate::theme::{Theme, text};
 use crate::view::Main;
 use crate::widgets::{Button, dim};
 use gpui::{
@@ -62,7 +62,7 @@ impl Section {
         match self {
             Section::Components => "Components",
             Section::Shaders => "Shaders",
-            Section::Addons => "Addons",
+            Section::Addons => "Add-ons",
             Section::Presets => "Presets",
             Section::Extras => "Extras",
             Section::Proton => "Proton",
@@ -193,7 +193,7 @@ impl Main {
             .on_click(cx.listener(|main, _, window, cx| main.open_section(None, window, cx)));
         let title = div()
             .flex_1()
-            .text_size(px(20.))
+            .text_size(text::TITLE)
             .line_height(px(28.))
             .font_weight(FontWeight::SEMIBOLD)
             .child(title);

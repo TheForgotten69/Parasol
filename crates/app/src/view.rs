@@ -4,14 +4,14 @@
 use crate::cards::{Beside, Line, Scrolls};
 use crate::extras::Browsed;
 use crate::field::{Field, Told};
-use crate::lang::{l, lf};
+use crate::lang::{l, l_of, lf};
 use crate::menus::{Menu, Sub};
 use crate::mods::Cog;
 use crate::panel::Section;
 use crate::settings::{Catches, Page};
 use crate::side::{Fits, Shown, Way, columns_at, measure};
 use crate::tabs::list_width;
-use crate::theme::{Fonts, Theme};
+use crate::theme::{Fonts, Theme, text};
 use crate::top::{BOTTOM, TOP};
 use crate::widgets::{
     self, Back, Button, Close, Down, Find, Forward, Left, Next, NextTab, Previous, PreviousTab,
@@ -36,7 +36,7 @@ use parasol_core::update::{self, Update};
 use parasol_core::{Error, Result};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -76,11 +76,41 @@ impl Switched {
 /// What the user is asked before it is done.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Asks {
-    /// In a game with an anti-cheat, these two.
+    /// In a game with an anti-cheat, these four.
     Install(Component),
     Switch(Switched),
+    Tune,
+    Add(Vec<(Dropped, PathBuf)>),
     /// It takes other mods out.
     Remove(Switched),
+    /// A backup, which may have programs started that are not now.
+    Restore(PathBuf),
+}
+
+/// What a file is to a game, by its name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dropped {
+    Addon,
+    /// The name it is to have, where that is not its own.
+    Dll(Option<&'static str>),
+    Preset,
+    Program,
+}
+
+impl Dropped {
+    fn of(path: &Path) -> Option<Self> {
+        let end = path.extension();
+        let end = end.map(|end| end.to_string_lossy().to_lowercase());
+        match end.as_deref() {
+            Some("addon" | "addon32" | "addon64") => Some(Self::Addon),
+            Some("dll" | "asi") => Some(Self::Dll(None)),
+            Some("ini" | "txt") => Some(Self::Preset),
+            None | Some("exe" | "appimage" | "x86_64" | "sh") if path.is_file() => {
+                Some(Self::Program)
+            }
+            _ => None,
+        }
+    }
 }
 
 /// What Steam has to be closed for.
@@ -108,6 +138,10 @@ pub struct Main {
     pub(crate) chosen: Option<Arc<Game>>,
     pub(crate) status: Option<Status>,
     pub(crate) busy: Option<String>,
+    /// Busy with no more than asking what is new.
+    pub(crate) is_checking: bool,
+    /// The window goes once what it is busy with is done.
+    closes: bool,
     pub(crate) notice: Option<Notice>,
     pub(crate) search: Entity<Field>,
     pub(crate) profile: Entity<Field>,
@@ -198,7 +232,11 @@ pub struct Main {
     pub(crate) beside: Beside,
     /// When the lists were last read.
     pub(crate) checked: Option<Instant>,
+    /// What could not be read then.
+    pub(crate) unread: Vec<String>,
     update: Option<Update>,
+    /// The version put in place of the one that runs.
+    updated: Option<String>,
     _heard: Vec<Subscription>,
 }
 
@@ -415,6 +453,8 @@ impl Main {
             chosen: None,
             status: None,
             busy: None,
+            is_checking: false,
+            closes: false,
             notice: None,
             search,
             profile,
@@ -441,7 +481,9 @@ impl Main {
             outdated: Vec::new(),
             beside: Beside::default(),
             checked: None,
+            unread: Vec::new(),
             update: None,
+            updated: None,
             _heard: heard,
         };
         window.focus(&main.ground, cx);
@@ -465,6 +507,11 @@ impl Main {
             self.refresh(window, cx);
         }
         self.watch(cx);
+        let main = cx.weak_entity();
+        window.on_window_should_close(cx, move |_, cx| {
+            main.update(cx, |main, cx| main.may_close(cx))
+                .unwrap_or(true)
+        });
         self._heard.extend([
             cx.observe_window_bounds(window, |main, window, cx| main.keep_window(window, cx)),
             cx.observe_window_activation(window, |main, window, cx| {
@@ -479,7 +526,7 @@ impl Main {
                     .timer(Duration::from_secs(60))
                     .await;
                 let minute = main.update_in(cx, |main, window, cx| {
-                    let is_due = main.checked.is_some_and(|at| at.elapsed() >= CHECK_EVERY);
+                    let is_due = main.checked.is_none_or(|at| at.elapsed() >= CHECK_EVERY);
                     let is_due = is_due && !main.options.checks_less;
                     if is_due && main.busy.is_none() {
                         main.refresh(window, cx);
@@ -493,23 +540,6 @@ impl Main {
                 if minute.is_err() {
                     break;
                 }
-            }
-        })
-        .detach();
-        let cache = self.parasol.dirs.cache.clone();
-        let asked = cx.background_spawn(async move {
-            match update::image() {
-                Some(_) => update::available(&cache),
-                None => Ok(None),
-            }
-        });
-        cx.spawn(async move |main, cx| {
-            // Being offline is said once already, by the lists.
-            if let Ok(Some(update)) = asked.await {
-                let _ = main.update(cx, |main, cx| {
-                    main.update = Some(update);
-                    cx.notify();
-                });
             }
         })
         .detach();
@@ -545,19 +575,26 @@ impl Main {
 
     pub(crate) fn refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.begin(l("Checking for updates..."), cx);
+        self.is_checking = true;
         let parasol = self.parasol.clone();
-        let asked = cx.background_spawn(async move { parasol.refresh() });
+        let asked = cx.background_spawn(async move {
+            (parasol.refresh(), update::available(&parasol.dirs.cache))
+        });
         cx.spawn_in(window, async move |main, cx| {
-            let problems = asked.await;
+            let (problems, update) = asked.await;
             let _ = main.update_in(cx, |main, window, cx| {
-                main.busy = None;
+                (main.busy, main.is_checking) = (None, false);
                 main.checked = Some(Instant::now());
                 main.is_fresh = true;
+                // The one that was put here runs from the next start.
+                main.update = update.filter(|new| Some(&new.version) != main.updated.as_ref());
                 if !problems.is_empty() {
-                    let text = "Some lists could not be updated. Parasol is using the previous \
-                                versions of those lists. {0}";
-                    main.tell(lf(text, &[&problems.join(". ")]), true);
+                    let text = "Parasol could not check for all updates. Previous information is \
+                                still in use.\n{0}";
+                    let told: Vec<_> = problems.iter().map(|one| l_of(one)).collect();
+                    main.tell(lf(text, &[&told.join(". ")]), true);
                 }
+                main.unread = problems;
                 main.scan(window, cx);
             });
         })
@@ -627,16 +664,45 @@ impl Main {
         self.pick_section(all[next], window, cx);
     }
 
-    /// Not in the middle of an install, which the bar below tells of.
-    fn quit(&mut self, window: &mut Window) {
-        if self.busy.is_some() {
-            return;
+    fn quit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.may_close(cx) {
+            window.remove_window();
+        }
+    }
+
+    /// Not in the middle of an install: the window goes after it then, as the bar below tells.
+    fn may_close(&mut self, cx: &mut Context<Self>) -> bool {
+        if let Some(busy) = self.busy.as_ref().filter(|_| !self.is_checking) {
+            if !self.closes {
+                let text = lf("{0} Parasol will close when done.", &[busy]);
+                (self.busy, self.closes) = (Some(text), true);
+                self.notice = None;
+                cx.notify();
+            }
+            return false;
         }
         if let Some((game, text)) = self.unwritten.take() {
             // The window is gone before anything in the background is done.
             let _ = self.parasol.choose(&game, |c| c.note = text);
         }
-        window.remove_window();
+        true
+    }
+
+    /// The end of what `begin` told of. After a problem the window stays, to tell it.
+    fn finish(&mut self, is_done: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.busy = None;
+        if std::mem::take(&mut self.closes) && is_done {
+            self.quit(window, cx);
+        }
+    }
+
+    /// Tells that something else has to be done first.
+    pub(crate) fn is_busy(&mut self, cx: &mut Context<Self>) -> bool {
+        if self.busy.is_some() {
+            self.tell(l("Parasol is busy. Try again when it finishes."), true);
+            cx.notify();
+        }
+        self.busy.is_some()
     }
 
     /// Keeps the window's size once it was left as it is for a moment.
@@ -731,8 +797,9 @@ impl Main {
     }
 
     pub(crate) fn tell(&mut self, text: impl Into<String>, is_problem: bool) {
+        let text: String = text.into();
         self.notice = Some(Notice {
-            text: text.into(),
+            text: l_of(&text),
             is_problem,
             replace: None,
             asks: None,
@@ -883,17 +950,19 @@ impl Main {
     /// What the user has done by itself once the newest versions are known.
     fn after_check(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (parasol, games) = (self.parasol.clone(), self.games.clone());
-        let backed_up = cx.background_spawn(async move { parasol.back_up_daily() });
-        cx.spawn(async move |main, cx| {
-            if let Err(problem) = backed_up.await {
-                let _ = main.update(cx, |main, cx| {
-                    main.tell(problem.to_string(), true);
-                    cx.notify();
-                });
-            }
-        })
-        .detach();
-        if self.options.updates_alone && !self.outdated.is_empty() && self.busy.is_none() {
+        let updates = self.options.updates_alone && !self.outdated.is_empty();
+        if !updates || self.busy.is_some() {
+            let backed_up = cx.background_spawn(async move { parasol.back_up_daily() });
+            cx.spawn(async move |main, cx| {
+                if let Err(problem) = backed_up.await {
+                    let _ = main.update(cx, |main, cx| {
+                        main.tell(problem.to_string(), true);
+                        cx.notify();
+                    });
+                }
+            })
+            .detach();
+        } else {
             let (mut outdated, done) =
                 (self.outdated.clone(), l("Automatic updates are complete."));
             self.run(
@@ -907,7 +976,9 @@ impl Main {
                         game.is_none_or(|game| parasol.state_of(game) != Running::No)
                     };
                     outdated.retain(|one| !runs(one));
+                    let backed_up = parasol.back_up_daily();
                     parasol.update_all(&games, &outdated)?;
+                    backed_up?;
                     Ok(match outdated.is_empty() {
                         true => String::new(),
                         false => done.into(),
@@ -939,10 +1010,19 @@ impl Main {
             self.read_beside(game.clone(), cx);
             (self.open, self.cog, self.menu) = (None, None, None);
             (self.proton, self.edited) = (None, None);
+            // What was asked was about the other game.
+            self.notice = self.notice.take().filter(|notice| {
+                let is_of_game = |asks: &Asks| !matches!(asks, Asks::Restore(_));
+                let asks = notice.asks.as_ref().is_some_and(is_of_game);
+                !asks && notice.replace.is_none() && notice.waits.is_none()
+            });
+            for field in [&self.fields.name, &self.fields.arguments, &self.profile] {
+                field.update(cx, |field, cx| field.set("", window, cx));
+            }
         }
         self.fields
             .name
-            .update(cx, |field, cx| field.set(&game.name, window, cx));
+            .update(cx, |field, cx| field.follow(&game.name, window, cx));
         window.set_window_title(&format!("{} — Parasol", game.name));
         self.chosen = Some(game);
         self.read_status(window, cx);
@@ -1006,42 +1086,108 @@ impl Main {
 
     /// Files let go of over the window: a game's program, an add-on or a preset.
     fn drop_files(&mut self, paths: &[PathBuf], window: &mut Window, cx: &mut Context<Self>) {
+        let mut files = Vec::new();
         for path in paths {
-            let end = path
-                .extension()
-                .map(|end| end.to_string_lossy().to_lowercase());
-            let path = path.clone();
-            match end.as_deref() {
-                Some("addon" | "addon32" | "addon64") => self.work(
-                    l("Working...").into(),
-                    l("The addon has been added.").into(),
-                    Then::Status,
-                    window,
-                    cx,
-                    move |parasol, game| parasol.add_addon(game, &path),
-                ),
-                Some("dll" | "asi") => self.add_dll(path, None, window, cx),
-                Some("ini" | "txt") => self.work(
-                    l("Working...").into(),
-                    l("The preset has been added.").into(),
-                    Then::Status,
-                    window,
-                    cx,
-                    move |parasol, game| parasol.add_preset(game, &path),
-                ),
-                None | Some("exe" | "appimage" | "x86_64" | "sh") if path.is_file() => {
-                    match self.parasol.add(&path) {
-                        Ok(()) => self.scan(window, cx),
-                        Err(problem) => self.tell(problem.to_string(), true),
-                    }
-                }
-                _ => {
+            match Dropped::of(path) {
+                Some(Dropped::Program) => match self.parasol.add(path) {
+                    Ok(()) => self.scan(window, cx),
+                    Err(problem) => self.tell(problem.to_string(), true),
+                },
+                Some(what) => files.push((what, path.clone())),
+                None => {
                     let text = "{0} is not a game executable, a DLL, an addon or a preset.";
                     self.tell(lf(text, &[&path.display()]), true);
                 }
             }
         }
+        if !files.is_empty() {
+            self.add_files(files, window, cx);
+        }
         cx.notify();
+    }
+
+    /// Puts files of the user's in the chosen game, all as one piece of work.
+    pub(crate) fn add_files(
+        &mut self,
+        files: Vec<(Dropped, PathBuf)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_guarded() && files.iter().any(|(what, _)| *what != Dropped::Preset) {
+            return self.ask_guard(Asks::Add(files), cx);
+        }
+        let (doing, done) = match files.as_slice() {
+            [(Dropped::Dll(name), path)] => {
+                let file = path.file_name().unwrap_or_default().to_string_lossy();
+                let file = name.map_or_else(|| file.into_owned(), String::from);
+                let doing = lf("Installing {0}…", &[&file]);
+                (doing, lf("{0} is installed", &[&file]))
+            }
+            [(Dropped::Preset, _)] => {
+                let done = l("The preset has been added.");
+                (l("Working...").into(), done.into())
+            }
+            [_] => (l("Working...").into(), l("Add-on added.").into()),
+            all => {
+                let done = lf("{0} files added.", &[&all.len()]);
+                (l("Working...").into(), done)
+            }
+        };
+        self.work(
+            doing,
+            done,
+            Then::Status,
+            window,
+            cx,
+            move |parasol, game| {
+                files.iter().try_for_each(|(what, path)| match what {
+                    Dropped::Addon => parasol.add_addon(game, path),
+                    Dropped::Dll(name) => parasol.add_dll(game, path, *name),
+                    Dropped::Preset => parasol.add_preset(game, path),
+                    Dropped::Program => Ok(()),
+                })
+            },
+        );
+    }
+
+    /// Takes the choices of a backup; asks first where it would have programs run that do not now.
+    pub(crate) fn restore(
+        &mut self,
+        path: PathBuf,
+        is_sure: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if is_sure {
+            let done = l("Restore finished.").to_string();
+            self.run(
+                l("Working...").into(),
+                Then::All,
+                window,
+                cx,
+                move |parasol| parasol.restore(&path).map(|()| done),
+            );
+            return;
+        }
+        let (parasol, at) = (self.parasol.clone(), path.clone());
+        let asked = cx.background_spawn(async move { parasol.runs_in(&at) });
+        cx.spawn_in(window, async move |main, cx| {
+            let runs = asked.await;
+            let _ = main.update_in(cx, |main, window, cx| {
+                match runs {
+                    Ok(runs) if runs.is_empty() => main.restore(path, true, window, cx),
+                    Ok(runs) => {
+                        let text = "Restore this backup? Parasol would run these programs or use \
+                                    these launch settings:\n\n{0}\n\nContinue only if you trust \
+                                    the source of the backup.";
+                        main.ask_first(lf(text, &[&runs.join("\n")]), Asks::Restore(path));
+                    }
+                    Err(problem) => main.tell(problem.to_string(), true),
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     /// Writes the note once nothing was typed for a moment.
@@ -1294,10 +1440,10 @@ impl Main {
                             let arguments = status.arguments.clone().unwrap_or_default();
                             main.fields
                                 .arguments
-                                .update(cx, |field, cx| field.set(&arguments, window, cx));
+                                .update(cx, |field, cx| field.follow(&arguments, window, cx));
                             let profile = status.profile.clone().unwrap_or_default();
                             main.profile
-                                .update(cx, |field, cx| field.set(&profile, window, cx));
+                                .update(cx, |field, cx| field.follow(&profile, window, cx));
                             match status.is_modded() {
                                 true => main.modded.insert(id.clone()),
                                 false => main.modded.remove(&id),
@@ -1345,10 +1491,11 @@ impl Main {
         cx: &mut Context<Self>,
         work: impl FnOnce(&Parasol, &Game) -> Result<()> + Send + 'static,
     ) {
-        let Some(game) = self.chosen.clone().filter(|_| self.busy.is_none()) else {
+        let Some(game) = self.chosen.clone().filter(|_| !self.is_busy(cx)) else {
             return;
         };
-        self.run_replacing(offer, doing, then, window, cx, move |parasol| {
+        let about = Some((game.id.clone(), offer));
+        self.run_replacing(about, doing, then, window, cx, move |parasol| {
             work(parasol, &game).map(|()| done)
         });
     }
@@ -1362,14 +1509,15 @@ impl Main {
         cx: &mut Context<Self>,
         work: impl FnOnce(&Parasol) -> Result<String> + Send + 'static,
     ) {
-        if self.busy.is_none() {
+        if !self.is_busy(cx) {
             self.run_replacing(None, doing, then, window, cx, work);
         }
     }
 
+    /// `about` is the game it is done in, and what is offered there when it is stopped.
     fn run_replacing(
         &mut self,
-        offer: Option<Offer>,
+        about: Option<(String, Option<Offer>)>,
         doing: String,
         then: Then,
         window: &mut Window,
@@ -1382,7 +1530,12 @@ impl Main {
         cx.spawn_in(window, async move |main, cx| {
             let result = asked.await;
             let _ = main.update_in(cx, |main, window, cx| {
-                main.busy = None;
+                main.finish(result.is_ok(), window, cx);
+                let (game, offer) = about.unzip();
+                let chosen = main.chosen.as_ref().map(|game| &game.id);
+                // Another one may have been chosen meanwhile, which the offer is not for.
+                let is_elsewhere = game.is_some() && game.as_ref() != chosen;
+                let offer = offer.flatten().filter(|_| !is_elsewhere);
                 match result {
                     Ok(done) if done.is_empty() => {}
                     Ok(done) => main.tell(done, false),
@@ -1414,11 +1567,16 @@ impl Main {
                     }
                 }
                 match then {
+                    Then::Status if is_elsewhere => main.scan(window, cx),
                     Then::Status => main.read_status(window, cx),
                     Then::Games => main.scan(window, cx),
                     Then::All => {
                         main.look = main.parasol.look();
                         main.options = main.parasol.options();
+                        let peak = main.options.reshade.peak.map(|peak| peak.to_string());
+                        main.fields.peak.update(cx, |field, cx| {
+                            field.set(&peak.unwrap_or_default(), window, cx);
+                        });
                         main.show_options(cx);
                         main.scan(window, cx);
                     }
@@ -1519,23 +1677,28 @@ impl Main {
         );
     }
 
-    /// The user goes on in a game with an anti-cheat, and is not asked again for it.
+    /// The user goes on. In a game with an anti-cheat they are not asked again for it.
     fn go_on(&mut self, asked: Asks, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(game) = self.chosen.clone() else {
+        if self.is_busy(cx) {
             return;
-        };
+        }
         self.notice = None;
-        if let Asks::Remove(to) = asked {
-            return self.choose_reshade(to, true, window, cx);
-        }
-        match (self.parasol.choose(&game, |c| c.knows_guard = true), asked) {
-            (Ok(()), Asks::Install(component)) => self.install(component, false, window, cx),
-            (Ok(()), Asks::Switch(to) | Asks::Remove(to)) => {
-                self.choose_reshade(to, false, window, cx);
-            }
-            (Err(problem), _) => self.tell(problem.to_string(), true),
-        }
         cx.notify();
+        let is_of_guard = !matches!(asked, Asks::Remove(_) | Asks::Restore(_));
+        if is_of_guard
+            && let Some(game) = &self.chosen
+            && let Err(problem) = self.parasol.choose(game, |c| c.knows_guard = true)
+        {
+            return self.tell(problem.to_string(), true);
+        }
+        match asked {
+            Asks::Install(component) => self.install(component, false, window, cx),
+            Asks::Switch(to) => self.choose_reshade(to, false, window, cx),
+            Asks::Tune => self.tune_game(window, cx),
+            Asks::Add(files) => self.add_files(files, window, cx),
+            Asks::Remove(to) => self.choose_reshade(to, true, window, cx),
+            Asks::Restore(path) => self.restore(path, true, window, cx),
+        }
     }
 
     pub(crate) fn remove(
@@ -1572,6 +1735,10 @@ impl Main {
     }
 
     pub(crate) fn keep_profile(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_busy(cx) {
+            return;
+        }
+        self.profile.update(cx, |field, cx| field.settle(cx));
         let text = self.profile.read(cx).text(cx).trim().to_string();
         self.work(
             l("Working...").into(),
@@ -1646,19 +1813,26 @@ impl Main {
         cx.notify();
     }
 
-    fn install_update(&mut self, cx: &mut Context<Self>) {
-        let (Some(update), Some(image)) = (self.update.clone(), update::image()) else {
+    fn install_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(update) = self.update.clone() else {
             return;
         };
+        let Some(image) = update::image() else {
+            let text = "The AppImage was moved or renamed, so Parasol cannot update it. Start \
+                        Parasol again from its new location.";
+            self.tell(text, true);
+            return cx.notify();
+        };
         self.begin(l("Downloading the new version of Parasol…"), cx);
+        let version = update.version.clone();
         let asked = cx.background_spawn(async move { update::install(&update, &image) });
-        cx.spawn(async move |main, cx| {
+        cx.spawn_in(window, async move |main, cx| {
             let result = asked.await;
-            let _ = main.update(cx, |main, cx| {
-                main.busy = None;
+            let _ = main.update_in(cx, |main, window, cx| {
+                main.finish(result.is_ok(), window, cx);
                 match result {
                     Ok(()) => {
-                        main.update = None;
+                        (main.update, main.updated) = (None, Some(version));
                         main.tell(
                             l("Parasol has been updated. Restart it to use the new version."),
                             false,
@@ -1673,31 +1847,50 @@ impl Main {
     }
 
     fn bar(&self, t: &Theme, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        // What is told while it is busy is about that, and goes when it is done.
         let (text, ground, ink) = match (&self.busy, &self.notice) {
-            (Some(busy), _) => (busy.clone(), t.action.ground, t.action.ink),
-            (None, Some(notice)) if notice.is_problem => (notice.text.clone(), t.bad_ground, t.bad),
-            (None, Some(notice)) if notice.waits.is_some() || notice.asks.is_some() => {
+            (_, Some(notice)) if notice.is_problem => (notice.text.clone(), t.bad_ground, t.bad),
+            (_, Some(notice)) if notice.waits.is_some() || notice.asks.is_some() => {
                 (notice.text.clone(), t.action.ground, t.ink)
             }
-            (None, Some(notice)) => (notice.text.clone(), t.card_hover, t.good),
+            (_, Some(notice)) => (notice.text.clone(), t.card_hover, t.good),
+            (Some(busy), None) => (busy.clone(), t.action.ground, t.action.ink),
             (None, None) => return None,
         };
         let replace = self.notice.as_ref().and_then(|n| n.replace.clone());
         let asks = self.notice.as_ref().and_then(|n| n.asks.clone());
         let waits = self.notice.as_ref().and_then(|n| n.waits);
-        let can_close = self.busy.is_none();
+        let can_close = self.notice.is_some();
+        // All that a backup would run is to be read; it is asked for in the settings alone, which
+        // give way to the bar.
+        let told = div().flex_1().min_w_0();
+        let is_whole = matches!(asks, Some(Asks::Restore(_)));
+        let told = match is_whole {
+            true => {
+                let lines = text
+                    .lines()
+                    .map(|line| div().min_h(px(20.)).child(line.to_string()));
+                let lines: Vec<_> = lines.collect();
+                let told = told.id("told").max_h(px(240.)).overflow_y_scroll();
+                told.children(lines).into_any_element()
+            }
+            false => told.line_clamp(2).child(text).into_any_element(),
+        };
         Some(
             div()
                 .flex()
                 .items_center()
                 .gap(px(12.))
                 .px(px(20.))
-                .h(px(NOTICE))
+                .map(|d| match is_whole {
+                    true => d.py(px(12.)),
+                    false => d.h(px(NOTICE)),
+                })
                 .flex_none()
                 .bg(ground)
                 .text_color(ink)
-                .text_size(px(13.))
-                .child(div().flex_1().min_w_0().line_clamp(2).child(text))
+                .text_size(text::BODY)
+                .child(told)
                 .when_some(replace, |d, offer| {
                     d.child(
                         Button::new("replace", l("Back up and install")).on_click(cx.listener(
@@ -1776,7 +1969,7 @@ impl Render for Main {
             .bg(t.window)
             .text_color(t.ink)
             .font_family(cx.global::<Fonts>().text.clone())
-            .text_size(px(14.))
+            .text_size(text::LABEL)
             .line_height(px(20.))
             .on_action(|_: &Next, window, cx| window.focus_next(cx))
             .on_action(|_: &Previous, window, cx| window.focus_prev(cx))
@@ -1812,7 +2005,7 @@ impl Render for Main {
             .on_action(cx.listener(|main, _: &widgets::Settings, window, cx| {
                 main.turn_settings(window, cx);
             }))
-            .on_action(cx.listener(|main, _: &Quit, window, _| main.quit(window)))
+            .on_action(cx.listener(|main, _: &Quit, window, cx| main.quit(window, cx)))
             .on_mouse_down(
                 MouseButton::Navigate(NavigationDirection::Back),
                 cx.listener(|main, _, window, cx| main.step(-1, window, cx)),
@@ -1873,7 +2066,9 @@ impl Render for Main {
                             Button::new("update", l("Update"))
                                 .primary()
                                 .enabled(self.busy.is_none())
-                                .on_click(cx.listener(|main, _, _, cx| main.install_update(cx))),
+                                .on_click(cx.listener(|main, _, window, cx| {
+                                    main.install_update(window, cx);
+                                })),
                         ),
                 )
             })
@@ -2123,6 +2318,11 @@ mod tests {
                 page: None,
             };
             main.mods = vec![(mod_, id)];
+            let other = Game {
+                id: "other".into(),
+                ..(*main.games[0]).clone()
+            };
+            main.games.push(Arc::new(other));
             cx.notify();
         });
         let click = |cx: &mut gpui::VisualTestContext, name: &str| {
@@ -2275,10 +2475,11 @@ mod tests {
         let mut cx = gpui::VisualTestContext::from_window(window.into(), cx);
         let id = main.read_with(&cx, |main, _| main.chosen.as_ref().unwrap().id.clone());
         for width in [960., 1100., 1240., 1400.] {
-            for is_old in [false, true] {
+            for (is_old, is_unread) in [(false, false), (false, true), (true, false)] {
                 cx.simulate_resize(gpui::size(px(width), px(800.)));
                 main.update(&mut cx, |main, cx| {
                     main.checked = Some(Instant::now());
+                    main.unread = is_unread.then(|| "a".to_string()).into_iter().collect();
                     main.outdated = match is_old {
                         true => vec![Outdated {
                             game: id.clone(),
@@ -2292,9 +2493,50 @@ mod tests {
                 cx.update(|window, _| window.refresh());
                 cx.run_until_parked();
                 let end = crate::widgets::PLACES.take()["Settings"].right();
-                assert!(end <= px(width), "{end:?} of {width}, {is_old}");
+                assert!(end <= px(width), "{end:?} of {width}, {is_old} {is_unread}");
             }
         }
+    }
+
+    #[gpui::test]
+    fn what_is_of_a_game_goes_with_it(cx: &mut TestAppContext) {
+        let home = tempfile::tempdir().unwrap();
+        let window = window(cx, home.path());
+        let arguments = |main: &Main, cx: &gpui::App| main.fields.arguments.read(cx).text(cx);
+        window
+            .update(cx, |main, window, cx| {
+                let field = main.fields.arguments.clone();
+                field.update(cx, |field, cx| field.set("-typed", window, cx));
+                main.ask_first("?".into(), Asks::Tune);
+                let game = main.chosen.clone().unwrap();
+                main.choose_game(game.clone(), window, cx);
+                assert!(main.notice.is_some());
+                let other = Arc::new(Game {
+                    id: "other".into(),
+                    ..(*game).clone()
+                });
+                main.choose_game(other, window, cx);
+                assert!(main.notice.is_none());
+                assert_eq!(arguments(main, cx), "");
+            })
+            .unwrap();
+    }
+
+    #[gpui::test]
+    fn the_window_waits_for_what_it_is_busy_with(cx: &mut TestAppContext) {
+        let home = tempfile::tempdir().unwrap();
+        let window = window(cx, home.path());
+        window
+            .update(cx, |main, _, cx| {
+                assert!(main.may_close(cx));
+                main.begin("Installing A…", cx);
+                assert!(!main.may_close(cx) && !main.may_close(cx));
+                let busy = main.busy.as_deref().unwrap();
+                assert_eq!(busy, "Installing A… Parasol will close when done.");
+                main.is_checking = true;
+                assert!(main.may_close(cx));
+            })
+            .unwrap();
     }
 
     #[gpui::test]
@@ -2310,6 +2552,14 @@ mod tests {
                 assert!(main.notice.as_ref().unwrap().text.contains("readme.pdf"));
             })
             .unwrap();
+        for (name, expected) in [
+            ("/x/a.ADDON64", Some(Dropped::Addon)),
+            ("/x/a.asi", Some(Dropped::Dll(None))),
+            ("/x/a.ini", Some(Dropped::Preset)),
+            ("/x/gone.exe", None),
+        ] {
+            assert_eq!(Dropped::of(Path::new(name)), expected, "{name}");
+        }
         cx.run_until_parked();
         let has = window.read_with(cx, |main, _| {
             main.games.iter().any(|game| game.name == "Other Game")

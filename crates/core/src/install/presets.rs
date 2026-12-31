@@ -126,7 +126,7 @@ pub fn choose(setup: &Setup, file: &str) -> Result<()> {
 
 /// Copies the presets of a game's one ReShade to its other, and has it use the same, `chosen`.
 /// One with no effect on is left. Of two with one name the later changed is used, and an older
-/// one there is kept under another.
+/// one there is kept under another, unless nothing was ever set in it.
 pub fn carry(from: &Setup, chosen: &str, to: &Setup) -> Result<()> {
     for (file, effects) in found(from) {
         if effects.is_empty() {
@@ -138,10 +138,16 @@ pub fn carry(from: &Setup, chosen: &str, to: &Setup) -> Result<()> {
         if at.is_file() {
             let changed = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
             let is_used = read(&at).is_some_and(|effects| !effects.is_empty());
-            if files::read(&at)? == contents || is_used && changed(&at) > changed(&mine) {
+            let theirs = files::read(&at)?;
+            if theirs == contents || is_used && changed(&at) > changed(&mine) {
                 continue;
             }
-            if is_used {
+            // ReShade writes one with no sections by itself.
+            let is_bare = read(&at).is_some_and(|effects| effects.is_empty())
+                && !theirs
+                    .split(|b| *b == b'\n')
+                    .any(|line| line.starts_with(b"["));
+            if !is_bare {
                 let beside = kept_as(&at);
                 std::fs::rename(&at, &beside).map_err(|e| Error::file(&at, e))?;
             }
@@ -171,6 +177,29 @@ mod tests {
     use super::*;
     use crate::base::dirs::Dirs;
     use crate::games::Sandbox;
+
+    #[test]
+    fn a_preset_that_is_carried_over_another_loses_none() {
+        let home = tempfile::tempdir().unwrap();
+        let folders = ["from", "to"].map(|name| home.path().join(name));
+        let [from, to] = folders.each_ref().map(|at| {
+            std::fs::create_dir(at).unwrap();
+            Setup::windows(at)
+        });
+        let put = |at: &Path, name: &str, text: &str| std::fs::write(at.join(name), text).unwrap();
+        // Older than the one carried, or equally old.
+        put(&folders[1], "Off.ini", "Techniques=\n[SMAA.fx]\nx=2\n");
+        put(&folders[1], "Bare.ini", "Techniques=\n");
+        for name in ["Off.ini", "Bare.ini"] {
+            put(&folders[0], name, "Techniques=A@SMAA.fx\n");
+        }
+        carry(&from, "Off.ini", &to).unwrap();
+        let read = |name: &str| std::fs::read_to_string(folders[1].join(name)).ok();
+        assert!(read("Off.ini").unwrap().contains("SMAA"));
+        assert!(read("Off (1).ini").unwrap().contains("x=2"));
+        assert_eq!(read("Bare.ini"), read("Off.ini"));
+        assert_eq!(read("Bare (1).ini"), None);
+    }
 
     #[test]
     fn a_preset_is_added_and_says_what_it_lacks() {

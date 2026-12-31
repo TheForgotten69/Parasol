@@ -7,9 +7,10 @@ use crate::base::dirs::Dirs;
 use crate::base::error::{Error, Result};
 use crate::base::{archive, files, web};
 use crate::games::Sandbox;
+use crate::sources::sums::Downloads;
 use std::path::{Path, PathBuf};
 
-const REPOSITORY: &str = "TheForgotten69/reshade";
+pub const REPOSITORY: &str = "TheForgotten69/reshade";
 const LIBRARY: &str = "lib/reshade/ReShade64.so";
 const LAYER: &str = "share/vulkan/implicit_layer.d/ReShade64.json";
 const SHADERS: &str = "share/reshade/reshade-shaders/";
@@ -95,6 +96,12 @@ impl Runtime {
             found.extend(library.filter(|at| at.is_file()));
         }
         found
+    }
+
+    /// Of the one Parasol installed, without a look at its files.
+    pub fn version(&self) -> Option<String> {
+        let mut installed = self.folder.installed().ok()?;
+        installed.remove(&Component::NativeReShade)
     }
 
     pub fn status(&self) -> Result<Status> {
@@ -206,10 +213,6 @@ fn first_part(path: &Path) -> Option<String> {
 }
 
 /// Betas count: there is no other release yet.
-pub fn latest(cache: &Path) -> Result<(String, web::Asset)> {
-    find(cache, None)
-}
-
 fn find(cache: &Path, version: Option<&str>) -> Result<(String, web::Asset)> {
     let mut all = usable(web::releases(cache, REPOSITORY)?);
     all.find(|(tag, _)| version.is_none_or(|version| tag == version))
@@ -237,30 +240,23 @@ fn usable(releases: Vec<web::Release>) -> impl Iterator<Item = (String, web::Ass
     })
 }
 
-fn archive(cache: &Path, version: Option<&str>) -> Result<(String, Vec<archive::Entry>)> {
-    let (version, asset) = find(cache, version)?;
-    let sum = asset.sha256().ok_or_else(|| {
-        Error::format(
-            "GitHub did not provide a checksum for native ReShade, so Parasol did not \
-                       use it",
-        )
-    })?;
-    let bytes = web::kept(cache, &asset.browser_download_url, Some(sum))?;
-    Ok((version, archive::tar_xz(&bytes)?))
+fn archive(from: Downloads, version: Option<&str>) -> Result<(String, Vec<archive::Entry>)> {
+    let (version, asset) = find(from.cache, version)?;
+    Ok((version, archive::tar_xz(&from.asset(&asset)?)?))
 }
 
 /// `version` is the one wanted over the newest.
-pub fn fetch(cache: &Path, version: Option<&str>) -> Result<Package> {
-    let (version, found) = archive(cache, version)?;
+pub fn fetch(from: Downloads, version: Option<&str>) -> Result<Package> {
+    let (version, found) = archive(from, version)?;
     Ok(Package {
         version,
         files: chosen(found)?,
     })
 }
 
-/// One file of the download, with the version it is of.
-pub fn file(cache: &Path, name: &str) -> Result<(String, Vec<u8>)> {
-    let (version, found) = archive(cache, None)?;
+/// One file of a version's download, or of the newest, with the version it is of.
+pub fn file(from: Downloads, version: Option<&str>, name: &str) -> Result<(String, Vec<u8>)> {
+    let (version, found) = archive(from, version)?;
     let file = found.into_iter().find(|(path, _)| path == name);
     let (_, bytes) = file.ok_or_else(|| {
         Error::format(format!("Native ReShade {version} does not include {name}"))

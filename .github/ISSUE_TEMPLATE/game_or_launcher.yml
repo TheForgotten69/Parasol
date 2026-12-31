@@ -1,0 +1,38 @@
+name: A game or launcher is missing or detected wrongly
+description: Help us find your game, launcher or emulator.
+labels: ["bug"]
+body:
+  - type: input
+    id: launcher
+    attributes:
+      label: Which launcher or emulator do you use and how did you install it?
+      description: "Include the installation type, such as a package, Flatpak, Snap or AppImage."
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Which game is affected?
+      description: Leave this blank if the whole launcher is missing.
+    validations:
+      required: false
+  - type: textarea
+    id: actual
+    attributes:
+      label: What does Parasol show?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should Parasol show instead?
+    validations:
+      required: true
+  - type: textarea
+    id: paths
+    attributes:
+      label: Where are the files?
+      description: "Give the paths to the launcher or emulator and the game if you know them. Replace your home folder with `~`."
+      render: text
+    validations:
+      required: false

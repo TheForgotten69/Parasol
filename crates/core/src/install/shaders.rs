@@ -100,12 +100,8 @@ impl Store {
             match (asset, &pack.other_url) {
                 (Some(asset), _) => {
                     web::download(&asset.browser_download_url, None, part)?;
-                    let sum = asset.sha256().map(str::to_lowercase);
-                    if sum.is_some_and(|sum| files::sha256_of(part).is_ok_and(|is| is != sum)) {
-                        return Err(Error::format(format!(
-                            "{} does not match its checksum, so it was not used",
-                            asset.name
-                        )));
+                    if let Some(sum) = asset.sha256() {
+                        web::checked_file(&asset.name, part, sum)?;
                     }
                     self.keep(pack, &asset.name, &release.tag_name, part)?;
                     return Ok(true);

@@ -7,9 +7,9 @@ use crate::menus::Menu;
 use crate::page::{columns, row, wrapping};
 use crate::panel::Section;
 use crate::tabs::LAYOUTS;
-use crate::theme::{PRESETS, Theme, USUAL};
+use crate::theme::{PRESETS, Theme, USUAL, corner, text};
 use crate::view::{Main, Then};
-use crate::widgets::{Button, Switch, card, dim, focusable, grid, link, menu_item, segment};
+use crate::widgets::{Button, Switch, card, dim, focusable, grid, hint, link, menu_item, segment};
 use gpui::{
     AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, KeyDownEvent,
     ParentElement, Role, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder,
@@ -228,16 +228,18 @@ impl Main {
             .aria_label(text.clone());
         let line = if is_open { t.accent } else { t.plain.line };
         focusable(element, t, line)
-            .when(is_open, |d| d.track_focus(&self.key_box))
+            .when(is_open, |d| {
+                d.track_focus(&self.key_box).key_context("KeyBox")
+            })
             .flex()
             .items_center()
             .justify_center()
             .min_w(px(150.))
             .h(px(34.))
             .px(px(14.))
-            .rounded(px(8.))
+            .rounded(corner::CONTROL)
             .bg(t.plain.ground)
-            .text_size(px(13.))
+            .text_size(text::BODY)
             .text_color(if is_open { t.accent } else { t.plain.ink })
             .cursor_pointer()
             .child(text)
@@ -292,6 +294,9 @@ impl Main {
     }
 
     pub(crate) fn keep_grid_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_busy(cx) {
+            return;
+        }
         let key = self.fields.grid_key.read(cx).text(cx);
         self.fields
             .grid_key
@@ -312,6 +317,9 @@ impl Main {
     }
 
     pub(crate) fn keep_token(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_busy(cx) {
+            return;
+        }
         let token = self.fields.token.read(cx).text(cx);
         self.fields
             .token
@@ -789,7 +797,7 @@ impl Main {
             main.keep_options(cx, |options| options.reshade.folder = None);
         });
         let folders = row()
-            .child(Button::new("shots-folder", l("Browse")).on_click(browse))
+            .child(Button::new("shots-folder", l("Choose folder...")).on_click(browse))
             .when(folder.is_some(), |d| {
                 d.child(Button::new("no-shots-folder", l("Reset")).on_click(forget))
             });
@@ -1149,16 +1157,7 @@ impl Main {
                 window,
                 cx,
                 l("Choose a backup..."),
-                |main, path, window, cx| {
-                    let done = l("Restore finished.").to_string();
-                    main.run(
-                        l("Working...").into(),
-                        Then::All,
-                        window,
-                        cx,
-                        move |parasol| parasol.restore(&path).map(|()| done),
-                    );
-                },
+                |main, path, window, cx| main.restore(path, false, window, cx),
             );
         });
         let now = Button::new("back-up", l("Back up now")).enabled(idle && back_up.is_some());
@@ -1256,7 +1255,7 @@ impl Main {
                     .child(
                         div()
                             .pt(px(6.))
-                            .text_size(px(15.))
+                            .text_size(text::HEADING)
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(l("Browse settings")),
                     )
@@ -1330,7 +1329,7 @@ impl Main {
                     .px(px(12.))
                     .pt(px(14.))
                     .pb(px(4.))
-                    .text_size(px(11.))
+                    .text_size(text::CAPTION)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.dim)
                     .child(l(name))
@@ -1342,7 +1341,7 @@ impl Main {
                 .justify_start()
                 .px(px(12.))
                 .h(px(34.))
-                .text_size(px(13.))
+                .text_size(text::BODY)
                 .on_click(cx.listener(move |main, _, window, cx| main.go_to(page, window, cx)));
             lines.push(line.into_any_element());
         }
@@ -1382,18 +1381,18 @@ impl Main {
                 .gap(px(4.))
                 .px(px(16.))
                 .py(px(14.))
-                .rounded(px(10.))
+                .rounded(corner::MEDIUM)
                 .bg(t.card)
                 .hover(move |s| s.bg(hover))
                 .cursor_pointer()
                 .on_click(cx.listener(move |main, _, window, cx| main.go_to(page, window, cx)))
                 .child(
                     div()
-                        .text_size(px(14.))
+                        .text_size(text::LABEL)
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(l(page.title())),
                 )
-                .child(dim(t, page.about()).text_size(px(12.)).line_height(px(16.)))
+                .child(hint(t, page.about()).line_height(px(16.)))
         });
         grid(columns(width, 262., Page::ALL.len()))
             .gap(px(12.))
@@ -1406,7 +1405,7 @@ fn head(t: &Theme, title: &str, about: &str) -> Div {
         .pb(px(6.))
         .child(
             div()
-                .text_size(px(22.))
+                .text_size(text::DISPLAY)
                 .line_height(px(30.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(title.to_string()),
@@ -1424,10 +1423,10 @@ fn shown(t: &Theme, one: Sheet) -> Div {
                     .flex_1()
                     .min_w_0()
                     .when(!line.title.is_empty(), |d| {
-                        d.child(div().text_size(px(13.)).child(line.title))
+                        d.child(div().text_size(text::BODY).child(line.title))
                     })
                     .when(!line.about.is_empty(), |d| {
-                        d.child(dim(t, line.about).text_size(px(12.)).line_height(px(17.)))
+                        d.child(hint(t, line.about).line_height(px(17.)))
                     }),
             )
             .children(line.control.map(|one| div().flex_none().child(one)))
@@ -1440,12 +1439,12 @@ fn shown(t: &Theme, one: Sheet) -> Div {
             div()
                 .child(
                     div()
-                        .text_size(px(15.))
+                        .text_size(text::HEADING)
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(one.title),
                 )
                 .when(!one.about.is_empty(), |d| {
-                    d.child(dim(t, one.about).text_size(px(12.)).line_height(px(17.)))
+                    d.child(hint(t, one.about).line_height(px(17.)))
                 }),
         )
         .children(lines)
@@ -1504,10 +1503,8 @@ pub fn line(t: &Theme, title: &'static str, about: &str, holds: impl IntoElement
         .gap(px(6.))
         .child(
             div()
-                .child(div().text_size(px(13.)).child(title))
-                .when(!about.is_empty(), |d| {
-                    d.child(dim(t, about.to_string()).text_size(px(12.)))
-                }),
+                .child(div().text_size(text::BODY).child(title))
+                .when(!about.is_empty(), |d| d.child(hint(t, about.to_string()))),
         )
         .child(wrapping().child(holds))
 }

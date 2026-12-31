@@ -63,9 +63,10 @@ impl Pictures {
             Launcher::Steam { root, app } => of_steam(root, app),
             Launcher::Heroic => self.heroic.get(last).cloned().unwrap_or_default(),
             Launcher::Lutris => {
+                let slug = last.split('#').next().unwrap_or_default();
                 let of = |folder: &str| {
                     let mut places = self.lutris.iter().map(|at| at.join(folder));
-                    places.find_map(|at| first(&at, &[&format!("{last}.jpg")]))
+                    places.find_map(|at| first(&at, &[&format!("{slug}.jpg")]))
                 };
                 Art {
                     cover: of("coverart"),

@@ -8,7 +8,7 @@ use crate::base::dirs::Dirs;
 use crate::base::error::{Error, Result};
 use crate::base::files;
 use crate::base::yaml::{self, key, list, pairs, written};
-use crate::install::launch;
+use crate::install::launch::{self, COMMAND};
 use std::path::{Path, PathBuf};
 use yaml_rust2::Yaml;
 use yaml_rust2::yaml::Hash;
@@ -149,17 +149,19 @@ pub fn launch_options(game: &Game) -> Result<String> {
     let program = programs.and_then(|all| all.get(&id)?.as_hash());
     let program = program.ok_or_else(gone)?;
     let variables = pairs(program.get(&key(VARIABLES))).unwrap_or_default();
-    Ok(launch::line_of(&variables, &arguments(program)))
+    let arguments = arguments(program);
+    // Bottles puts its own command there, behind the programs the game is started through.
+    if arguments.contains(COMMAND) {
+        let set = launch::line_of(&variables, "");
+        let set = set.strip_suffix(COMMAND).unwrap_or_default();
+        return Ok(format!("{set}{}", arguments.trim()));
+    }
+    Ok(launch::line_of(&variables, &arguments))
 }
 
 pub fn set_launch_options(game: &Game, line: &str) -> Result<()> {
     let (file, id) = place(game)?;
-    if !launch::before(line)?.1.is_empty() {
-        return Err(Error::refused(
-            "Bottles cannot launch a game through another program. Its launch options accept \
-             variables and arguments",
-        ));
-    }
+    let through = launch::before(line)?.1;
     let mut all = yaml::read(&file)?;
     let programs = match all.get_mut(&key(PROGRAMS)) {
         Some(Yaml::Hash(programs)) => programs,
@@ -173,7 +175,11 @@ pub fn set_launch_options(game: &Game, line: &str) -> Result<()> {
         true => program.remove(&key(VARIABLES)),
         false => program.insert(key(VARIABLES), list(variables)),
     };
-    let wanted = launch::arguments(line).unwrap_or_default();
+    let mut wanted = launch::arguments(line).unwrap_or_default();
+    if !through.is_empty() {
+        let line = format!("{} {COMMAND} {wanted}", through.join(" "));
+        wanted = line.trim_end().into();
+    }
     // Those the user switched off are left as they are until there are others.
     if wanted != arguments(program) {
         program.insert(key(ARGUMENTS), Yaml::String(wanted));
@@ -246,7 +252,17 @@ mod tests {
         assert_eq!(launch_options(&of("id-2")).unwrap(), "A=1 %command% -w -x");
         set_launch_options(&of("id-2"), "A=1 B=2 %command% -y").unwrap();
         assert_eq!(launch_options(&of("id-2")).unwrap(), "A=1 B=2 %command% -y");
-        assert!(set_launch_options(&of("id-2"), "gamemoderun %command%").is_err());
+        for line in [
+            "gamemoderun %command%",
+            "A=1 gamescope -W=9 -- %command% -y",
+        ] {
+            set_launch_options(&of("id-2"), line).unwrap();
+            assert_eq!(launch_options(&of("id-2")).unwrap(), line);
+        }
+        let read = yaml::read(&file).unwrap();
+        let of_two = read[&key(PROGRAMS)]["id-2"][ARGUMENTS].as_str();
+        assert_eq!(of_two, Some("gamescope -W=9 -- %command% -y"));
+        set_launch_options(&of("id-2"), "A=1 B=2 %command% -y").unwrap();
         assert!(launch_options(&of("id-9")).is_err());
         // Python reads these as numbers and dates without their quotes.
         let text = std::fs::read_to_string(&file).unwrap();

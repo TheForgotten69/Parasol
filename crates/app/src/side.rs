@@ -3,15 +3,15 @@
 use crate::cards::Card;
 use crate::lang::{l, lf};
 use crate::menus::Menu;
-use crate::theme::Theme;
+use crate::theme::{Theme, corner, text};
 use crate::view::Main;
 use crate::widgets::{
-    Button, Tip, cover, dim, ghost, menu_item, menu_rule, menu_title, pill, segment, thumb,
+    Button, cover, dim, ghost, menu_item, menu_rule, menu_title, pill, segment, thumb, tooltip,
 };
 use gpui::{
-    AnyElement, AppContext, Context, Div, Focusable, FontWeight, InteractiveElement, IntoElement,
-    MouseButton, ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, Window, div,
-    list, prelude::FluentBuilder, px,
+    AnyElement, Context, Div, Focusable, FontWeight, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, Window, div, list,
+    prelude::FluentBuilder, px,
 };
 use jiff::ZonedDateTime;
 use parasol_core::games::{Game, Kind};
@@ -334,7 +334,7 @@ impl Main {
             gpui::SharedString::from(format!("fold {id}")),
             number.to_string(),
         );
-        let button = button.sized(24., 12.).ending(sign).tip(tip);
+        let button = button.sized(24., text::SMALL).ending(sign).tip(tip);
         Some(button.on_click(cx.listener(move |main, _, _, cx| {
             // Not a click on the game it lies over.
             cx.stop_propagation();
@@ -596,7 +596,7 @@ impl Main {
     fn filters(&self, t: &Theme, number: usize, cx: &mut Context<Self>) -> Div {
         let shown = [
             (Shown::All, "All"),
-            (Shown::Installed, "Installed"),
+            (Shown::Installed, "Modded"),
             (Shown::Favourites, "Favourites"),
             (Shown::Hidden, "Hidden"),
         ];
@@ -617,7 +617,8 @@ impl Main {
         let is_tabs = self.is_tabs();
         let mods = MODS.map(|(fits, name)| {
             let chip = self.fits_chip(gpui::SharedString::from(format!("only {name}")), fits, name);
-            chip.sized(28., 12.).on_click(Self::turn_fits(fits, cx))
+            chip.sized(28., text::SMALL)
+                .on_click(Self::turn_fits(fits, cx))
         });
         let chips = (is_tabs && self.shows_filters).then(|| {
             let lines = self.filter_lines(t, cx);
@@ -641,7 +642,7 @@ impl Main {
                     .child(self.order_menu(t, cx))
                     .child(
                         Button::icon("add", "plus", l("Add Game"))
-                            .sized(32., 12.)
+                            .sized(32., text::SMALL)
                             .paint(t.add)
                             .on_click(cx.listener(|main, _, window, cx| main.add_game(window, cx))),
                     ),
@@ -650,7 +651,7 @@ impl Main {
                 div()
                     .flex()
                     .p(px(3.))
-                    .rounded(px(8.))
+                    .rounded(corner::CONTROL)
                     .bg(t.card)
                     .border_1()
                     .border_color(t.line)
@@ -680,19 +681,19 @@ impl Main {
                             .child(div().size(px(7.)).rounded(px(4.)).bg(t.good))
                             .child(
                                 div()
-                                    .text_size(px(12.))
+                                    .text_size(text::SMALL)
                                     .text_color(t.dim.opacity(0.6))
                                     .child(lf("{0} shown", &[&number])),
                             )
                             .child(
                                 div()
-                                    .text_size(px(12.))
+                                    .text_size(text::SMALL)
                                     .text_color(t.good.opacity(0.7))
-                                    .child(lf("{0} installed", &[&modded])),
+                                    .child(lf("{0} modded", &[&modded])),
                             )
                             .children(hidden.map(|number| {
                                 div()
-                                    .text_size(px(12.))
+                                    .text_size(text::SMALL)
                                     .text_color(t.dots[2].opacity(0.7))
                                     .child(lf("· {0} hidden", &[&number]))
                             })),
@@ -704,7 +705,7 @@ impl Main {
         let now = self.look.order;
         let name = ORDERS.iter().find(|(order, _)| *order == now);
         let button = Button::new("order", name.map_or("", |(_, name)| l(name)))
-            .sized(32., 12.)
+            .sized(32., text::SMALL)
             .light()
             .on_click(cx.listener(|main, _, _, cx| main.toggle_menu(Menu::Order, cx)));
         let lines = |cx: &mut Context<Self>| {
@@ -728,7 +729,7 @@ impl Main {
                 .chosen(true),
         };
         let button = button
-            .sized(30., 12.)
+            .sized(30., text::SMALL)
             .on_click(cx.listener(|main, _, _, cx| main.toggle_menu(Menu::Filter, cx)));
         let lines = |cx: &mut Context<Self>| self.filter_lines(t, cx);
         self.with_menu(t, Menu::Filter, false, button, lines, cx)
@@ -744,7 +745,7 @@ impl Main {
         };
         Button::new("filter", text)
             .with_icon("funnel")
-            .sized(28., 12.)
+            .sized(28., text::SMALL)
             .light()
             .chosen(self.shows_filters)
             .on_click(cx.listener(|main, _, _, cx| {
@@ -801,7 +802,8 @@ impl Main {
         for group in fits.chunk_by(|(a, _), (b, _)| a.group() == b.group()) {
             let chips = group.iter().map(|(fits, name)| {
                 let chip = self.fits_chip((*name).into(), *fits, name);
-                chip.sized(28., 12.).on_click(Self::turn_fits(*fits, cx))
+                chip.sized(28., text::SMALL)
+                    .on_click(Self::turn_fits(*fits, cx))
             });
             lines.push(menu_title(t, l(group[0].0.group())).into_any_element());
             let chips = div().flex().flex_wrap().gap(px(6.)).children(chips);
@@ -826,7 +828,7 @@ impl Main {
 
     fn list_menu(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
         let button = Button::icon("list", "gear", l("Game list options"))
-            .sized(30., 13.)
+            .sized(30., text::BODY)
             .on_click(cx.listener(|main, _, _, cx| main.toggle_menu(Menu::List, cx)));
         let sizes = [
             (Covers::Small, "Small"),
@@ -876,7 +878,7 @@ impl Main {
             .h(px(34.))
             .pb(px(8.))
             .px(px(6.))
-            .text_size(px(13.))
+            .text_size(text::BODY)
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(t.text)
             .child(title)
@@ -919,7 +921,7 @@ impl Main {
             .tab_index(0)
             .focus_visible(move |s| s.bg(focus.opacity(0.2)))
             .cursor_pointer()
-            .tooltip(move |_, cx| cx.new(|_| Tip(tip.clone().into())).into())
+            .tooltip(tooltip(tip))
             .on_click(
                 cx.listener(move |main, event: &gpui::ClickEvent, window, cx| {
                     main.notice = None;
@@ -975,13 +977,13 @@ impl Main {
             .flex_col()
             .flex_none()
             .w(px(wide))
-            .rounded(px(10.))
+            .rounded(corner::MEDIUM)
             .child(
                 div()
                     .relative()
                     .w(px(wide))
                     .h(px(wide * 1.5))
-                    .rounded(px(10.))
+                    .rounded(corner::MEDIUM)
                     .border_2()
                     .border_color(line)
                     .group_hover("cover", move |s| s.border_color(hover))
@@ -995,7 +997,7 @@ impl Main {
                         place.child(fold)
                     }))
                     .when(is_suspended, |d| {
-                        let mark = pill(t.starred, l("Suspended")).text_size(px(10.5));
+                        let mark = pill(t.starred, l("Suspended")).text_size(text::CAPTION);
                         let place = div().absolute().bottom(px(5.)).left_0().right_0();
                         d.child(
                             place
@@ -1010,7 +1012,7 @@ impl Main {
                 div()
                     .px(px(2.))
                     .pt(px(8.))
-                    .text_size(px(12.))
+                    .text_size(text::SMALL)
                     .line_height(px(17.))
                     .font_weight(FontWeight::SEMIBOLD)
                     .truncate()

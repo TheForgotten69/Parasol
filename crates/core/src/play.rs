@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{Duration, Instant};
+use std::time::{Duration, SystemTime};
 
 const ASIDE: &str = ".parasol-aside";
 /// A store may first fetch saves or an update.
-const START: Duration = Duration::from_secs(5 * 60);
+const START: Duration = Duration::from_secs(15 * 60);
 const LOOK: Duration = Duration::from_secs(2);
 
 /// What to put back once a game ended, kept in a file since Parasol may be closed before.
@@ -24,11 +24,19 @@ struct Pending {
     executable: PathBuf,
     screens: Vec<Screen>,
     aside: Vec<PathBuf>,
+    /// The game's own files put where some of those were, and their checksums.
+    originals: Vec<(PathBuf, String)>,
+    asked: Option<SystemTime>,
 }
 
 impl Pending {
     fn is_empty(&self) -> bool {
         self.screens.is_empty() && self.aside.is_empty()
+    }
+
+    fn may_start(&self) -> bool {
+        let since = self.asked.and_then(|asked| asked.elapsed().ok());
+        since.is_some_and(|since| since < START)
     }
 }
 
@@ -55,30 +63,34 @@ fn beside(path: &Path) -> PathBuf {
 
 /// Puts back what was changed for a game. A file that cannot be is kept in mind, and told.
 fn put_back(data: &Path, id: &str) -> Result<()> {
-    let one = change(data, |all| all.remove(id))?.unwrap_or_default();
-    let mut left = Pending {
-        executable: one.executable.clone(),
-        ..Pending::default()
-    };
-    for path in one.aside {
-        let away = beside(&path);
-        // Another installed meanwhile stays, and so does the one aside.
-        if away.is_file() && (path.exists() || std::fs::rename(&away, &path).is_err()) {
-            left.aside.push(path);
+    // All within the one change: what is written stays as it was until everything is back.
+    let (names, screens) = change(data, |all| {
+        let one = all.remove(id).unwrap_or_default();
+        let mut left = Pending {
+            executable: one.executable,
+            ..Pending::default()
+        };
+        for path in one.aside {
+            let away = beside(&path);
+            let original = one.originals.iter().find(|(at, _)| *at == path);
+            let is_original = original
+                .is_some_and(|(_, sum)| files::sha256_of(&path).is_ok_and(|now| now == *sum));
+            let is_free = is_original || !path.exists();
+            // Another installed meanwhile stays, and so does the one aside.
+            if away.is_file() && (!is_free || std::fs::rename(&away, &path).is_err()) {
+                left.originals.extend(original.cloned());
+                left.aside.push(path);
+            }
         }
-    }
-    let screens = screen::set(&one.screens);
-    if screens.is_err() {
-        left.screens = one.screens;
-    }
-    let names: Vec<String> = left
-        .aside
-        .iter()
-        .map(|path| path.display().to_string())
-        .collect();
-    if !left.is_empty() {
-        change(data, |all| all.insert(id.to_string(), left))?;
-    }
+        let screens = screen::set(&one.screens);
+        if screens.is_err() {
+            left.screens = one.screens;
+        }
+        let names = left.aside.iter().map(|path| path.display().to_string());
+        let names: Vec<String> = names.collect();
+        all.insert(id.to_string(), left);
+        (names, screens)
+    })?;
     screens?;
     match names.is_empty() {
         true => Ok(()),
@@ -90,17 +102,17 @@ fn put_back(data: &Path, id: &str) -> Result<()> {
 }
 
 /// Waits for the game to start and to end, then puts everything back.
-fn watch(data: PathBuf, id: String, executable: PathBuf) {
+fn watch(data: PathBuf, id: String, one: Pending) {
     std::thread::spawn(move || {
-        let asked = Instant::now();
-        while !process::running(&executable) && asked.elapsed() < START {
+        let executable = &one.executable;
+        while !process::running(executable) && one.may_start() {
             std::thread::sleep(LOOK);
         }
         let mut gone = 0;
         // A launcher of the game's own may end just before the game starts.
         while gone < 3 {
             std::thread::sleep(LOOK);
-            gone = if process::running(&executable) {
+            gone = if process::running(executable) {
                 0
             } else {
                 gone + 1
@@ -130,8 +142,8 @@ impl Parasol {
             .unwrap_or_default();
         let mut problems = Vec::new();
         for (id, one) in all {
-            match process::running(&one.executable) {
-                true => watch(data.clone(), id, one.executable),
+            match process::running(&one.executable) || one.may_start() {
+                true => watch(data.clone(), id, one),
                 false => problems.extend(put_back(data, &id).err().map(|e| e.to_string())),
             }
         }
@@ -154,14 +166,22 @@ impl Parasol {
         }
         let mut one = Pending {
             executable: executable.clone().unwrap_or_default(),
+            asked: Some(SystemTime::now()),
             ..Pending::default()
         };
+        let mut originals = Vec::new();
         if is_safe {
             Self::check_closed(game)?;
             if self.uses_native(game) {
                 return Err(not_beside_it());
             }
-            one.aside = mod_files(game)?;
+            for (path, original) in mod_files(game)? {
+                if let Some(original) = original.map(|at| files::read(&at)).transpose()? {
+                    one.originals.push((path.clone(), files::sha256(&original)));
+                    originals.push((path.clone(), original));
+                }
+                one.aside.push(path);
+            }
         }
         let wanted = self.screens_for(game);
         if executable.is_some() {
@@ -175,6 +195,10 @@ impl Parasol {
             for path in &one.aside {
                 std::fs::rename(path, beside(path)).map_err(|e| Error::file(path, e))?;
             }
+            // The game may not start without a file of its own that a mod stands in for.
+            for (path, original) in &originals {
+                files::write(path, original)?;
+            }
             if executable.is_some() {
                 let then: Vec<Screen> = wanted.into_iter().map(|(_, then)| then).collect();
                 screen::set(&then)?;
@@ -186,7 +210,7 @@ impl Parasol {
             return Err(problem);
         }
         if !one.is_empty() {
-            watch(data.clone(), game.id.clone(), one.executable);
+            watch(data.clone(), game.id.clone(), one);
         }
         Ok(())
     }
@@ -248,8 +272,9 @@ fn not_beside_it() -> Error {
     )
 }
 
-/// The files of what is installed that a game or ReShade loads by itself.
-fn mod_files(game: &Game) -> Result<Vec<PathBuf>> {
+/// The files of what is installed that a game or ReShade loads by itself, each with the copy of
+/// the game's own that was there.
+fn mod_files(game: &Game) -> Result<BTreeMap<PathBuf, Option<PathBuf>>> {
     if game.kind != Kind::Windows {
         return Err(not_beside_it());
     }
@@ -258,14 +283,16 @@ fn mod_files(game: &Game) -> Result<Vec<PathBuf>> {
         .ok_or_else(|| Error::refused("First choose the program this game starts"))?;
     let folder = Folder::of_game(root);
     let loaded = [".dll", ".asi", ".addon", ".addon32", ".addon64"];
-    let mut out = Vec::new();
-    for component in folder.installed()?.keys() {
+    let mut out = BTreeMap::new();
+    let installed = folder.installed()?;
+    let originals = folder.originals()?;
+    for component in installed.keys() {
         for name in folder.files_of(component)? {
             let low = name.to_ascii_lowercase();
             if loaded.iter().any(|ending| low.ends_with(ending)) {
                 let path = files::resolve(root, &name)?;
-                if path.is_file() && !out.contains(&path) {
-                    out.push(path);
+                if path.is_file() {
+                    out.insert(path, originals.get(&name).cloned());
                 }
             }
         }
@@ -277,6 +304,7 @@ fn mod_files(game: &Game) -> Result<Vec<PathBuf>> {
 mod tests {
     use super::*;
     use crate::games::Launcher;
+    use crate::install::{Component, Package, Payload, Rule};
     use crate::parasol::tests::{game, put_reshade, setup};
 
     #[test]
@@ -289,10 +317,12 @@ mod tests {
         );
         put_reshade(&root);
         let mods = mod_files(&game).unwrap();
-        assert!(mods.contains(&root.join("dxgi.dll")), "{mods:?}");
+        assert!(mods.contains_key(&root.join("dxgi.dll")), "{mods:?}");
         parasol.play(&game, true).unwrap();
         assert!(!root.join("dxgi.dll").exists() && parasol.is_aside(&game));
-        assert!(parasol.recover().is_empty());
+        // It may still be about to start.
+        assert!(parasol.recover().is_empty() && parasol.is_aside(&game));
+        put_back(&parasol.dirs.data, &game.id).unwrap();
         assert!(root.join("dxgi.dll").is_file() && !parasol.is_aside(&game));
     }
 
@@ -307,11 +337,36 @@ mod tests {
         put_reshade(&root);
         parasol.play(&game, true).unwrap();
         std::fs::write(root.join("dxgi.dll"), "theirs").unwrap();
-        assert_eq!(parasol.recover().len(), 1);
+        let back = || put_back(&parasol.dirs.data, &game.id);
+        assert!(back().is_err());
         assert_eq!(std::fs::read(root.join("dxgi.dll")).unwrap(), b"theirs");
         std::fs::remove_file(root.join("dxgi.dll")).unwrap();
-        assert!(parasol.recover().is_empty());
+        back().unwrap();
         assert_eq!(std::fs::read(root.join("dxgi.dll")).unwrap(), b"x");
+    }
+
+    #[test]
+    fn the_games_own_file_is_there_while_its_mods_are_aside() {
+        let (_home, parasol, root) = setup();
+        let game = game(
+            &root,
+            Kind::Windows,
+            Launcher::Own(vec!["/bin/true".into()]),
+        );
+        let at = root.join("dxgi.dll");
+        std::fs::write(&at, "game's").unwrap();
+        let package = Package {
+            version: "1".into(),
+            files: vec![Payload::new("dxgi.dll", "x", Rule::Owned)],
+        };
+        Folder::of_game(&root)
+            .install(&Component::ReShade, &package, true, None)
+            .unwrap();
+        parasol.play(&game, true).unwrap();
+        assert_eq!(std::fs::read(&at).unwrap(), b"game's");
+        put_back(&parasol.dirs.data, &game.id).unwrap();
+        assert_eq!(std::fs::read(&at).unwrap(), b"x");
+        assert!(!beside(&at).exists() && !parasol.is_aside(&game));
     }
 
     #[test]

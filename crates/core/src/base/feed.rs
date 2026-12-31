@@ -58,6 +58,11 @@ impl Feed {
         Some((self.parse(self.bundled?).ok()?, Origin::Bundled))
     }
 
+    /// The same, or an empty list.
+    pub fn load_or_default<T: Listed + Default>(&self, cache: &Path) -> T {
+        self.load(cache).map(|(read, _)| read).unwrap_or_default()
+    }
+
     /// A download that does not parse is an error, and the last good one stays.
     pub fn refresh<T: Listed>(&self, cache: &Path) -> Result<T> {
         match self.refresh_with(cache, |tag| web::page(self.url, tag)) {

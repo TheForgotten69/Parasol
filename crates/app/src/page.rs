@@ -2,12 +2,12 @@
 
 use crate::cards::{Card, Column, placed, stacked};
 use crate::extras::is_extra;
-use crate::lang::{l, lf};
+use crate::lang::{l, l_of, lf};
 use crate::menus::Menu;
 use crate::panel::Section;
 use crate::settings::Page;
-use crate::theme::{Fonts, Paint, Theme};
-use crate::view::{Main, Then, Waits};
+use crate::theme::{Fonts, Paint, Theme, corner, text};
+use crate::view::{Asks, Main, Then, Waits};
 use crate::widgets::{
     Button, callout, code, dim, focusable, ghost, grid, link, menu_item, menu_rule, picture, pill,
     section, tag,
@@ -43,7 +43,7 @@ pub fn wrapping() -> Div {
 /// The small title above a group.
 pub fn group(t: &Theme, text: impl Into<gpui::SharedString>) -> Div {
     div()
-        .text_size(px(12.))
+        .text_size(text::SMALL)
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(t.dim)
         .child(text.into())
@@ -131,7 +131,7 @@ fn tile(
         .min_w_0()
         .px(px(16.))
         .py(px(14.))
-        .rounded(px(12.))
+        .rounded(corner::CARD)
         .bg(t.card)
         .hover(move |s| s.bg(hover))
         .cursor_pointer()
@@ -405,7 +405,7 @@ impl Main {
         cx: &mut Context<Self>,
     ) -> Vec<Div> {
         let warnings = status.warnings.iter().cloned();
-        let warnings = warnings.map(|text| callout(text, t.warn_ground, t.warn));
+        let warnings = warnings.map(|text| callout(l_of(&text), t.warn_ground, t.warn));
         let launch = self.launch(t, game, status, cx);
         launch.into_iter().chain(warnings).collect()
     }
@@ -467,7 +467,7 @@ impl Main {
                 false => Button::new("tune", l("Tune game")).paint(t.action),
             };
             let button = button
-                .sized(26., 12.)
+                .sized(26., text::SMALL)
                 .light()
                 .enabled(self.busy.is_none())
                 .on_click(cx.listener(move |main, _, window, cx| match is_done {
@@ -499,7 +499,7 @@ impl Main {
             };
             self.with_menu(t, Menu::Tune, false, button, lines, cx)
         });
-        let small = |button: Button| button.sized(26., 12.).light().paint(t.chip);
+        let small = |button: Button| button.sized(26., text::SMALL).light().paint(t.chip);
         // There is none until the game was started once.
         let folder = match game.compat_folder() {
             Some(at) => Some((l("Open Proton folder"), at)),
@@ -525,14 +525,14 @@ impl Main {
             return Some(all.children(folder).children(tricks));
         }
         let shots = Button::new("shots", l("Screenshots"))
-            .sized(26., 12.)
+            .sized(26., text::SMALL)
             .light()
             .paint(t.chip)
             .on_click(cx.listener(|main, _, window, cx| {
                 main.open_section(Some(Section::Screenshots), window, cx);
             }));
         let components = Button::new("components", l("Components"))
-            .sized(26., 12.)
+            .sized(26., text::SMALL)
             .light()
             .paint(t.chip)
             .on_click(cx.listener(|main, _, window, cx| {
@@ -540,7 +540,7 @@ impl Main {
             }));
         let proton = (game.kind == Kind::Windows).then(|| {
             Button::new("proton", l("Proton"))
-                .sized(26., 12.)
+                .sized(26., text::SMALL)
                 .light()
                 .paint(t.chip)
                 .on_click(cx.listener(|main, _, window, cx| {
@@ -556,7 +556,11 @@ impl Main {
         )
     }
 
-    fn tune_game(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn tune_game(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_guarded() {
+            self.menu = None;
+            return self.ask_guard(Asks::Tune, cx);
+        }
         let Some(game) = self.chosen.clone() else {
             return;
         };
@@ -679,13 +683,8 @@ impl Main {
         let marked = game.clone();
         let is_favourite = self.parasol.choice(&game.id).is_favourite;
         let star = match is_favourite {
-            true => Button::icon(
-                "star",
-                "star-on",
-                l("Favourite. Click to remove it from Favourites."),
-            )
-            .paint(t.starred),
-            false => Button::icon("star", "star", l("Add this game to Favourites")),
+            true => Button::icon("star", "star-on", l("Remove from Favourites")).paint(t.starred),
+            false => Button::icon("star", "star", l("Add to Favourites")),
         };
         let title = wrapping()
             .gap(px(12.))
@@ -701,14 +700,14 @@ impl Main {
                     .child(game.name.clone()),
             )
             .child(
-                star.sized(36., 14.)
+                star.sized(36., text::LABEL)
                     .on_click(cx.listener(move |main, _, _, cx| {
                         main.mark(&marked, cx, |c| c.is_favourite = !c.is_favourite);
                     })),
             )
             .child(
                 Button::icon("game-settings", "gear", l("Game settings"))
-                    .sized(36., 14.)
+                    .sized(36., text::LABEL)
                     .on_click(cx.listener(|main, _, window, cx| {
                         let is_shut = main.open != Some(Section::Game);
                         main.open_section(is_shut.then_some(Section::Game), window, cx);
@@ -749,7 +748,7 @@ impl Main {
         let path = div()
             .flex()
             .font_family(cx.global::<Fonts>().mono.clone())
-            .text_size(px(12.))
+            .text_size(text::SMALL)
             .text_color(t.text)
             .child(
                 div()
@@ -794,7 +793,7 @@ impl Main {
         };
         let toggle = |id: &'static str, text: &'static str, on: bool| {
             Button::new(id, text)
-                .sized(36., 12.)
+                .sized(36., text::SMALL)
                 .wide()
                 .when(on, |b| b.paint(t.on))
                 .when(!on, Button::light)
@@ -831,7 +830,7 @@ impl Main {
         };
         let launch = div()
             .flex()
-            .rounded(px(10.))
+            .rounded(corner::MEDIUM)
             .bg(t.launch.ground)
             .border_1()
             .border_color(t.launch.line)
@@ -839,7 +838,7 @@ impl Main {
                 Button::new("launch", start_text)
                     .with_icon("play")
                     .paint(bare)
-                    .sized(46., 16.)
+                    .sized(46., text::HEADING)
                     .wide()
                     .enabled(idle && can_start)
                     .on_click(start),
@@ -865,7 +864,7 @@ impl Main {
     ) -> Div {
         let button = Button::icon("launch-options", "down", l("Launch options"))
             .paint(paint)
-            .sized(46., 13.)
+            .sized(46., text::BODY)
             .on_click(cx.listener(|main, _, _, cx| main.toggle_menu(Menu::Launch, cx)));
         let program = game.executable.as_ref().and_then(|at| at.file_name());
         let program = program.map(|name| name.to_string_lossy().into_owned());
@@ -934,7 +933,7 @@ impl Main {
             "Show buttons"
         });
         let turn = Button::new("shows-buttons", text)
-            .sized(22., 11.)
+            .sized(22., text::CAPTION)
             .light()
             .on_click(cx.listener(move |main, _, _, cx| {
                 main.keep_look(cx, |look| look.shows_buttons = !shows_buttons);
@@ -967,14 +966,14 @@ impl Main {
                             .min_w_0()
                             .child(
                                 div()
-                                    .text_size(px(14.))
+                                    .text_size(text::LABEL)
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .truncate()
                                     .child(one.name),
                             )
                             .child(
                                 div()
-                                    .text_size(px(12.))
+                                    .text_size(text::SMALL)
                                     .line_height(px(16.))
                                     .text_color(ink)
                                     .line_clamp(2)
@@ -1125,7 +1124,7 @@ impl Main {
                 main.quick_dlss(window, cx);
             });
             let button = Button::new("quick-tile", l("Quick Apply"))
-                .sized(26., 12.)
+                .sized(26., text::SMALL)
                 .light()
                 .enabled(self.busy.is_none())
                 .on_click(apply);
@@ -1139,7 +1138,7 @@ impl Main {
             .gap(px(5.))
             .child(
                 div()
-                    .text_size(px(14.))
+                    .text_size(text::LABEL)
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(name),
             )
@@ -1148,7 +1147,7 @@ impl Main {
                     .flex()
                     .flex_wrap()
                     .gap_x(px(5.))
-                    .text_size(px(13.))
+                    .text_size(text::BODY)
                     .children(words),
             )
     }
@@ -1178,7 +1177,7 @@ impl Main {
                 .gap(px(10.))
                 .px(px(16.))
                 .py(px(14.))
-                .rounded(px(12.))
+                .rounded(corner::CARD)
                 .bg(t.action.ground)
                 .border_1()
                 .border_color(t.action.line)
@@ -1221,9 +1220,9 @@ impl Main {
             Launch::Unclear(why) if !status.parts.iter().any(|p| p.version.is_some()) => {
                 // Nothing is installed, so nothing waits on it.
                 (game.executable.is_none() && game.kind == Kind::Windows)
-                    .then(|| callout(why.clone(), t.warn_ground, t.warn))
+                    .then(|| callout(l_of(why), t.warn_ground, t.warn))
             }
-            Launch::Unclear(why) => Some(callout(why.clone(), t.warn_ground, t.warn)),
+            Launch::Unclear(why) => Some(callout(l_of(why), t.warn_ground, t.warn)),
             _ => None,
         }
     }

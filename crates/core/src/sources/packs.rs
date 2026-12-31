@@ -1,21 +1,22 @@
-//! The shader packs to choose from. RHI's are C# source, which a weekly job turns into
-//! `packs.json` (`tools/rhi_packs.py`); its manifest changes them, and crosire's list, the one of
-//! ReShade's own installer, tells which effects each holds.
+//! The shader packs to choose from. RHI's are in its source (`pack_source`); its manifest changes
+//! them, and crosire's list, the one of ReShade's own installer, tells which effects each holds.
 
+use super::pack_source;
 use crate::Result;
 use crate::base::feed::{Feed, Listed};
 use crate::base::files::plain_name;
 use crate::base::ini::Ini;
+use crate::base::web;
 use crate::rhi::Manifest;
 use serde::Deserialize;
 use std::collections::BTreeSet;
 use std::path::Path;
 
 const RHI: Feed = Feed {
-    name: "packs.json",
-    url: "https://raw.githubusercontent.com/TheForgotten69/Parasol/main/crates/core/assets/lists/packs.json",
-    bundled: Some(include_str!("../../assets/lists/packs.json")),
-    is_ours: true,
+    name: "ShaderPackService.cs",
+    url: "https://raw.githubusercontent.com/RankFTW/RHI/main/RenoDXCommander/Services/ShaderPackService.cs",
+    bundled: Some(include_str!("../../assets/rhi/ShaderPackService.cs")),
+    is_ours: false,
 };
 const CROSIRE: Feed = Feed {
     name: "EffectPackages.ini",
@@ -27,8 +28,7 @@ const CROSIRE: Feed = Feed {
 /// `ReShade.fxh` and `ReShadeUI.fxh`, which nearly every effect includes, come with this one.
 pub const HEADERS: &str = "CrosireMaster";
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Kind {
     /// `url` is the file.
     #[default]
@@ -37,8 +37,18 @@ pub enum Kind {
     Release,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
-#[serde(default)]
+impl Kind {
+    /// By RHI's name for it.
+    pub fn named(name: &str) -> Option<Self> {
+        match name {
+            "GhRelease" => Some(Self::Release),
+            "DirectUrl" => Some(Self::File),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Pack {
     pub id: String,
     pub name: String,
@@ -51,10 +61,8 @@ pub struct Pack {
     /// Chosen for a game until the user chooses.
     pub default: bool,
     /// The effects known to be in it.
-    #[serde(skip)]
     pub effects: Vec<String>,
     /// Another list's address of the same pack, for a release without a file.
-    #[serde(skip)]
     pub other_url: Option<String>,
 }
 
@@ -65,10 +73,13 @@ impl Pack {
     }
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
-#[serde(default)]
-struct Rhi {
-    packs: Vec<Pack>,
+#[derive(Default)]
+struct Rhi(Vec<Pack>);
+
+impl Listed for Rhi {
+    fn parse(text: &str) -> Result<Self> {
+        pack_source::read(text).map(Self)
+    }
 }
 
 /// RHI's manifest names only what it adds or changes.
@@ -98,10 +109,7 @@ impl Change {
         set(&mut pack.category, &self.category);
         set(&mut pack.requires, &self.requires);
         if let Some(kind) = &self.kind {
-            pack.kind = match kind.as_str() {
-                "GhRelease" => Kind::Release,
-                _ => Kind::File,
-            };
+            pack.kind = Kind::named(kind).unwrap_or_default();
         }
         if self.asset_ext.is_some() {
             pack.asset.clone_from(&self.asset_ext);
@@ -134,17 +142,14 @@ pub struct Packs {
 
 impl Packs {
     pub fn load(cache: &Path) -> Self {
-        fn read<T: Default + Listed>(feed: &Feed, cache: &Path) -> T {
-            feed.load(cache).map(|(read, _)| read).unwrap_or_default()
-        }
         Self {
-            rhi: read::<Rhi>(&RHI, cache).packs,
-            crosire: read(&CROSIRE, cache),
+            rhi: RHI.load_or_default::<Rhi>(cache).0,
+            crosire: CROSIRE.load_or_default(cache),
         }
     }
 
     pub fn refresh(&mut self, cache: &Path) -> Result<()> {
-        let rhi = RHI.refresh::<Rhi>(cache).map(|read| self.rhi = read.packs);
+        let rhi = RHI.refresh::<Rhi>(cache).map(|read| self.rhi = read.0);
         let crosire = CROSIRE.refresh(cache).map(|read| self.crosire = read);
         rhi.and(crosire)
     }
@@ -168,6 +173,8 @@ impl Packs {
                 }
             }
         }
+        // It is asked with the user's token, and only GitHub's answer is trusted for a checksum.
+        out.retain(|pack| pack.kind == Kind::File || pack.url.starts_with(web::REPOSITORIES));
         for package in &self.crosire.0 {
             let (Some(name), Some(url)) = (package.get("PackageName"), package.get("DownloadUrl"))
             else {

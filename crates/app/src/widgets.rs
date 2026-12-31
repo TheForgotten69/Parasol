@@ -1,10 +1,10 @@
-use crate::theme::{Fonts, Paint, Theme};
+use crate::theme::{Fonts, Paint, Theme, corner, text};
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, AppContext, ClickEvent, Context, Div, ElementId,
-    FontWeight, Hsla, InteractiveElement, IntoElement, KeyBinding, ObjectFit, ParentElement,
-    Render, RenderOnce, Role, SharedString, Stateful, StatefulInteractiveElement, Styled,
-    StyledImage, Svg, Toggled, Window, actions, div, hsla, img, prelude::FluentBuilder, px,
-    relative, svg,
+    Animation, AnimationExt, AnyElement, AnyView, App, AppContext, ClickEvent, Context, Div,
+    ElementId, FontWeight, Hsla, InteractiveElement, IntoElement, KeyBinding, NoAction, ObjectFit,
+    ParentElement, Pixels, Render, RenderOnce, Role, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, StyledImage, Svg, Toggled, Window, actions, div, hsla, img,
+    prelude::FluentBuilder, px, relative, svg,
 };
 use parasol_core::games::Game;
 use std::path::PathBuf;
@@ -53,6 +53,19 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-q", Quit, None),
         KeyBinding::new("ctrl-w", Quit, None),
     ]);
+    // The box that waits for a key takes these too.
+    let keys = [
+        "tab",
+        "shift-tab",
+        "up",
+        "down",
+        "left",
+        "right",
+        "alt-left",
+        "alt-right",
+        "f5",
+    ];
+    cx.bind_keys(keys.map(|key| KeyBinding::new(key, NoAction, Some("KeyBox"))));
 }
 
 type Click = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -69,7 +82,7 @@ pub struct Button {
     paint: Paint,
     wide: bool,
     is_strong: bool,
-    size: (f32, f32),
+    size: (f32, Pixels),
     enabled: bool,
     on_click: Option<Click>,
 }
@@ -87,7 +100,7 @@ impl Button {
             paint: Theme::now().plain,
             wide: false,
             is_strong: true,
-            size: (34., 13.),
+            size: (34., text::BODY),
             enabled: true,
             on_click: None,
         }
@@ -150,14 +163,14 @@ impl Button {
     }
 
     /// Its height, and its letters'.
-    pub fn sized(mut self, height: f32, text: f32) -> Self {
+    pub fn sized(mut self, height: f32, text: Pixels) -> Self {
         self.size = (height, text);
         self
     }
 
     /// As high as the bar above has them.
     pub fn in_bar(self) -> Self {
-        self.sized(35., 14.).light()
+        self.sized(35., text::LABEL).light()
     }
 
     pub fn light(mut self) -> Self {
@@ -201,29 +214,37 @@ impl RenderOnce for Button {
             .gap(px(7.))
             .h(px(height))
             .px(px(if height < 30. { 10. } else { 14. }))
-            .rounded(px(if height < 32. { 6. } else { 8. }))
+            .rounded(if height < 32. {
+                corner::SMALL
+            } else {
+                corner::CONTROL
+            })
             .bg(paint.ground)
             .text_color(paint.ink)
-            .text_size(px(text))
+            .text_size(text)
             .when(self.is_strong, |d| d.font_weight(FontWeight::SEMIBOLD))
             .whitespace_nowrap()
             .when(self.wide, |d| d.flex_1())
             .when(self.icon_only, |d| d.w(px(height)).px_0())
-            .children(self.icon.map(|name| icon(name, paint.ink, text + 2.)))
+            .children(
+                self.icon
+                    .map(|name| icon(name, paint.ink, f32::from(text) + 2.)),
+            )
             .when(!self.icon_only, |d| d.child(self.text))
-            .when_some(tip, |d, tip| {
-                d.tooltip(move |_, cx| cx.new(|_| Tip(tip.clone())).into())
-            })
+            .when_some(tip, |d, tip| d.tooltip(tooltip(tip)))
             .children(self.count.map(|count| {
                 div()
                     .px(px(8.))
-                    .rounded(px(6.))
+                    .rounded(corner::SMALL)
                     .bg(paint.line)
-                    .text_size(px(12.))
+                    .text_size(text::SMALL)
                     .line_height(px(18.))
                     .child(count.to_string())
             }))
-            .children(self.ending.map(|name| icon(name, paint.ink, text - 1.)))
+            .children(
+                self.ending
+                    .map(|name| icon(name, paint.ink, f32::from(text) - 1.)),
+            )
             .when(!self.enabled, |d| d.opacity(0.45).tab_stop(false))
             .when(self.enabled, |d| {
                 d.cursor_pointer().hover(move |s| s.bg(paint.hover))
@@ -243,12 +264,12 @@ impl Render for Tip {
             .max_w(px(320.))
             .px(px(10.))
             .py(px(6.))
-            .rounded(px(6.))
+            .rounded(corner::SMALL)
             .bg(t.card_hover)
             .border_1()
             .border_color(t.plain.line)
             .font_family(cx.global::<Fonts>().text.clone())
-            .text_size(px(12.))
+            .text_size(text::SMALL)
             .text_color(t.ink)
             .child(self.0.clone())
     }
@@ -277,8 +298,8 @@ pub fn link(
         .flex_none()
         .items_center()
         .gap(px(5.))
-        .rounded(px(5.))
-        .text_size(px(13.))
+        .rounded(corner::SMALL)
+        .text_size(text::BODY)
         .text_color(t.link)
         .hover(move |s| s.text_color(t.focus))
         .cursor_pointer()
@@ -294,7 +315,7 @@ pub fn section(t: &Theme, text: &str) -> Div {
         apart.extend([letter, '\u{200a}']);
     }
     div()
-        .text_size(px(13.))
+        .text_size(text::BODY)
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(t.dim)
         .child(apart)
@@ -345,19 +366,19 @@ pub fn pill(paint: Paint, text: impl Into<SharedString>) -> Div {
         .flex_none()
         .px(px(10.))
         .py(px(3.))
-        .rounded(px(6.))
+        .rounded(corner::SMALL)
         .bg(paint.ground)
         .border_1()
         .border_color(paint.line)
         .text_color(paint.ink)
-        .text_size(px(12.))
+        .text_size(text::SMALL)
         .whitespace_nowrap()
         .child(text.into())
 }
 
 pub fn heading(t: &Theme, text: &'static str) -> Div {
     div()
-        .text_size(px(18.))
+        .text_size(text::TITLE)
         .line_height(px(24.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(t.ink)
@@ -371,7 +392,7 @@ pub fn card(t: &Theme) -> Div {
         .gap(px(12.))
         .px(px(16.))
         .py(px(14.))
-        .rounded(px(12.))
+        .rounded(corner::CARD)
         .bg(t.card)
         .border_1()
         .border_color(t.line)
@@ -383,7 +404,7 @@ pub fn panel(t: &Theme, head: Div) -> Div {
         .flex()
         .flex_col()
         .min_w_0()
-        .rounded(px(16.))
+        .rounded(corner::PANEL)
         .bg(t.side)
         .border_1()
         .border_color(t.line)
@@ -440,7 +461,7 @@ pub fn menu(t: &Theme) -> Div {
         .flex_col()
         .min_w(px(210.))
         .p(px(5.))
-        .rounded(px(10.))
+        .rounded(corner::MEDIUM)
         .bg(t.card)
         .border_1()
         .border_color(t.plain.line)
@@ -472,7 +493,7 @@ pub fn menu_title(t: &Theme, text: &'static str) -> Div {
         .px(px(10.))
         .pt(px(7.))
         .pb(px(3.))
-        .text_size(px(12.))
+        .text_size(text::SMALL)
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(t.dim)
         .child(text)
@@ -497,8 +518,8 @@ pub fn menu_item(
         .gap(px(10.))
         .px(px(9.))
         .py(px(6.))
-        .rounded(px(6.))
-        .text_size(px(13.))
+        .rounded(corner::SMALL)
+        .text_size(text::BODY)
         .whitespace_nowrap()
         .hover(move |s| s.bg(hover))
         .cursor_pointer()
@@ -510,18 +531,39 @@ pub fn menu_item(
 /// Text to read, under a title.
 pub fn dim(t: &Theme, text: impl Into<SharedString>) -> Div {
     div()
-        .text_size(px(13.))
+        .text_size(text::BODY)
         .text_color(t.text)
         .child(text.into())
+}
+
+/// The same, a size smaller.
+/// Opens a page in the browser. Its address may be from a list or a store, so nothing but a page.
+pub fn open_page(url: &str, cx: &mut gpui::App) {
+    if ["https://", "http://"]
+        .iter()
+        .any(|start| url.starts_with(start))
+    {
+        cx.open_url(url);
+    }
+}
+
+pub fn hint(t: &Theme, text: impl Into<SharedString>) -> Div {
+    dim(t, text).text_size(text::SMALL)
+}
+
+/// What a tooltip is made with.
+pub fn tooltip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
+    let text = text.into();
+    move |_, cx| cx.new(|_| Tip(text.clone())).into()
 }
 
 pub fn callout(text: impl Into<SharedString>, ground: Hsla, ink: Hsla) -> Div {
     div()
         .p(px(12.))
-        .rounded(px(8.))
+        .rounded(corner::CONTROL)
         .bg(ground)
         .text_color(ink)
-        .text_size(px(13.))
+        .text_size(text::BODY)
         .child(text.into())
 }
 
@@ -530,12 +572,12 @@ pub fn code(t: &Theme, text: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .w_full()
         .p(px(10.))
-        .rounded(px(6.))
+        .rounded(corner::SMALL)
         .bg(t.window)
         .border_1()
         .border_color(t.line)
         .font_family(cx.global::<Fonts>().mono.clone())
-        .text_size(px(12.))
+        .text_size(text::SMALL)
         .text_color(t.ink)
         .child(text.into())
 }
@@ -564,9 +606,9 @@ pub fn segment(
         .justify_center()
         .items_center()
         .h(px(30.))
-        .rounded(px(6.))
+        .rounded(corner::SMALL)
         .bg(ground)
-        .text_size(px(12.))
+        .text_size(text::SMALL)
         .text_color(if chosen { t.ink } else { t.text })
         .font_weight(match chosen {
             true => FontWeight::SEMIBOLD,
@@ -596,7 +638,7 @@ pub fn tab(id: &'static str, text: &'static str, chosen: bool, t: &Theme) -> Sta
             false => gpui::transparent_black(),
         })
         .focus_visible(move |s| s.border_color(focus))
-        .text_size(px(14.))
+        .text_size(text::LABEL)
         .text_color(if chosen { t.ink } else { t.text })
         .when(chosen, |d| d.font_weight(FontWeight::SEMIBOLD))
         .hover(move |s| s.text_color(ink))
@@ -656,7 +698,7 @@ impl RenderOnce for Switch {
             .rounded(px(11.))
             .bg(ground)
             .when(self.on, |d| d.justify_end())
-            .child(div().size(px(14.)).m(px(3.)).rounded(px(7.)).bg(knob))
+            .child(div().size(px(14.)).m(px(4.)).rounded(px(7.)).bg(knob))
             .when(!self.enabled, |d| d.opacity(0.45).tab_stop(false))
             .when(self.enabled, |d| d.cursor_pointer().on_click(self.on_click))
     }
@@ -683,7 +725,7 @@ pub fn picture(t: &Theme, path: Option<&PathBuf>, name: &str, round: f32) -> Div
             .items_center()
             .justify_center()
             .p(px(8.))
-            .text_size(px(13.))
+            .text_size(text::BODY)
             .line_height(px(17.))
             .text_center()
             .font_weight(FontWeight::SEMIBOLD)

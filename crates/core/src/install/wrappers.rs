@@ -8,6 +8,7 @@ use super::{Component, Package, Payload, Rule};
 use crate::base::error::{Error, Result};
 use crate::base::pe::{self, Api, Arch};
 use crate::base::{archive, files, ini, web};
+use crate::sources::sums::Downloads;
 use std::path::Path;
 
 pub const DXVK: &str = "https://api.github.com/repos/EndlesslyFlowering/dxvk/releases/latest";
@@ -51,13 +52,13 @@ pub fn chain(api: Option<Api>) -> Result<(&'static str, &'static str)> {
     }
 }
 
-pub fn fetch_dxvk(cache: &Path, api: Api, arch: Arch, level: usize) -> Result<Package> {
-    let release = web::release_at(cache, DXVK)?;
+pub fn fetch_dxvk(from: Downloads, api: Api, arch: Arch, level: usize) -> Result<Package> {
+    let release = web::release_at(from.cache, DXVK)?;
     let mut assets = release.assets.iter();
     let asset = assets
         .find(|a| a.name.ends_with(".7z") && !a.name.contains("gplasync"))
         .ok_or_else(|| Error::format("No release of DXVK by Lilium is available to download"))?;
-    let bytes = web::kept(cache, &asset.browser_download_url, asset.sha256())?;
+    let bytes = from.asset(asset)?;
     let found = archive::seven_zip(&bytes, |name| {
         name.ends_with(".conf") || name.starts_with("normal/")
     })?;
@@ -160,17 +161,17 @@ pub const NAMES: [&str; 8] = [
     "dbghelp.dll",
 ];
 
-pub fn fetch_asi_loader(cache: &Path, folder: &Folder, arch: Arch) -> Result<Package> {
+pub fn fetch_asi_loader(from: Downloads, folder: &Folder, arch: Arch) -> Result<Package> {
     let name = match arch {
         Arch::X86 => "Ultimate-ASI-Loader-NoPDB.zip",
         Arch::X64 => "Ultimate-ASI-Loader-NoPDB_x64.zip",
     };
-    let release = web::release_at(cache, ASI_LOADER)?;
+    let release = web::release_at(from.cache, ASI_LOADER)?;
     let mut assets = release.assets.iter();
     let asset = assets
         .find(|a| a.name == name)
         .ok_or_else(|| Error::format("No ASI loader release is available to download"))?;
-    let bytes = web::kept(cache, &asset.browser_download_url, asset.sha256())?;
+    let bytes = from.asset(asset)?;
     let dll = only(archive::zip(&bytes, |name| name == "dinput8.dll")?, name)?;
     Ok(Package {
         version: release.tag_name,

@@ -1,0 +1,2936 @@
+[
+  {
+    "Name": "420BLAZEIT2: GAME OF THE YEAR -=Dank Dreams and Goated Memes=- [#wow/11 Like and Subscribe] Poggerz Edition",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "60 Parsecs!",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Tonemap/color grading not in real time"
+  },
+  {
+    "Name": "7 Days to Die",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "If using basic upscaler (Dynamic Resolution or Scale)"
+  },
+  {
+    "Name": "9 Years of Shadows",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "A Difficult Game About Climbing",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "A Short Hike",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size` `Swapchain_Encoding` `1`",
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Actraiser Renaissance",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size` `Swapchain_Encoding` `2`",
+    "Comments": null
+  },
+  {
+    "Name": "AER Memories of Old",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Aeterna Noctis",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Output Ratio`",
+    "Comments": null
+  },
+  {
+    "Name": "Afterparty",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Agatha Christie - Death on the Nile",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Agent A: A puzzle in disguise",
+    "Status": "Done",
+    "Upgrades": "`Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "AI LIMIT",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "AK-Xolotl Together",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "AKIBA'S TRIP: Hellbound & Debriefed",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "All We Need",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Altheia: The Wrath of Aferi",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "American Fugitive",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "Game's Graphics Quality setting to Medium or above"
+  },
+  {
+    "Name": "Amerzone - The Explorer's Legacy (2025)",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Among the Sleep - Enhanced Edition",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "An Airport for Aliens Currently Run by Dogs",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Anger Foot",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Aniimo",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Anodyne 2: Return to Dust",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Swapchain_Encoding` `0` `Tonemap_Offset` `1` `Scaling_Offset` `1`",
+    "Comments": "32-bit."
+  },
+  {
+    "Name": "Another Crab's Treasure",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Aragami",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Tonemap/CG not in real time (restart level to reload)"
+  },
+  {
+    "Name": "Aragami 2",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Arkham Horror: Mother's Embrace",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size` `Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "art of rally",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Assault Android Cactus+",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Astrea: Six-Sided Oracles",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Atelier Resleriana: The Red Alchemist & the White Guardian",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "ATLYSS",
+    "Status": "Done",
+    "Upgrades": "`Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "Atomic Owl",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Au Revoir",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Autonauts",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Autonauts vs Piratebots",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "AWAKEN - Astral Blade",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Baby Steps",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Bad North: Jotunn Edition",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Ball x Pit",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "Bandle Tale: A League of Legends Story",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Batbarian: Testament of the Primordials",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size` `Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Battlestar Galactica Deadlock",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "BATTLETECH",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Battletoads",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Becalm",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Becastled",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Before We Leave",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Before Your Eyes",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Beholder",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size` `Use_Swapchain_Proxy` `1` `Swapchain_Encoding` `0`",
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Beholder 2",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Beholder 3",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Ben 10: Power Trip",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Bendy and the Dark Revival",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Bendy and the Ink Machine",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "Tonemap/color grading not in real time"
+  },
+  {
+    "Name": "Bendy: Lone Wolf",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Bendy: Secrets of the Machine",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Besiege",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "BETON BRUTAL",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Beyond Galaxyland",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "Big Walk",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Bionic Bay",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Not entirely playable yet"
+  },
+  {
+    "Name": "Biped",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Tonemap/color grading not in real time (Load Save Point to refresh)"
+  },
+  {
+    "Name": "Blackwind",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Blasphemous",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `1` `Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "BlazBlue Entropy Effect",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Bloody Hell",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size` `Tonemap_Offset` `1` `Scaling_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Bloons TD 6",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size` `Swapchain_Encoding` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Blue Prince",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "BOOMEROAD",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Bounty Star",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Boxes: Lost Fragments",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Breachway",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Bread & Fred",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Bubsy 4D",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Burglin' Gnomes",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Butcher's Creek",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Bye Sweet Carole",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Bō: Path of the Teal Lotus",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Cairn",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Cakey's Twisted Bakery",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Cat Quest III",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `0`",
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "ChainStaff",
+    "Status": "Done",
+    "Upgrades": "`Swapchain_Encoding` `2`",
+    "Comments": null
+  },
+  {
+    "Name": "Children of Morta",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Children of the Sun",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Circuit Superstars",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Citizen Sleeper",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Cloudpunk",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Cloverpit",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Use DX11 (Second launch option)"
+  },
+  {
+    "Name": "COCOON",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Constance",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Content Warning",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "CONVERGENCE: A League of Legends Story™",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Copycat",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R10G10B10A2_TYPELESS` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Core Keeper",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Coridden",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Crab Game",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Creature Kitchen",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Ctrl Alt Ego",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Cult of the Lamb",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Cuphead",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Darkwood",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Database Detective: Minor Crimes",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Works out of the box, but very brightness limited (peaks around 220 nits)"
+  },
+  {
+    "Name": "DAVE THE DIVER",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "DEAD LETTER DEPT.",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "DeadCore Redux Demo",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "Tonemap/color grading not in real time"
+  },
+  {
+    "Name": "Death's Door",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Deep Rock Survivor",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Deliver At All Costs",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Demon Tides",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Derail Valley",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Descenders",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Digimon World: Next Order",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "Dino Topia",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Diplomacy is Not an Option",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Disco Elysium",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Distance",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "DRACOMATON",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "DRAGON QUEST BUILDERS",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Enable Bloom in-game (can be disabled in addon)"
+  },
+  {
+    "Name": "Dread Delusion",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Dread Templar",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Works out of the box. Crashes when any settings are applied/saved but settings are saved anyways"
+  },
+  {
+    "Name": "Dreamfall Chapters - The Final Cut",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "Game save preview pictures are broken"
+  },
+  {
+    "Name": "DREDGE",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "DROS",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Drova Forsaken Kin",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `0` `ForceBorderless` `1`",
+    "Comments": "Swapchain"
+  },
+  {
+    "Name": "Dungeons 2",
+    "Status": "WIP",
+    "Upgrades": "`Scaling_Offset` `1` `Tonemap_Offset` `1`",
+    "Comments": "Main Menu will be black, but everything is fine once loaded in game"
+  },
+  {
+    "Name": "Dungeons 3",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Dungeons 4",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Change game's Brightness (Gamma) setting to refresh LUT"
+  },
+  {
+    "Name": "DUSK",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size` `Swapchain_Encoding` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Dustborn",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Dyson Sphere Program",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Dystopika",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R10G10B10A2_TYPELESS` `Output Size` `Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Eastern Exorcist",
+    "Status": "WIP",
+    "Upgrades": "`Tonemap_Offset` `1` `Scaling_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Eastshade",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Click Game Brightness setting and save to refresh LUT"
+  },
+  {
+    "Name": "Easy Delivery Co.",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Egging On",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R10G10B10A2_TYPELESS` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Eiyuden Chronicle: Hundred Heroes",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Eiyuden Chronicle: Rising",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "El Paso, Elsewhere",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "ELDERBORN",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Encased",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "End Transmission?",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R10G10B10A2_TYPELESS` `Output Size` `Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Enigma of Fear",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Enter The Gungeon",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Epistory - Typing Chronicles",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "Ereban - Shadow Legacy",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Escape Academy",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Eternal Threads",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Exit The Gungeon",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Exo One",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Exo Rally Championship",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Fabledom",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "(If game's Anti-aliasing is enabled, Compatibility Blit Copy: Scaling only)"
+  },
+  {
+    "Name": "Fallen Aces",
+    "Status": "WIP",
+    "Upgrades": "`Tonemap_Offset` `1` `Scaling_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Fantasy General II",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "FAR: Lone Sails",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Fe",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Fear the Spotlight",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Feed the Deep",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Figment",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Figment 2: Creed Valley",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Firewatch",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Five Nights at Freddy's: Into the Pit",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Flashback 2",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "For The King",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "For The King II",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Tonemap/color grading not in real time"
+  },
+  {
+    "Name": "Forgotten 23",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "FRONT MISSION 2: Remake",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R10G10B10A2_TYPELESS`",
+    "Comments": null
+  },
+  {
+    "Name": "FUMES",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Furi",
+    "Status": "Done",
+    "Upgrades": "`Swapchain_Encoding` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Gamble With Your Friends",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Force_Pipeline_Cloning` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Gang Beasts",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Gatekeeper",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Gedonia",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Ghost of a Tale",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "Enable Bloom in-game (can be disabled in addon)"
+  },
+  {
+    "Name": "Giggleland: Terry’s Vegetable Patch",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Gods Trigger",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Going Under",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Golf With Your Friends",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Upgrade ??????????????"
+  },
+  {
+    "Name": "Graveyard Keeper",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Great God Grove",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Ratio`",
+    "Comments": null
+  },
+  {
+    "Name": "Green Hell",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Avoid Exclusive Fullscreen"
+  },
+  {
+    "Name": "GRIME",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Gunfire Reborn",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Upgrade ??????????????"
+  },
+  {
+    "Name": "GUNTOUCHABLES",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Halve Demo",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Hardspace: Shipbreaker",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Haste",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Have a Nice Death",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Heart of the Machine",
+    "Status": "Done",
+    "Upgrades": "`Scaling_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Heavenly Bodies",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Hell Clock",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Herdling",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Disable games's native HDR from game's config file"
+  },
+  {
+    "Name": "Heroes of Might and Magic: Olden Era",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Hextech Mayhem: A League of Legends Story™",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Hollow Cocoon",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "Game's Rendering Quality setting should be 100%"
+  },
+  {
+    "Name": "Hollowbody",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Hordelord",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "House Flipper",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "House Flipper 2",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "Tonemap/color grading not in real time (change game Saturation setting to refresh)"
+  },
+  {
+    "Name": "Hover",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "How to Fish",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Human Fall Flat",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Tonemap_Offset` `1` `Scaling_Offset` `1`",
+    "Comments": "32-bit."
+  },
+  {
+    "Name": "HUMANKIND",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "HUNTER×HUNTER NEN×IMPACT",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Hymer 2000",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "I Have No Mouth, and I Must Scream",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `1`",
+    "Comments": "Pre-rendered graphics limit HDR"
+  },
+  {
+    "Name": "I Know a Guy: Shady Life Simulator",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "ICEY",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "In Sound Mind",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "INCISION",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Inertial Drift",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Inscryption",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size` `Swapchain_Encoding` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "INSIDE",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Use the Luma Framework mod below"
+  },
+  {
+    "Name": "Iron Lung",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "IRON NEST: Heavy Turret Simulator",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "ISLANDERS",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "It Steals",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "ITORAH",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Jaded",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Jotunnslayer: Hordes of Hel",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "Tonemap/color grading not in real time"
+  },
+  {
+    "Name": "Katamari Damacy REROLL",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Kaze and the Wild Masks",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Keep Talking and Nobody Explodes",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Kerbal Space Program",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "KeyWe",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Tonemap/color grading not in real time"
+  },
+  {
+    "Name": "KILL KNIGHT",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Killer Frequency",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Kingdoms and Castles",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Klonoa Phantasy Reverie Series",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Kona",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Kona II: Brume",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "LASERS",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Last Epoch",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "LEGO® Bricktales",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Upgrade ??????????????"
+  },
+  {
+    "Name": "LEGO® Party!",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "LEGO® Voyagers",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Lethal Company",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size` `Tonemap_Offset` `2`",
+    "Comments": null
+  },
+  {
+    "Name": "Little Big Adventure - Twinsen's Quest",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Little Goody Two Shoes",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Little Kitty, Big City",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Little Noah: Scion of Paradise",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Little Witch in the Woods",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Lonely Mountains: Downhill",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Lorelei and the Laser Eyes",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Lost At Sea",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Lost In Random",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Lost In Random: The Eternal Die",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Lost In Vivo",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Lost Ruins",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Lost Words: Beyond the Page",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Lucius III",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Lumines Arise",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Ratio`",
+    "Comments": null
+  },
+  {
+    "Name": "Lysfanga: The Time Shift Warrior",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size` `Scaling_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Mage Arena",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Mages of Mystralia",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Mai: Child of Ages",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Maid of Sker",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Make Way",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Mars Attracts",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Megabonk",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Metal: Hellsinger",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Mind Over Magic",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Minds Beneath Us",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Minishoot Adventures",
+    "Status": "Done",
+    "Upgrades": "`Scaling_Offset` `1` `Tonemap_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "MiSide",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Mon Bazou",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Monster Train",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Upgrade ??????????????"
+  },
+  {
+    "Name": "Monster Train 2",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Monument Valley",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "Monument Valley 2",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "Moonlighter",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "swapchain (enable proxy ?)"
+  },
+  {
+    "Name": "Morbid Metal (demo)",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Upgrade ??????????????"
+  },
+  {
+    "Name": "Mouthwashing",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Output Ratio` `ForceBorderless` `1` `Tonemap_Offset` `1` `Scaling_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "My Friend Pedro",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "Tonemap/CG not in real time (restart level to reload)"
+  },
+  {
+    "Name": "My Friendly Neighborhood",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "My Summer Car",
+    "Status": "Done",
+    "Upgrades": "`Swapchain_Encoding` `1` `Use_Swapchain_Proxy` `1`",
+    "Comments": "Disable in-game HDR"
+  },
+  {
+    "Name": "Mycopunk",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "NECROPOLIS: BRUTAL EDITION",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "32-bit. ReShade can be asi-loaded"
+  },
+  {
+    "Name": "Neon Abyss",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Upgrade_R16G16B16A16_TYPELESS` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "NEOVERSE",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "New Super Lucky's Tale",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "NIGHT-RUNNERS PROLOGUE",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Nine Sols",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "No Rest For The Wicked",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Ratio`",
+    "Comments": "(Output Ratio if using upscaling)"
+  },
+  {
+    "Name": "Nocturnal",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R10G10B10A2_TYPELESS` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "NODE: The Last Favor of the Antarii",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Nomad Drive",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Normal Golf Game",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "NOTTOLOT",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size` `Tonemap_Offset` `1` `Scaling_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Nova Lands",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "swapchain (enable proxy ?)"
+  },
+  {
+    "Name": "Oblivion Override",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Observation",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Oddworld: Soulstorm Enhanced Edition",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R10G10B10A2_TYPELESS` `Output Size`",
+    "Comments": "Tonemap/CG not in real time (restart checkpoint/level to reload)"
+  },
+  {
+    "Name": "Old School Rally",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Once Upon a Puppet",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "One-Eyed Likho",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Operation Wolf Returns: First Mission",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "OPUS: Prism Peak",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "ORDER 13",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "Tonemap/color grading not in real time (change Brightness in game settings to reload)"
+  },
+  {
+    "Name": "Osiris: New Dawn",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Outer Wilds",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Tonemap/color grading not in real time"
+  },
+  {
+    "Name": "Outward Definitive Edition",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Overcooked",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Swapchain_Encoding` `0`",
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Overcooked! 2",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Overcooked! All You Can Eat",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Swapchain_Encoding` `0` `Upgrade_R8G8B8A8_TYPELESS` `Any Size`",
+    "Comments": "64-bit."
+  },
+  {
+    "Name": "Oxenfree",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "OXENFREE II: Lost Signals",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Papers, Please",
+    "Status": "Done",
+    "Upgrades": "`Swapchain_Encoding` `1`",
+    "Comments": "Does not really work, output is clamped"
+  },
+  {
+    "Name": "Parkitect",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Party Animals",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Party Club",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R10G10B10A2_TYPELESS` `Output Size` `Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Pathfinder: Kingmaker",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "PEAK",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Use DX11"
+  },
+  {
+    "Name": "Peaks of Yore",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "People Playground",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Phasmophobia",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Upgrade ??????????????"
+  },
+  {
+    "Name": "Phoenix Point",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Phoenix Wright: Ace Attorney Trilogy",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `1` `Use_Swapchain_Proxy` `1`",
+    "Comments": "Artwork is what it is"
+  },
+  {
+    "Name": "Pillars of Eternity",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Scaling_Offset` `1` `Tonemap_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Pillars of Eternity II: Deadfire",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Plan B: Terraform",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Planet of Lana 2",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Plasma",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Playing Kafka",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Poly Bridge 3",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Pony Island",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `1` `Use_Swapchain_Proxy` `1`",
+    "Comments": "Not very impactful HDR"
+  },
+  {
+    "Name": "POOLS",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "POSTAL: Brain Damaged",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Potion Craft: Alchemist Simulator",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Custom rendering, broken with the mod"
+  },
+  {
+    "Name": "PowerWash Simulator",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Praey for the Gods",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Prince of Persia: The Lost Crown",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Color grading unaffected (other than Peak and UI Brightness). Use Luma."
+  },
+  {
+    "Name": "Pummel Party",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Quern - Undying Thoughts",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "R.E.P.O.",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Raft",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Rain World",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Custom rendering, broken with the mod"
+  },
+  {
+    "Name": "ReCore: Definitive Edition",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Reentry - A Space Flight Simulator",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Reignbreaker",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "REKA",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "REPLACED",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Republique",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "ReStory: Chill Electronics Repairs",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Return of the Obra Dinn",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Does not work"
+  },
+  {
+    "Name": "REVEIL",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "RimWorld",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Risk of Rain 2",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Road 96: Mile 0",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Road Redemption",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Tonemap/color grading not in real time"
+  },
+  {
+    "Name": "ROUNDS",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Ruined King: A League of Legends Story™",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Pause menu background is broken"
+  },
+  {
+    "Name": "SaGa Emerald Beyond",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Satellite Reign",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Saturnalia",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Schedule I",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Sea of Solitude",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Sektori",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Shadow Labyrinth",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Shadow of the Road (demo)",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Shadows of Doubt",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Shadows: Awakening",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Tonemap/color grading not in real time"
+  },
+  {
+    "Name": "Shady Knight",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Shape of Dreams",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size` `Scaling_Offset` `1` `Tonemap_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "ShellShock Live",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Shift 87",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Silver Pines",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Skate Story",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "Disable in-game HDR"
+  },
+  {
+    "Name": "Sker Ritual",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "Open game graphic settings and hit Apply to refresh Tonemap/Color grading"
+  },
+  {
+    "Name": "Sledders",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Slime Rancher",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Snake Force",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "SNØ: Ultimate Freeriding",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Soda Crisis",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Solasta: Crown of the Magister",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Solateria",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Song of the Deep",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Songs Of Silence",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R10G10B10A2_TYPELESS` `Output Size` `Upgrade_R11G11B10_FLOAT` `Output Size` `Scaling_Offset` `2`",
+    "Comments": null
+  },
+  {
+    "Name": "Soulstone Survivors",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Space Crew",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Spacebase Startopia",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Spark the Electric Jester 3",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "SpeedRunners 2: King of Speed (Demo)",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Spellforce Conquest of Eo",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "swapchain (enable proxy ?)"
+  },
+  {
+    "Name": "Spiritfall",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size` `Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Spooky's Jump Scare Mansion: HD Renovation",
+    "Status": "Done",
+    "Upgrades": "`Swapchain_Encoding` `1` `Tonemap_Offset` `1` `Scaling_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "STAR OCEAN THE SECOND STORY R",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Star Trucker",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "SteamWorld Build",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Stick Fight: The Game",
+    "Status": "Done",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Streets of Rogue",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Subnautica",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Subnautica : Below Zero",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "SuchArt: Genius Artist Simulator",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Summoner's War: Chronicles",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Enable Bloom in game settings"
+  },
+  {
+    "Name": "Sunless Skies: Sovereign Edition",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Super Bunny Man",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "SUPER CRAZY RHYTHM CASTLE",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "SUPERHOT",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `0`",
+    "Comments": "64 bit"
+  },
+  {
+    "Name": "SUPERHOT: MIND CONTROL DELETE",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Swapchain_Encoding` `0`",
+    "Comments": "32 bit"
+  },
+  {
+    "Name": "Superliminal",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "SWORN",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Syberia - Remastered",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Syberia - The World Before",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Tabletop Simulator",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Tainted Grail: Conquest",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Tainted Grail: The Fall of Avalon",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Tales of Berseria Remastered",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS`",
+    "Comments": "64-bit. , FMV anime cutscenes also affected"
+  },
+  {
+    "Name": "Tales of the Shire: A The Lord of The Rings™ Game",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS`",
+    "Comments": "64-bit"
+  },
+  {
+    "Name": "Tales of Xillia Remastered",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS`",
+    "Comments": "64-bit"
+  },
+  {
+    "Name": "Teenage Mutant Ninja Turtles: Mutants Unleashed",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "TerraTech",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1` `Swapchain_Encoding` `0`",
+    "Comments": null
+  },
+  {
+    "Name": "Thalassomania",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Any Size` `Swapchain_Encoding` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "The Dungeon Of Naheulbeuk: The Amulet Of Chaos",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Farmer Was Replaced",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The First Tree",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "The Forest",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Karters 2: Turbo Charged",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "The Knightling",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "The Last Stand: Aftermath",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Long Dark",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Long Drive",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Looker",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Message from Deep Space",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Pedestrian",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "The Precinct",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Rogue Prince of Persia",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "The Room",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `1`",
+    "Comments": "Lacks testing"
+  },
+  {
+    "Name": "The Room 4: Old Sins",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Room Three",
+    "Status": "Done",
+    "Upgrades": "`Swapchain_Encoding` `1`",
+    "Comments": "Some rooms appear to be clamped"
+  },
+  {
+    "Name": "The Room Two",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `1`",
+    "Comments": "Some rooms appear to be clamped"
+  },
+  {
+    "Name": "The Séance of Blake Manor",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Universim",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Upturned",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size` `Scaling_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "The Walking Dead - Streets of Survival",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "The Wandering Village",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "Not very bright"
+  },
+  {
+    "Name": "Thief Simulator",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Timelie",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Tin Can",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Tinykin",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Tormented Souls",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Total Chaos (Demo)",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Totally Accurate Battle Simulator",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Totally Reliable Delivery Service",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Towa and the Guardians of the Sacred Tree",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R10G10B10A2_TYPELESS` `Output Size` `Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Towaga: Among Shadows",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "32-bit. . Enable Post-processing in game settings"
+  },
+  {
+    "Name": "Trailmakers",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Enable Post Processing (any quality) and Internal HDR in game settings"
+  },
+  {
+    "Name": "TRY AGAIN",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Tunguska The Visitation",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Turbo Dismount 2",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Turbo Golf Racing",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Enable Post-Processing in game's graphics settings"
+  },
+  {
+    "Name": "Turbo Overkill",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Two Point Hospital",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Ultimate Chicken Horse",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `1`",
+    "Comments": "Not very impactful HDR"
+  },
+  {
+    "Name": "ULTRAKILL",
+    "Status": "Done",
+    "Upgrades": "`Swapchain_Encoding` `2`",
+    "Comments": null
+  },
+  {
+    "Name": "Ultros",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "Enable Color Grading in game settings"
+  },
+  {
+    "Name": "UNDYING",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "(>= Output_Ratio) if using FSR1"
+  },
+  {
+    "Name": "Unruly Heroes",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Untitled Goose Game",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "Not very impactful HDR"
+  },
+  {
+    "Name": "V Rising",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": "Toggle Pause or Options menu in solo to refresh LUT. In multi stay under the sun or in Graphic settings Calibrate Brightness > Confirm (leave 50 default value)"
+  },
+  {
+    "Name": "Valley",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Vampire Survivors",
+    "Status": "WIP",
+    "Upgrades": "`Swapchain_Encoding` `1`",
+    "Comments": "Partially works, sprites limit HDR"
+  },
+  {
+    "Name": "Viewfinder",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "Enable Post-processing in game settings"
+  },
+  {
+    "Name": "Vigil: The Longest Night",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Void Crew",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": "DLSS clamps colors to bt709"
+  },
+  {
+    "Name": "War for the Overlord",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Warhammer 40,000: Battlesector",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Warhammer 40,000: Mechanicus",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Warhammer 40,000: Rogue Trader",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Warhammer 40,000: Shootas, Blood & Teef",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": "32-bit"
+  },
+  {
+    "Name": "Warpips",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Wasteland 2 Directors Cut",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Wasteland 3",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size` `Use_Swapchain_Proxy` `1` `Scaling_Offset` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "Wavetale",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "We Were Here Expeditions: The FriendShip",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Wheel World",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Whisper of the House",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "White Knuckle",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Wicked Seed",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R8G8B8A8_TYPELESS` `Output Size`",
+    "Comments": "Game Settings:\r\nScaling Resolution 100%\r\nBorderless Windowed"
+  },
+  {
+    "Name": "Wildmender",
+    "Status": "WIP",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Windblown",
+    "Status": "Done",
+    "Upgrades": "`Upgrade_R10G10B10A2_TYPELESS` `Output Size`",
+    "Comments": "& R11G11B10_FLOAT if using FSR1"
+  },
+  {
+    "Name": "Windbound",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "WitchSpring R - The Story of Pieberry",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "Wizard with a Gun",
+    "Status": "WIP",
+    "Upgrades": "`Use_Swapchain_Proxy` `1`",
+    "Comments": "Recommend raising highlights quite a bit as highlights are quite dim otherwise"
+  },
+  {
+    "Name": "WorldBox - God Simulator",
+    "Status": "Done",
+    "Upgrades": "`Swapchain_Encoding` `1`",
+    "Comments": null
+  },
+  {
+    "Name": "XF Extreme Formula",
+    "Status": "Done",
+    "Upgrades": null,
+    "Comments": null
+  },
+  {
+    "Name": "Yooka-Replaylee",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  },
+  {
+    "Name": "东方异域见闻 ~ Touhou Dystopian",
+    "Status": "WIP",
+    "Upgrades": "`Upgrade_R11G11B10_FLOAT` `Output Size`",
+    "Comments": null
+  }
+]

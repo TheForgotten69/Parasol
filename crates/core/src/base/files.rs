@@ -6,6 +6,38 @@ use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+/// A lock only one has at a time, also between two Parasols; let go of when dropped.
+pub struct Held(std::fs::File);
+
+impl Held {
+    fn open(at: &Path) -> Result<std::fs::File> {
+        let failed = |e| Error::file(at, e);
+        if let Some(folder) = at.parent() {
+            std::fs::create_dir_all(folder).map_err(failed)?;
+        }
+        std::fs::File::create(at).map_err(failed)
+    }
+
+    /// None while another has it.
+    pub fn now(at: &Path) -> Result<Option<Self>> {
+        let file = Self::open(at)?;
+        Ok(file.try_lock().is_ok().then(|| Self(file)))
+    }
+
+    pub fn wait(at: &Path) -> Result<Self> {
+        let file = Self::open(at)?;
+        file.lock().map_err(|e| Error::file(at, e))?;
+        Ok(Self(file))
+    }
+}
+
+impl Drop for Held {
+    /// Closing it is not enough: a program that is just being started holds a copy of it.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 pub fn read(path: &Path) -> Result<Vec<u8>> {
     std::fs::read(path).map_err(|e| Error::file(path, e))
 }
@@ -109,6 +141,20 @@ fn hex(bytes: &[u8]) -> String {
     out
 }
 
+/// `name`, refused where it is more than the name of one file.
+pub fn plain(name: &str) -> Result<&str> {
+    let is_plain = matches!(
+        Path::new(name).components().collect::<Vec<_>>()[..],
+        [Component::Normal(_)]
+    );
+    match is_plain && !name.contains([':', '/', '\\']) {
+        true => Ok(name),
+        false => Err(Error::refused(format!(
+            "Path is not inside a game folder: {name}"
+        ))),
+    }
+}
+
 /// `relative` below `root`, each part matched whatever its case: Wine finds `DXGI.dll` where
 /// `dxgi.dll` is asked for, so writing both would leave two files it takes for one.
 pub fn resolve(root: &Path, relative: &str) -> Result<PathBuf> {
@@ -117,20 +163,11 @@ pub fn resolve(root: &Path, relative: &str) -> Result<PathBuf> {
         if part.is_empty() {
             continue;
         }
-        let plain = matches!(
-            Path::new(part).components().collect::<Vec<_>>()[..],
-            [Component::Normal(_)]
-        );
-        if !plain || part.contains(':') {
-            return Err(Error::refused(format!(
-                "Path is not inside a game folder: {relative}"
-            )));
-        }
-        at = existing(&at, part)?.unwrap_or_else(|| at.join(part));
+        at = existing(&at, plain(part)?)?.unwrap_or_else(|| at.join(part));
     }
-    // A link inside the game may lead out of it.
+    // A link inside the game may lead out of it, also to where nothing is yet.
     let real = |path: &Path| std::fs::canonicalize(path).ok();
-    if let (Some(root), Some(found)) = (real(root), real(&at))
+    if let (Some(root), Some(found)) = (real(root), at.ancestors().find_map(real))
         && !found.starts_with(&root)
     {
         return Err(Error::refused(format!(
@@ -195,6 +232,9 @@ mod tests {
         let (dir, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         std::os::unix::fs::symlink(out.path(), dir.path().join("mods")).unwrap();
         assert!(resolve(dir.path(), "mods").is_err());
+        assert!(resolve(dir.path(), "mods/new.dll").is_err());
+        assert!(resolve(dir.path(), "mods/sub/new.dll").is_err());
+        assert!(resolve(dir.path(), "new/new.dll").is_ok());
     }
 
     #[test]

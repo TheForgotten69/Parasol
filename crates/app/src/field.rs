@@ -1,5 +1,5 @@
 use crate::lang::l;
-use crate::theme::Theme;
+use crate::theme::{Theme, corner, text};
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement,
     IntoElement, KeyBinding, NoAction, ParentElement, Render, Role, StatefulInteractiveElement,
@@ -37,6 +37,8 @@ macro_rules! each {
 pub struct Field {
     state: State,
     label: &'static str,
+    /// What the window itself put in it last.
+    shown: String,
     _heard: Subscription,
 }
 
@@ -58,6 +60,7 @@ impl Field {
             _heard: cx.subscribe(&state, |field, _, event, cx| field.heard(event, cx)),
             state: State::Line(state),
             label,
+            shown: String::new(),
         }
     }
 
@@ -76,6 +79,7 @@ impl Field {
             _heard: cx.subscribe(&state, |field, _, event, cx| field.heard(event, cx)),
             state: State::Many(state),
             label,
+            shown: String::new(),
         }
     }
 
@@ -85,7 +89,26 @@ impl Field {
 
     pub fn set(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         let text = text.to_string();
+        self.shown.clone_from(&text);
         each!(&self.state, one => one.update(cx, |state, cx| state.set_value(text, window, cx)));
+    }
+
+    /// Shows what is so now, unless the user has typed something else since.
+    pub fn follow(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let now = self.text(cx);
+        if now == text {
+            self.shown = now;
+        } else if [text, &self.shown]
+            .iter()
+            .any(|one| one.trim() == now.trim())
+        {
+            self.set(text, window, cx);
+        }
+    }
+
+    /// What was typed is being kept, so what is so after it may be shown in its place.
+    pub fn settle(&mut self, cx: &App) {
+        self.shown = self.text(cx);
     }
 }
 
@@ -120,12 +143,12 @@ impl Render for Field {
             .w_full()
             .px(px(10.))
             .flex()
-            .rounded(px(8.))
+            .rounded(corner::CONTROL)
             .bg(t.side)
             .border_1()
             .border_color(if focused { t.accent } else { t.plain.line })
             .cursor_text()
-            .text_size(px(13.))
+            .text_size(text::BODY)
             .text_color(t.ink)
             .map(|d| match is_line {
                 true => d.h(px(36.)).items_center(),
@@ -143,5 +166,37 @@ impl Render for Field {
                     .when(!is_line, |d| d.h_full())
                     .child(inside),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn what_was_typed_is_not_written_over(cx: &mut TestAppContext) {
+        cx.update(crate::install);
+        let window = cx.add_window(|window, cx| Field::new("Text", window, cx));
+        let type_in = |field: &Field, text: &str, window: &mut Window, cx: &mut Context<Field>| {
+            let text = text.to_string();
+            each!(&field.state, one => one.update(cx, |state, cx| state.set_value(text, window, cx)));
+        };
+        window
+            .update(cx, |field, window, cx| {
+                field.follow("-a", window, cx);
+                type_in(field, "-b", window, cx);
+                field.follow("-c", window, cx);
+                assert_eq!(field.text(cx), "-b");
+                // Kept meanwhile, so it is the window's again.
+                field.follow("-b", window, cx);
+                field.follow("-d", window, cx);
+                assert_eq!(field.text(cx), "-d");
+                type_in(field, "", window, cx);
+                field.settle(cx);
+                field.follow("Name", window, cx);
+                assert_eq!(field.text(cx), "Name");
+            })
+            .unwrap();
     }
 }

@@ -8,6 +8,7 @@ use crate::base::error::{Error, Result};
 use crate::base::pe::{self, Arch};
 use crate::base::{archive, elf, files, ini, web};
 use crate::sources::addons::{Addon, Platform, Source};
+use crate::sources::sums::{self, Downloads};
 use std::path::{Path, PathBuf};
 
 const PATH: (&str, &str) = ("ADDON", "AddonPath");
@@ -68,25 +69,25 @@ fn asset(release: &web::Release, arch: Arch, has_effects: bool) -> Option<&web::
         .or(zip)
 }
 
-pub fn fetch(cache: &Path, addon: &Addon, arch: Arch) -> Result<Package> {
+/// `native` is the version of the native ReShade that its own add-ons are to fit; none for the
+/// newest.
+pub fn fetch(from: Downloads, addon: &Addon, arch: Arch, native: Option<&str>) -> Result<Package> {
     let missing = || Error::refused(format!("{} has no download for this game", addon.name));
     let (name, version, bytes) = match &addon.source {
         Source::Runtime(file) => {
-            let (version, bytes) = native::file(cache, file)?;
+            let (version, bytes) = native::file(from, native, file)?;
             (file.clone(), version, bytes)
         }
         Source::Files { x86, x64 } => {
             let url = if arch == Arch::X86 { x86 } else { x64 };
             let url = url.as_ref().ok_or_else(missing)?;
-            let bytes = web::bytes(url)?;
-            let version = format!("snapshot {}", &files::sha256(&bytes)[..8]);
-            (url.clone(), version, bytes)
+            let bytes = from.file(url)?;
+            (url.clone(), sums::snapshot(&files::sha256(&bytes)), bytes)
         }
         Source::Release(_) | Source::Tagged(..) => {
-            let release = addon.source.release(cache).ok_or_else(missing)??;
+            let release = addon.source.release(from.cache).ok_or_else(missing)??;
             let asset = asset(&release, arch, addon.has_effects).ok_or_else(missing)?;
-            let bytes = web::bytes(&asset.browser_download_url)?;
-            web::check(&asset.name, &bytes, asset.sha256())?;
+            let bytes = from.asset(asset)?;
             (asset.name.clone(), release.tag_name.clone(), bytes)
         }
     };

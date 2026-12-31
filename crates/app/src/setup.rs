@@ -16,6 +16,10 @@ use std::sync::Arc;
 
 impl Main {
     pub(crate) fn keep_name(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_busy(cx) {
+            return;
+        }
+        self.fields.name.update(cx, |field, cx| field.settle(cx));
         let name = self.fields.name.read(cx).text(cx).trim().to_string();
         let name = (!name.is_empty()).then_some(name);
         self.change(window, cx, |c| c.name = name);
@@ -165,7 +169,7 @@ impl Main {
                 }))
         });
         let programs: Vec<_> = programs.collect();
-        let browse = Button::new("program-other", l("Browse"))
+        let browse = Button::new("program-other", l("Choose..."))
             .enabled(idle)
             .on_click(cx.listener(|main, _, window, cx| main.pick_program(window, cx)));
         let is_set = self.parasol.choice(&game.id).executable.is_some();

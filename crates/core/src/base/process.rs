@@ -1,6 +1,8 @@
 //! What runs now, read from `/proc`.
 
 use super::error::{Error, Result};
+use std::ffi::OsStr;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 
 fn processes() -> impl Iterator<Item = PathBuf> {
@@ -20,6 +22,23 @@ fn processes() -> impl Iterator<Item = PathBuf> {
 pub fn named(name: &str) -> bool {
     processes()
         .any(|p| std::fs::read_to_string(p.join("comm")).is_ok_and(|comm| comm.trim_end() == name))
+}
+
+/// Whether a script of this name runs, under its own name or as Python's.
+pub fn script(name: &str) -> bool {
+    named(name)
+        || processes().any(|p| {
+            std::fs::read(p.join("cmdline")).is_ok_and(|command| is_script(&command, name))
+        })
+}
+
+fn is_script(command: &[u8], name: &str) -> bool {
+    let file = |path: &[u8]| path.rsplit(|b| *b == b'/').next().map(<[u8]>::to_vec);
+    let mut parts = command.split(|b| *b == 0);
+    let program = parts.next().and_then(file);
+    let script = parts.find(|part| !part.starts_with(b"-")).and_then(file);
+    program.is_some_and(|program| program.starts_with(b"python"))
+        && script.is_some_and(|script| script == name.as_bytes())
 }
 
 /// Whether a program of this name was started with this in its arguments.
@@ -54,6 +73,18 @@ fn is_program(argument: &str, executable: &Path) -> bool {
         [_, b':', ..] => &argument[2..],
         _ => &argument,
     };
+    // Either may be told through a link.
+    let is_same = || {
+        let name = executable.file_name().unwrap_or_default().to_string_lossy();
+        let last = unix.rsplit('/').next().unwrap_or_default();
+        last.eq_ignore_ascii_case(&name) && unix.starts_with('/') && {
+            let real = std::fs::canonicalize(unix).ok();
+            real.is_some() && real == std::fs::canonicalize(executable).ok()
+        }
+    };
+    if is_same() {
+        return true;
+    }
     let executable = executable.to_string_lossy();
     unix.eq_ignore_ascii_case(&executable)
         // A drive other than Z: maps some folder, so only the end of the path is comparable.
@@ -64,8 +95,9 @@ fn is_program(argument: &str, executable: &Path) -> bool {
 
 /// The programs that run it now.
 pub fn of(executable: &Path) -> Vec<u32> {
+    let real = std::fs::canonicalize(executable).unwrap_or_else(|_| executable.to_path_buf());
     let runs = |p: &PathBuf| {
-        std::fs::read_link(p.join("exe")).is_ok_and(|exe| exe == executable)
+        std::fs::read_link(p.join("exe")).is_ok_and(|exe| exe == real)
             || std::fs::read(p.join("cmdline")).is_ok_and(|line| {
                 let first = line.split(|b| *b == 0).next().unwrap_or_default();
                 !first.is_empty() && is_program(&String::from_utf8_lossy(first), executable)
@@ -104,12 +136,16 @@ pub fn stop(ids: &[u32], stop: bool) -> Result<()> {
 
 /// Whether Wine, or a program in it, still has this prefix open.
 pub fn uses_prefix(prefix: &Path) -> bool {
-    let named = format!("WINEPREFIX={}", prefix.display());
+    let real = std::fs::canonicalize(prefix).ok();
+    let is_it = |variable: &[u8]| {
+        let Some(at) = variable.strip_prefix(b"WINEPREFIX=") else {
+            return false;
+        };
+        let at = Path::new(OsStr::from_bytes(at));
+        at == prefix || real.is_some() && std::fs::canonicalize(at).ok() == real
+    };
     processes().any(|p| {
-        std::fs::read(p.join("environ")).is_ok_and(|all| {
-            all.split(|b| *b == 0)
-                .any(|one| String::from_utf8_lossy(one).trim_end_matches('/') == named)
-        })
+        std::fs::read(p.join("environ")).is_ok_and(|all| all.split(|b| *b == 0).any(is_it))
     })
 }
 
@@ -141,6 +177,36 @@ mod tests {
         child.kill().unwrap();
         child.wait().unwrap();
         assert!(!running(&program));
+    }
+
+    #[test]
+    fn a_script_is_told_from_its_python() {
+        for (command, expected) in [
+            ("/usr/bin/python3\0/usr/bin/lutris\0", true),
+            ("python3.14\0-u\0/app/bin/lutris\0lutris:rungame/a\0", true),
+            ("/usr/bin/python3\0/usr/bin/lutris-wrapper\0", false),
+            ("/usr/bin/python3\0-m\0http\0lutris\0", false),
+            ("/usr/bin/vim\0lutris\0", false),
+            ("", false),
+        ] {
+            assert_eq!(
+                is_script(command.as_bytes(), "lutris"),
+                expected,
+                "{command}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_program_behind_a_link_is_the_same() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real");
+        std::fs::create_dir(&real).unwrap();
+        std::fs::write(real.join("Game.exe"), "").unwrap();
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let wine = format!("Z:{}", real.join("Game.exe").display()).replace('/', "\\");
+        assert!(is_program(&wine, &link.join("Game.exe")));
     }
 
     #[test]

@@ -2,6 +2,30 @@ use gpui::{App, Global, Hsla, SharedString, rgb};
 use parasol_core::base::desktop::Colours;
 use std::cell::Cell;
 
+/// The sizes text has.
+pub mod text {
+    use gpui::{Pixels, px};
+
+    pub const CAPTION: Pixels = px(11.);
+    pub const SMALL: Pixels = px(12.);
+    pub const BODY: Pixels = px(13.);
+    pub const LABEL: Pixels = px(14.);
+    pub const HEADING: Pixels = px(16.);
+    pub const TITLE: Pixels = px(18.);
+    pub const DISPLAY: Pixels = px(22.);
+}
+
+/// How round corners are, but for what is a circle or a pill.
+pub mod corner {
+    use gpui::{Pixels, px};
+
+    pub const SMALL: Pixels = px(6.);
+    pub const CONTROL: Pixels = px(8.);
+    pub const MEDIUM: Pixels = px(10.);
+    pub const CARD: Pixels = px(12.);
+    pub const PANEL: Pixels = px(16.);
+}
+
 /// gpui takes a family's own name only; `monospace` is fontconfig's to answer.
 pub struct Fonts {
     pub text: SharedString,

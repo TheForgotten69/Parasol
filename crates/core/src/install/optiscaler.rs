@@ -7,7 +7,8 @@ use super::{Component, Payload, Rule};
 use crate::base::error::{Error, Result};
 use crate::base::pe::{Api, Arch};
 use crate::base::{archive, files, ini, web};
-use crate::rhi::{Dlss, Preset, Presets};
+use crate::rhi::{Dlss, Preset, Presets, REPOSITORY};
+use crate::sources::sums::Downloads;
 use std::path::Path;
 
 pub const INI: &str = "OptiScaler.ini";
@@ -164,11 +165,10 @@ pub fn is_in_its_folder(file: &str) -> bool {
 }
 
 /// The first release of RHI's own repository that is of DLSS Enabler.
-const ENABLER: &str = "https://api.github.com/repos/RankFTW/rhi-repo/releases?per_page=100";
 const ENABLER_TAG: &str = "DLSS-Enabler-";
 
 /// The files a preset needs beside OptiScaler's own.
-pub fn fetch_for(cache: &Path, preset: &Preset, dlss: &Dlss) -> Result<Vec<Payload>> {
+pub fn fetch_for(from: Downloads, preset: &Preset, dlss: &Dlss) -> Result<Vec<Payload>> {
     let mut out = Vec::new();
     let mut put = |name: &str, contents: Vec<u8>| -> Result<()> {
         let contents = checked(name, contents, Arch::X64)?;
@@ -185,24 +185,25 @@ pub fn fetch_for(cache: &Path, preset: &Preset, dlss: &Dlss) -> Result<Vec<Paylo
         });
         let missing = || Error::format("RHI does not list a Streamline version for this preset");
         let streamline = streamline.ok_or_else(missing)?;
-        let bytes = web::kept(cache, &streamline.url, None)?;
+        let bytes = from.file(&streamline.url)?;
         for (name, contents) in archive::zip(&bytes, |name| name.ends_with(".dll"))? {
             let name = name.rsplit('/').next().unwrap_or(&name);
             put(&format!("Streamline/{name}"), contents)?;
         }
         let frames = dlss.dlssg.first().ok_or_else(missing)?;
-        let bytes = web::kept(cache, &frames.url, None)?;
+        let bytes = from.file(&frames.url)?;
         const FRAMES: &str = "nvngx_dlssg.dll";
         let dll = only(archive::zip(&bytes, |name| name.ends_with(FRAMES))?, FRAMES)?;
         put(&format!("Streamline/{FRAMES}"), dll)?;
     }
     if preset.deploy_dlss_enabler {
-        let release = web::tagged(cache, ENABLER, ENABLER_TAG)?;
+        let all = web::all_releases_of(REPOSITORY);
+        let release = web::tagged(from.cache, &all, ENABLER_TAG)?;
         let mut assets = release.assets.iter();
         let asset = assets
             .find(|asset| asset.name.ends_with(".zip"))
             .ok_or_else(|| Error::format("No DLSS Enabler release is available to download"))?;
-        let bytes = web::kept(cache, &asset.browser_download_url, asset.sha256())?;
+        let bytes = from.asset(asset)?;
         let dll = archive::zip(&bytes, |name| name.ends_with("version.dll"))?;
         put("dlss-enabler-headless.dll", only(dll, "DLSS Enabler")?)?;
     }

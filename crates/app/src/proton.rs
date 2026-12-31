@@ -272,6 +272,9 @@ impl Main {
     }
 
     pub(crate) fn keep_variable(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_busy(cx) {
+            return;
+        }
         let Some(name) = self.edited.take() else {
             return;
         };

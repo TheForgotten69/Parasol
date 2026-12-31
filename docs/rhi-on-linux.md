@@ -20,9 +20,10 @@ The 94 are nearly all records and interfaces. `ManifestService`, `AuxInstallServ
 |---|---|---|
 | Games, notes, DLL names, DLSS versions | RHI's JSON files | at each start |
 | RenoDX mods | `RankFTW/rhi-repo`; its Unreal and Unity mods for a game that has none of its own | at each start |
-| Shader packs | RHI's C# source, plus its manifest | `packs.json`, written weekly by `.github/workflows/lists.yml`; the manifest's part at each start |
+| Shader packs | RHI's C# source, plus its manifest | at each start |
+| Checksums of what is published without one, ReShade's versions | `checksums.json`, written daily by `.github/workflows/lists.yml` | at each start |
 | Effects in each pack, Windows add-ons | the lists of ReShade's own installer (`crosire/reshade-shaders`, branch `list`) | at each start |
-| DOF Fix | the releases of `RankFTW/rhi-repo` tagged `ue-dof-fix-` | when shown or installed |
+| DOF Fix | all releases of `RankFTW/rhi-repo` tagged `ue-dof-fix-`, the highest version of them | when shown or installed |
 | DLSS Fix, DevKit | RenoDX's snapshot release | when installed |
 | Native add-ons | `crates/core/assets/lists/native-addons.json` | at each start |
 | ReShade nightly | `nightly.link`, from the builds of `crosire/reshade` | when installed |
@@ -35,7 +36,7 @@ The 94 are nearly all records and interfaces. `ManifestService`, `AuxInstallServ
 | Valve Anti-Cheat | Steam's own `appinfo` files | at each scan |
 | Luma mods | the names in its latest release; dgVoodoo's address from RHI's manifest | at each start |
 
-Every list has a copy in Parasol or on disk, which is used when a download fails or no longer reads. RHI's shader packs are the one list in its source: `tools/rhi_packs.py` fails when that changes form, and the last good list stays.
+Every list has a copy in Parasol or on disk, which is used when a download fails or no longer reads. RHI's shader packs are the one list in its source: when that changes form it is not read, and the last good list stays.
 
 To add a native add-on, put it in `native-addons.json` with either `file`, its path in the native ReShade's release, or `repository`, whose latest release has an `.addon64`. With `"effects": true` the release's `.zip` is taken instead: its effects and preset go to the game's profile with the add-on.
 

@@ -21,14 +21,27 @@ lint:
 test *filter:
     cargo test --release --workspace -q {{filter}}
 
-# Every component downloaded for real, into a scratch home
+# Every component downloaded for real, into a scratch home; with GITHUB_TOKEN set, GitHub answers more often
 test-downloads:
     cargo test --release -q -p parasol-core -- --ignored --nocapture real_downloads
 
-# RHI's shader packs, read again from its source
+# The copies of every list that Parasol uses until it has read the newest
 lists:
-    curl -sSfL -o target/ShaderPackService.cs https://raw.githubusercontent.com/RankFTW/RHI/main/RenoDXCommander/Services/ShaderPackService.cs
-    tools/rhi_packs.py target/ShaderPackService.cs crates/core/assets/lists/packs.json
+    #!/usr/bin/env bash
+    set -euo pipefail
+    raw=https://raw.githubusercontent.com
+    get() { curl -sSfL --output-dir "crates/core/assets/$1" -O "$raw/$2"; }
+    for file in manifest-v2.json dlss_manifest.json optiscaler_presets.json; do
+        get rhi "RankFTW/RHI/main/$file"
+    done
+    get rhi RankFTW/RHI/main/RenoDXCommander/Services/ShaderPackService.cs
+    for file in RenoDXdb.json RenoDXdb-unreal.json RenoDXdb-unity.json; do
+        get rhi "RankFTW/rhi-repo/main/database/$file"
+    done
+    for file in EffectPackages.ini Addons.ini; do
+        get lists "crosire/reshade-shaders/list/$file"
+    done
+    tools/checksums.py crates/core/assets/lists/checksums.json
 
 # RHI's translations of the words Parasol has from it; lists those only Parasol says
 strings:

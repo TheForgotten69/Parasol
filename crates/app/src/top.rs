@@ -1,12 +1,12 @@
 //! The bars above and below: what Parasol is doing, and what is out of date.
 
 use crate::assets::logo;
-use crate::lang::{l, lf};
+use crate::lang::{l, l_of, lf};
 use crate::menus::Menu;
 use crate::panel::Section;
-use crate::theme::Theme;
+use crate::theme::{Theme, corner, text};
 use crate::view::{CHECK_EVERY, Main, Then};
-use crate::widgets::{Button, icon, menu_item, pill};
+use crate::widgets::{Button, icon, menu_item, pill, tooltip};
 use gpui::{
     Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, div, img, prelude::FluentBuilder, px,
@@ -32,7 +32,7 @@ impl Main {
         const ROOMY: f32 = 1400.;
         const TIGHT: f32 = 1240.;
         let idle = self.busy.is_none();
-        let small = || div().text_size(px(12.)).text_color(t.dim);
+        let small = || div().text_size(text::SMALL).text_color(t.dim);
         let old: Vec<&str> = self
             .games
             .iter()
@@ -44,31 +44,43 @@ impl Main {
             .checked
             .filter(|_| width >= ROOMY)
             .map(|at| lf("Checked {0}", &[&ago(at.elapsed().as_secs() / 60)]));
+        let (mark, told, why) = match self.unread.is_empty() {
+            true => (icon("check", t.dots[1], 13.), l("All up to date"), None),
+            false => {
+                let text = "Parasol could not check for all updates.\n{0}";
+                let told: Vec<_> = self.unread.iter().map(|one| l_of(one)).collect();
+                let why = lf(text, &[&told.join("\n")]);
+                let mark = icon("warning", t.warn, 13.);
+                (mark, l("Update check incomplete"), Some(why))
+            }
+        };
         let state = match (self.checked, number) {
-            (None, _) => None,
+            (None, 0) => None,
             (Some(_), 0) => Some(
                 div()
+                    .id("state")
+                    .when_some(why, |d, why| d.tooltip(tooltip(why)))
                     .flex()
                     .items_center()
                     .gap(px(8.))
                     .h(px(35.))
                     .px(px(16.))
-                    .rounded(px(8.))
+                    .rounded(corner::CONTROL)
                     .bg(t.card)
                     .border_1()
                     .border_color(t.plain.line)
-                    .text_size(px(14.))
+                    .text_size(text::LABEL)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.dim)
-                    .child(icon("check", t.dots[1], 13.))
-                    .children((width >= TIGHT).then(|| l("All up to date")))
+                    .child(mark)
+                    .children((width >= TIGHT).then_some(told))
                     .into_any_element(),
             ),
             _ => Some(
                 Button::new("update-all", l("Update All"))
                     .count(number)
                     .tip(lf("Updates for:\n{0}", &[&old.join("\n")]))
-                    .sized(35., 14.)
+                    .sized(35., text::LABEL)
                     .update()
                     .enabled(idle)
                     .on_click(cx.listener(|main, _, window, cx| {
@@ -99,14 +111,14 @@ impl Main {
                 div()
                     .child(
                         div()
-                            .text_size(px(16.))
+                            .text_size(text::HEADING)
                             .line_height(px(20.))
                             .font_weight(FontWeight::BOLD)
                             .child("Parasol"),
                     )
                     .children((width >= TIGHT).then(|| {
                         small()
-                            .text_size(px(11.))
+                            .text_size(text::CAPTION)
                             .line_height(px(14.))
                             .child(l("ReShade for every game"))
                     })),
@@ -121,7 +133,7 @@ impl Main {
             .flex()
             .flex_none()
             .items_center()
-            .gap(px(8.))
+            .gap(px(if width >= TIGHT { 8. } else { 6. }))
             .h(px(TOP))
             .px(px(if width >= TIGHT { 20. } else { 12. }))
             .bg(t.side)
@@ -159,7 +171,7 @@ impl Main {
     }
 
     fn tools(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
-        let button = Button::new("tools", l("Shaders & Addons"))
+        let button = Button::new("tools", l("Shaders & Add-ons"))
             .in_bar()
             .on_click(cx.listener(|main, _, _, cx| main.toggle_menu(Menu::Tools, cx)));
         let lines = |cx: &mut Context<Self>| {
@@ -175,7 +187,7 @@ impl Main {
             });
             vec![
                 open(l("Shaders"), Section::Shaders, cx),
-                open(l("Addons"), Section::Addons, cx),
+                open(l("Add-ons"), Section::Addons, cx),
                 open(l("Presets"), Section::Presets, cx),
                 menu_item(t, l("Update every shader pack"), false, update).into_any_element(),
             ]
@@ -266,16 +278,16 @@ impl Main {
             .bg(t.side)
             .border_t_1()
             .border_color(t.line)
-            .text_size(px(12.))
+            .text_size(text::SMALL)
             .text_color(ink)
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .child(checked.unwrap_or_else(|| match self.options.checks_less {
-                        true => String::new(),
-                        false => l("Checking for updates...").into(),
+                    .child(checked.unwrap_or_else(|| match self.is_checking {
+                        true => l("Checking for updates...").into(),
+                        false => String::new(),
                     })),
             )
             .child(
@@ -302,7 +314,7 @@ impl Main {
     /// Drawn over a cover.
     pub(crate) fn update_mark(t: &Theme) -> Div {
         pill(t.update, l("Update"))
-            .text_size(px(11.))
+            .text_size(text::CAPTION)
             .px(px(7.))
             .py(px(1.))
     }

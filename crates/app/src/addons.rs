@@ -2,7 +2,7 @@ use crate::lang::l;
 use crate::mods::listed;
 use crate::page::{group, row};
 use crate::theme::Theme;
-use crate::view::{Main, Then};
+use crate::view::{Dropped, Main, Then};
 use crate::widgets::{Button, Switch, card, dim};
 use gpui::{Context, Div, ParentElement, Styled, div, prelude::FluentBuilder, px};
 use parasol_core::games::{Game, Kind};
@@ -20,14 +20,7 @@ impl Main {
         let is_windows = game.kind == Kind::Windows;
         let add = cx.listener(|_, _, window, cx| {
             Self::pick_file(window, cx, l("Add"), |main, path, window, cx| {
-                main.work(
-                    l("Working...").into(),
-                    l("Addon Installed").into(),
-                    Then::Status,
-                    window,
-                    cx,
-                    move |parasol, game| parasol.add_addon(game, &path),
-                );
+                main.add_files(vec![(Dropped::Addon, path)], window, cx);
             });
         });
         let tags = self.tag_filter(status.addons.iter().map(|one| one.tags.as_slice()), cx);

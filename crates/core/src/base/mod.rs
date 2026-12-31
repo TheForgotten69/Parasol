@@ -11,5 +11,6 @@ pub mod process;
 pub mod registry;
 pub mod screen;
 pub mod vdf;
+pub mod version;
 pub mod web;
 pub mod yaml;

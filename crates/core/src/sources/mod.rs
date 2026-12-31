@@ -4,6 +4,8 @@ pub mod beat;
 pub mod covers;
 pub mod grids;
 pub mod luma;
+pub mod pack_source;
 pub mod packs;
 pub mod renodx;
+pub mod sums;
 pub mod tags;

@@ -4,7 +4,7 @@ use crate::base::error::{Error, Result};
 use crate::base::{files, web};
 use std::path::{Path, PathBuf};
 
-const REPOSITORY: &str = "TheForgotten69/Parasol";
+pub(crate) const REPOSITORY: &str = "TheForgotten69/Parasol";
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Clone, Debug)]
@@ -30,8 +30,10 @@ pub fn image() -> Option<PathBuf> {
     (inside && image.is_file()).then_some(image)
 }
 
-pub fn available(cache: &Path) -> Result<Option<Update>> {
-    Ok(newer(web::releases(cache, REPOSITORY)?, VERSION))
+/// The newer version last heard of, for a Parasol that can update itself.
+pub fn available(cache: &Path) -> Option<Update> {
+    image()?;
+    newer(web::kept_releases(cache, REPOSITORY), VERSION)
 }
 
 fn newer(releases: Vec<web::Release>, than: &str) -> Option<Update> {

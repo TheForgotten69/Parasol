@@ -1,14 +1,15 @@
 //! The settings that reach into every game, and what keeps or tells the user's own setup.
 
 use crate::base::error::{Error, Result};
-use crate::base::{files, ini, web};
+use crate::base::{files, ini, version, web};
 use crate::games::{Game, Kind};
 use crate::install::folder::Folder;
-use crate::install::{Component, dlss, optiscaler};
+use crate::install::{Component, optiscaler};
 use crate::parasol::Parasol;
 use crate::settings::{Options, ReShade, Settings};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::fs::Permissions;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -23,6 +24,27 @@ struct Backup {
     settings: Settings,
     sessions: Value,
     changes: Value,
+}
+
+fn read_backup(at: &Path) -> Result<Backup> {
+    files::read_json(at)?.ok_or_else(|| Error::refused("There is no backup in this file"))
+}
+
+fn runs(settings: &Settings) -> BTreeSet<String> {
+    let shown = |at: &PathBuf| at.display().to_string();
+    let added = settings.added.iter().map(|one| shown(&one.executable));
+    let mut out: BTreeSet<String> = added.collect();
+    for choice in settings.games.values() {
+        out.extend(choice.executable.iter().map(shown));
+        out.extend(choice.arguments.iter().filter(|a| !a.is_empty()).cloned());
+        // Another version is a number, or the path of an archive.
+        let archives = choice.builds.values().filter(|build| build.contains('/'));
+        out.extend(archives.cloned());
+        for (name, value) in &choice.variables {
+            out.extend(value.as_ref().map(|value| format!("{name}={value}")));
+        }
+    }
+    out
 }
 
 /// `ReShade.ini` with what the user wants in every game.
@@ -212,7 +234,7 @@ impl Parasol {
             let newest = one.versions.first();
             let is_newer = |to: &str| {
                 let now = one.version.as_deref();
-                now.is_none_or(|now| dlss::is_newer(to, now))
+                now.is_none_or(|now| version::is_newer(to, now))
             };
             if let Some(newest) = newest.filter(|newest| is_newer(&newest.version)) {
                 self.swap_dlss(game, one.kind, &newest.version)?;
@@ -327,11 +349,18 @@ impl Parasol {
         Ok(Some(new))
     }
 
+    /// What a backup would have games started with, and Parasol start or install, that is not so
+    /// now: it may come from somebody else.
+    pub fn runs_in(&self, backup: &Path) -> Result<Vec<String>> {
+        let then = runs(&read_backup(backup)?.settings);
+        let now = runs(&self.known().settings);
+        Ok(then.difference(&now).cloned().collect())
+    }
+
     /// Takes the choices in a backup for the user's; the ones until now are backed up beside
     /// Parasol's own data first.
     pub fn restore(&self, from: &Path) -> Result<()> {
-        let backup: Backup = files::read_json(from)?
-            .ok_or_else(|| Error::refused("There is no backup in this file"))?;
+        let backup = read_backup(from)?;
         self.back_up(&self.dirs.data)?;
         for (name, holds) in [
             ("sessions.json", &backup.sessions),

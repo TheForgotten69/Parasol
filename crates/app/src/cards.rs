@@ -4,11 +4,11 @@ use crate::lang::{l, lf};
 use crate::menus::Menu;
 use crate::page::{columns, row};
 use crate::panel::Section;
-use crate::theme::Theme;
+use crate::theme::{Theme, corner, text};
 use crate::view::Main;
 use crate::widgets::{
-    Button, Tip, dim, focusable, grid, heading, icon, link, menu_item, panel, progress, segment,
-    thumb,
+    Button, Tip, dim, focusable, grid, heading, hint, icon, link, menu_item, open_page, panel,
+    progress, segment, thumb, tooltip,
 };
 use gpui::{
     AnyElement, AppContext, Context, Div, FontWeight, InteractiveElement, IntoElement, ObjectFit,
@@ -275,11 +275,11 @@ fn figure(t: &Theme, label: &'static str, holds: String, size: f32) -> Div {
         .min_w_0()
         .px(px(if size < 16. { 9. } else { 12. }))
         .py(px(11.))
-        .rounded(px(12.))
+        .rounded(corner::CARD)
         .bg(t.card)
         .border_1()
         .border_color(t.line)
-        .child(dim(t, label).text_size(px(12.)).truncate())
+        .child(hint(t, label).truncate())
         .child(
             div()
                 .pt(px(4.))
@@ -371,7 +371,7 @@ impl Main {
             .flex()
             .justify_end()
             .p(px(10.))
-            .rounded(px(16.))
+            .rounded(corner::PANEL)
             .border_2()
             .border_dashed()
             .border_color(accent.opacity(0.7))
@@ -404,11 +404,11 @@ impl Main {
                     .items_center()
                     .justify_center()
                     .h(px(44.))
-                    .rounded(px(12.))
+                    .rounded(corner::CARD)
                     .border_2()
                     .border_dashed()
                     .border_color(t.plain.line)
-                    .text_size(px(12.))
+                    .text_size(text::SMALL)
                     .text_color(t.dim)
                     .drag_over::<Held>(move |style, _, _, _| style.bg(accent.opacity(0.25)))
                     .on_drop(cx.listener(move |main, held: &Held, _, cx| {
@@ -459,7 +459,7 @@ impl Main {
                 .h(px(height))
                 .px(px(20.))
                 .bg(t.action.ground)
-                .text_size(px(13.))
+                .text_size(text::BODY)
                 .text_color(t.action.ink)
                 .child(
                     div()
@@ -485,7 +485,7 @@ impl Main {
             "close",
             l("Hide this card. The cog by the game counts brings it back."),
         )
-        .sized(28., 10.)
+        .sized(28., px(10.))
         .on_click(cx.listener(move |main, _, _, cx| main.turn_card(card, cx)));
         let number = match (card, self.beside.screenshots.len()) {
             (Card::Screenshots, number @ 1..) => Some(number.to_string()),
@@ -555,16 +555,16 @@ impl Main {
             let day = day_name(here(one.at).date(), today);
             row()
                 .gap(px(12.))
-                .text_size(px(13.))
+                .text_size(text::BODY)
                 .line_height(px(18.))
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
                         .child(div().truncate().child(lf(text, &[&one.name])))
-                        .child(note(t, versions).text_size(px(12.)).truncate()),
+                        .child(note(t, versions).text_size(text::SMALL).truncate()),
                 )
-                .child(note(t, day).flex_none().text_size(px(12.)))
+                .child(note(t, day).flex_none().text_size(text::SMALL))
         });
         let holds = div().flex().flex_col().gap(px(10.)).children(lines);
         card.child(self.fill(t, is_filled, "changes", &self.scrolls.changes, holds))
@@ -631,7 +631,7 @@ impl Main {
         let share = earned as f32 / all.len() as f32;
         let strong = |text: String| {
             div()
-                .text_size(px(14.))
+                .text_size(text::LABEL)
                 .font_weight(FontWeight::SEMIBOLD)
                 .child(text)
         };
@@ -654,12 +654,12 @@ impl Main {
             .when(all.iter().all(|one| one.rarity.is_none()), |d| {
                 d.child(
                     note(t, l("Steam did not say how rare these achievements are."))
-                        .text_size(px(11.)),
+                        .text_size(text::CAPTION),
                 )
             });
         let shows = self.look.shows_secrets;
         let secrets = Button::new("secrets", l("Show hidden"))
-            .sized(36., 12.)
+            .sized(36., text::SMALL)
             .light()
             .when(shows, |b| b.paint(t.on))
             .on_click(cx.listener(|main, _, _, cx| {
@@ -715,7 +715,7 @@ impl Main {
                     .px(px(2.))
                     .pt(px(6.))
                     .pb(px(7.))
-                    .text_size(px(12.))
+                    .text_size(text::SMALL)
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.dim)
                     .child(title.clone())
@@ -739,7 +739,7 @@ impl Main {
         let picture = picture.and_then(|url| self.beside.pictures.get(url));
         let small = |text: String, ink| {
             div()
-                .text_size(px(12.))
+                .text_size(text::SMALL)
                 .line_height(px(16.))
                 .text_color(ink)
                 .child(text)
@@ -765,7 +765,7 @@ impl Main {
                 ),
                 t.dim,
             )
-            .text_size(px(11.))
+            .text_size(text::CAPTION)
         });
         let (ground, ink, text) = match one.is_earned {
             true => (t.card, t.ink, t.text),
@@ -781,7 +781,7 @@ impl Main {
                     .pl(px(12.))
                     .pr(px(16.))
                     .py(px(10.))
-                    .rounded(px(8.))
+                    .rounded(corner::CONTROL)
                     .bg(ground)
                     .border_1()
                     .border_color(t.line)
@@ -789,13 +789,13 @@ impl Main {
                         div()
                             .flex_none()
                             .size(px(56.))
-                            .rounded(px(6.))
+                            .rounded(corner::SMALL)
                             .bg(t.plain.ground)
                             .when(!one.is_earned, |d| d.opacity(0.7))
                             .children(picture.map(|path| {
                                 img(path.clone())
                                     .size_full()
-                                    .rounded(px(6.))
+                                    .rounded(corner::SMALL)
                                     .object_fit(ObjectFit::Cover)
                             })),
                     )
@@ -808,7 +808,7 @@ impl Main {
                             .gap(px(2.))
                             .child(
                                 div()
-                                    .text_size(px(14.))
+                                    .text_size(text::LABEL)
                                     .line_height(px(19.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(ink)
@@ -841,7 +841,7 @@ impl Main {
             div()
                 .flex()
                 .gap(px(12.))
-                .text_size(px(13.))
+                .text_size(text::BODY)
                 .line_height(px(18.))
                 .child(
                     div()
@@ -853,7 +853,7 @@ impl Main {
                 .child(div().flex_1().min_w_0().child(holds.clone()))
         });
         let open = |name: &'static str, url: String| {
-            link(name, None, name, move |_, _, cx| cx.open_url(&url))
+            link(name, None, name, move |_, _, cx| open_page(&url, cx))
         };
         let store = about.store.clone();
         let holds = div()
@@ -942,7 +942,7 @@ impl Main {
                 .child(chart(t, bars))
                 .child(
                     div()
-                        .text_size(px(13.))
+                        .text_size(text::BODY)
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(t.text)
                         .child(l("Last sessions")),
@@ -983,7 +983,7 @@ impl Main {
                 note(t, text)
                     .flex_1()
                     .min_w_0()
-                    .text_size(px(12.))
+                    .text_size(text::SMALL)
                     .truncate(),
             )
             .child(
@@ -992,7 +992,7 @@ impl Main {
                     .flex_none()
                     .w(px(190.))
                     .p(px(3.))
-                    .rounded(px(8.))
+                    .rounded(corner::CONTROL)
                     .bg(t.side)
                     .border_1()
                     .border_color(t.line)
@@ -1042,7 +1042,7 @@ impl Main {
                                     .text_color(t.plain.ink),
                             )
                             .children(next.map(|(name, _)| {
-                                note(t, lf("Next: {0}", &[&name])).text_size(px(12.))
+                                note(t, lf("Next: {0}", &[&name])).text_size(text::SMALL)
                             })),
                     )
                     .when(is_told, |d| d.child(progress(t, done))),
@@ -1054,10 +1054,10 @@ impl Main {
                 number => lf("Average of {0} players on IGDB", &[&number]),
             };
             match beat.page.clone() {
-                Some(url) => link("igdb", None, text, move |_, _, cx| cx.open_url(&url))
-                    .text_size(px(12.))
+                Some(url) => link("igdb", None, text, move |_, _, cx| open_page(&url, cx))
+                    .text_size(text::SMALL)
                     .into_any_element(),
-                None => note(t, text).text_size(px(12.)).into_any_element(),
+                None => note(t, text).text_size(text::SMALL).into_any_element(),
             }
         });
         let search = encoded(&game.name);
@@ -1076,7 +1076,7 @@ impl Main {
             .gap_x(px(14.))
             .gap_y(px(4.))
             .children(from)
-            .child(other.text_size(px(12.)));
+            .child(other.text_size(text::SMALL));
         card.child(body().pb(px(18.)).child(holds.child(links)))
     }
 
@@ -1093,7 +1093,7 @@ impl Main {
                 });
                 vec![
                     link("all-shots", None, l("Show all"), all)
-                        .text_size(px(14.))
+                        .text_size(text::LABEL)
                         .into_any_element(),
                 ]
             }
@@ -1122,16 +1122,16 @@ impl Main {
             let element = div()
                 .id(("shot", nth))
                 .role(Role::Button)
-                .aria_label("Open the screenshot");
+                .aria_label(l("Open screenshot"));
             focusable(element, t, t.line)
                 .aspect_ratio(16. / 9.)
-                .rounded(px(8.))
+                .rounded(corner::CONTROL)
                 .cursor_pointer()
                 .on_click(move |_, _, cx| cx.open_with_system(&picture))
                 .child(
                     img(shot.small.clone())
                         .size_full()
-                        .rounded(px(7.))
+                        .rounded(corner::CONTROL)
                         .object_fit(ObjectFit::Cover),
                 )
         });
@@ -1178,17 +1178,17 @@ impl Main {
                 .items_start()
                 .gap(px(14.))
                 .p(px(12.))
-                .rounded(px(12.))
+                .rounded(corner::CARD)
                 .bg(t.card)
                 .hover(move |s| s.bg(hover))
                 .cursor_pointer()
-                .on_click(move |_, _, cx| cx.open_url(&url))
+                .on_click(move |_, _, cx| open_page(&url, cx))
                 .children(picture.map(|path| {
                     img(path.clone())
                         .flex_none()
                         .w(px(128.))
                         .h(px(72.))
-                        .rounded(px(8.))
+                        .rounded(corner::CONTROL)
                         .object_fit(ObjectFit::Cover)
                 }))
                 .child(
@@ -1200,7 +1200,7 @@ impl Main {
                         .gap(px(3.))
                         .child(
                             div()
-                                .text_size(px(14.))
+                                .text_size(text::LABEL)
                                 .line_height(px(19.))
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .overflow_hidden()
@@ -1211,7 +1211,7 @@ impl Main {
                         .child(
                             row()
                                 .gap(px(7.))
-                                .text_size(px(12.))
+                                .text_size(text::SMALL)
                                 .line_height(px(16.))
                                 .text_color(t.dim)
                                 .child(day_name(day, today))
@@ -1231,7 +1231,7 @@ impl Main {
         });
         let all = game.steam_app().map(|app| {
             let url = format!("https://store.steampowered.com/news/app/{app}");
-            let open = move |_: &_, _: &mut _, cx: &mut gpui::App| cx.open_url(&url);
+            let open = move |_: &_, _: &mut _, cx: &mut gpui::App| open_page(&url, cx);
             div()
                 .flex()
                 .child(link("all-news", None, l("All news on Steam"), open))
@@ -1269,7 +1269,7 @@ fn chart(t: &Theme, bars: Vec<Bar>) -> Div {
             .h_full()
             .flex()
             .items_end()
-            .tooltip(move |_, cx| cx.new(|_| Tip(told.clone())).into())
+            .tooltip(tooltip(told))
             .when(sum > 0, |d| {
                 let bar = div().w_full().rounded_t(px(3.)).bg(t.accent);
                 d.child(bar.min_h(px(4.)).h(relative(sum as f32 / most as f32)))
@@ -1292,7 +1292,7 @@ fn chart(t: &Theme, bars: Vec<Bar>) -> Div {
             div()
                 .flex()
                 .justify_between()
-                .text_size(px(11.))
+                .text_size(text::CAPTION)
                 .line_height(px(15.))
                 .text_color(t.dim)
                 .children(marks.map(|mark| div().child(mark.unwrap_or_default()))),
@@ -1309,7 +1309,7 @@ fn session(t: &Theme, one: &Session, today: Date) -> Div {
     div()
         .flex()
         .gap(px(12.))
-        .text_size(px(13.))
+        .text_size(text::BODY)
         .line_height(px(18.))
         .child(div().flex_1().child(day.to_string()))
         .child(div().flex_1().text_color(t.dim).child(times))
@@ -1403,16 +1403,16 @@ impl Main {
                 .items_center()
                 .gap(px(6.))
                 .min_w_0()
-                .text_size(px(12.))
+                .text_size(text::SMALL)
                 .text_color(t.text)
-                .tooltip(move |_, cx| cx.new(|_| Tip(text.clone().into())).into())
+                .tooltip(tooltip(text))
                 .child(icon(mark, ink, 13.))
                 .child(div().min_w_0().truncate().child(author));
             let holds = match one.page.clone() {
                 Some(url) => holds
                     .cursor_pointer()
                     .hover(|s| s.text_color(t.link))
-                    .on_click(move |_, _, cx| cx.open_url(&url)),
+                    .on_click(move |_, _, cx| open_page(&url, cx)),
                 None => holds,
             };
             column(holds.into_any_element())

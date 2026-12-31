@@ -4,7 +4,7 @@ use crate::extras::titled;
 use crate::lang::{l, l_of, lf};
 use crate::mods::Cog;
 use crate::page::{columns, row, wrapping};
-use crate::theme::Theme;
+use crate::theme::{Theme, corner, text};
 use crate::view::{Asks, Main, Switched, Then, Waits};
 use crate::widgets::{Button, card, code, dim, grid, link, pill, segment};
 use gpui::{
@@ -19,7 +19,7 @@ const PROJECT: &str = "https://github.com/TheForgotten69/reshade";
 
 fn title() -> Div {
     div()
-        .text_size(px(18.))
+        .text_size(text::TITLE)
         .line_height(px(26.))
         .font_weight(FontWeight::SEMIBOLD)
         .child("ReShade")
@@ -168,7 +168,7 @@ impl Main {
             .flex()
             .flex_none()
             .p(px(3.))
-            .rounded(px(8.))
+            .rounded(corner::CONTROL)
             .bg(t.side)
             .border_1()
             .border_color(t.line)

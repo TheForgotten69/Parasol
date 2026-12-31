@@ -5,15 +5,15 @@ use crate::lang::{l, lf};
 use crate::menus::Menu;
 use crate::page::{row, wrapping};
 use crate::panel::Section;
-use crate::theme::Theme;
+use crate::theme::{Theme, corner, text};
 use crate::view::Main;
 use crate::widgets::{
     Button, card, dim, focusable, menu, menu_item, menu_rule, menu_title, section,
 };
 use gpui::{
-    AnyElement, Context, Div, Entity, InteractiveElement, IntoElement, MouseButton, ParentElement,
-    Role, SharedString, StatefulInteractiveElement, Styled, Window, anchored, deferred, div,
-    prelude::FluentBuilder, px,
+    AnyElement, ClickEvent, Context, Div, Entity, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, Role, SharedString, StatefulInteractiveElement, Styled, Window, anchored,
+    deferred, div, prelude::FluentBuilder, px,
 };
 use parasol_core::games::Game;
 use parasol_core::settings::Collection;
@@ -136,10 +136,10 @@ impl Main {
                 .h(px(28.))
                 .flex()
                 .items_center()
-                .rounded(px(14.))
+                .rounded(corner::CARD)
                 .bg(paint.ground)
                 .hover(move |s| s.bg(paint.hover))
-                .text_size(px(12.))
+                .text_size(text::SMALL)
                 .text_color(if is_on { paint.ink } else { t.text })
                 .when(is_on, |d| d.font_weight(gpui::FontWeight::SEMIBOLD))
                 .cursor_pointer()
@@ -316,7 +316,11 @@ impl Main {
                     l("Delete this collection. The games stay in your library."),
                 )
                 .paint(t.remove)
-                .on_click(cx.listener(move |main, _, _, cx| main.delete_collection(&away, cx))),
+                .on_click(cx.listener(move |main, event: &ClickEvent, _, cx| {
+                    main.pointed_group = Some((away.clone(), event.position()));
+                    main.menu = Some(Menu::GroupAway);
+                    cx.notify();
+                })),
             );
         let text = self.find.read(cx).text(cx).trim().to_lowercase();
         let found = self
@@ -363,7 +367,7 @@ impl Main {
                 false => ("put-all", lf("Add all ({0})", &[&number])),
             };
             Button::new(id, text)
-                .sized(26., 12.)
+                .sized(26., text::SMALL)
                 .light()
                 .on_click(cx.listener(move |main, _, _, cx| {
                     main.keep_look(cx, |look| {

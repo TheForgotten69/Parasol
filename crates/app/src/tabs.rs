@@ -3,16 +3,16 @@
 use crate::art::small;
 use crate::cards::stacks;
 use crate::lang::{l, lf};
+use crate::theme::{Paint, Theme, corner, text};
 
 use crate::page::{columns, titled};
 use crate::panel::Section;
-use crate::theme::{Paint, Theme};
 use crate::view::Main;
 use crate::widgets::{Button, colour, cover, ghost, grid, icon, picture, tab};
 use gpui::{
     AnyElement, Context, Div, FontWeight, Hsla, InteractiveElement, IntoElement, ObjectFit,
-    ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, StyledImage, Window, div,
-    img, linear_color_stop, linear_gradient, prelude::FluentBuilder, px,
+    ParentElement, Pixels, Role, Stateful, StatefulInteractiveElement, Styled, StyledImage, Window,
+    div, img, linear_color_stop, linear_gradient, prelude::FluentBuilder, px,
 };
 use parasol_core::games::Game;
 use parasol_core::parasol::Status;
@@ -134,7 +134,7 @@ impl Main {
             let button = Button::new(name, name)
                 .paint(bare)
                 .chosen(self.look.layout == layout)
-                .sized(27., 13.)
+                .sized(27., text::BODY)
                 .light()
                 .tip(l(about))
                 .on_click(cx.listener(move |main, _, window, cx| main.lay_out(layout, window, cx)));
@@ -150,7 +150,7 @@ impl Main {
             .gap(px(2.))
             .h(px(35.))
             .px(px(3.))
-            .rounded(px(8.))
+            .rounded(corner::CONTROL)
             .bg(t.card)
             .border_1()
             .border_color(t.plain.line)
@@ -299,7 +299,7 @@ impl Main {
             .px(px(18.))
             .pt(px(14.))
             .pb(px(18.))
-            .rounded(px(12.))
+            .rounded(corner::CARD)
             .bg(t.side)
             .border_1()
             .border_color(t.action.line)
@@ -310,7 +310,7 @@ impl Main {
                     .child(
                         div()
                             .flex_1()
-                            .text_size(px(15.))
+                            .text_size(text::HEADING)
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(name),
                     )
@@ -322,7 +322,7 @@ impl Main {
     /// A game in the list: its name on its wide picture, beside its cover.
     pub(crate) fn line(&self, t: &Theme, game: &Arc<Game>, cx: &mut Context<Self>) -> AnyElement {
         const HIGH: f32 = 38.;
-        const ROUND: f32 = 6.;
+        const ROUND: Pixels = corner::SMALL;
         const COVER: (f32, f32) = (24., 36.);
         let is_chosen = self.chosen.as_ref().is_some_and(|one| one.id == game.id);
         let is_modded = self.modded.contains(&game.id);
@@ -355,7 +355,7 @@ impl Main {
                     .w(px(COVER.0))
                     .h(px(COVER.1))
                     .flex_none()
-                    .rounded_l(px(ROUND)),
+                    .rounded_l(ROUND),
             ),
             (None, Some(file)) => Some(small(file, (48, 48)).size(px(24.)).flex_none().ml(px(8.))),
             _ => None,
@@ -366,17 +366,17 @@ impl Main {
                 .absolute()
                 .inset_0()
                 .size_full()
-                .rounded(px(ROUND))
+                .rounded(ROUND)
                 .object_fit(ObjectFit::Cover)
                 .into_any_element(),
             None => {
-                let plain = div().absolute().inset_0().rounded(px(ROUND));
+                let plain = div().absolute().inset_0().rounded(ROUND);
                 plain.bg(colour(&game.name)).into_any_element()
             }
         };
         let light = if is_chosen { 0.3 } else { 0.4 };
         let shade = |light| fade(t.side, 90., (0.3, 0.92), (1., light));
-        let over = div().absolute().inset_0().rounded(px(ROUND));
+        let over = div().absolute().inset_0().rounded(ROUND);
         let over = over
             .bg(shade(light))
             .group_hover("line", move |s| s.bg(shade(0.3)));
@@ -385,7 +385,7 @@ impl Main {
             .role(Role::Button)
             .aria_label(format!("{}, {}", game.name, game.kind_name()))
             .aria_selected(is_chosen);
-        let frame = div().absolute().inset_0().rounded(px(ROUND));
+        let frame = div().absolute().inset_0().rounded(ROUND);
         let frame = match is_chosen {
             true => frame.border_2(),
             false => frame.border_1(),
@@ -405,11 +405,11 @@ impl Main {
             .items_center()
             .gap(px(8.))
             .h(px(COVER.1))
-            .rounded(px(ROUND))
+            .rounded(ROUND)
             .pr(px(10.))
             .when(cover.is_none(), |d| d.pl(px(10.)))
             .text_color(ink)
-            .text_size(px(13.))
+            .text_size(text::BODY)
             .line_height(px(17.))
             .when(is_chosen || is_modded, |d| {
                 d.font_weight(FontWeight::SEMIBOLD)

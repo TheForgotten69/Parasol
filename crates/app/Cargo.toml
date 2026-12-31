@@ -19,14 +19,14 @@ parasol-core = { path = "../core" }
 jiff = "1.1.1"
 serde_json = "1"
 # Pinned exactly: gpui-fast changes its API from one release to the next (Apache-2.0).
-gpui = { package = "gpui-fast", version = "=0.1.22" }
-gpui_platform = { package = "gpui-fast-platform", version = "=0.1.22", features = ["wayland", "x11"] }
+gpui = { package = "gpui-fast", version = "=0.1.25" }
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.25", features = ["wayland", "x11"] }
 # The text box's editing, unstyled (Apache-2.0).
-gpui-base = { version = "=0.13.0", default-features = false, features = ["gpui-fast"] }
+gpui-base = { version = "=1.2.0", default-features = false, features = ["gpui-fast"] }
 # What gpui reads pictures with, to cut the list's small (MIT, Apache-2.0).
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 
 [dev-dependencies]
-gpui = { package = "gpui-fast", version = "=0.1.22", features = ["test-support"] }
-gpui_platform = { package = "gpui-fast-platform", version = "=0.1.22", features = ["wayland", "x11", "test-support"] }
+gpui = { package = "gpui-fast", version = "=0.1.25", features = ["test-support"] }
+gpui_platform = { package = "gpui-fast-platform", version = "=0.1.25", features = ["wayland", "x11", "test-support"] }
 tempfile = "3"

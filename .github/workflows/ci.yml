@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
 
 concurrency:
@@ -16,16 +16,42 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  linux:
+  test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: System libraries
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends \
             libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libfontconfig-dev
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo fmt --check
       - run: cargo clippy --release --workspace --all-targets -- -D warnings
       - run: cargo test --release --workspace
+
+  # As a release makes it, so that breaks here first. It can be tried from a pull request.
+  appimage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: System libraries
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends file \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libfontconfig-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: packaging/appimage.sh
+        env:
+          PARASOL_PROFILE: release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request'
+        with:
+          name: Parasol-AppImage
+          path: target/packages/*.AppImage
+          if-no-files-found: error
+          retention-days: 14

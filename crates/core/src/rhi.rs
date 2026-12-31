@@ -10,6 +10,9 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;
 
+/// Where RHI keeps what it downloads, each thing under a tag of its own.
+pub const REPOSITORY: &str = "RankFTW/rhi-repo";
+
 const MANIFEST: Feed = Feed {
     name: "manifest-v2.json",
     url: "https://raw.githubusercontent.com/RankFTW/RHI/main/manifest-v2.json",

@@ -5,9 +5,9 @@ use crate::lang::{l, l_of, lf};
 use crate::mods::entry;
 use crate::page::{columns, group, row, wrapping};
 use crate::panel::Section;
-use crate::theme::Theme;
-use crate::view::{Main, Offer, Then};
-use crate::widgets::{Button, callout, card, dim, focusable, grid};
+use crate::theme::{Theme, corner};
+use crate::view::{Dropped, Main, Offer, Then};
+use crate::widgets::{Button, callout, card, dim, focusable, grid, hint};
 use gpui::{
     Context, Div, FontWeight, InteractiveElement, ParentElement, Role, StatefulInteractiveElement,
     Styled, Window, div, prelude::FluentBuilder, px,
@@ -324,16 +324,7 @@ impl Main {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let file = path.file_name().unwrap_or_default().to_string_lossy();
-        let file = name.map_or_else(|| file.into_owned(), String::from);
-        self.work(
-            lf("Installing {0}…", &[&file]),
-            lf("{0} is installed", &[&file]),
-            Then::Status,
-            window,
-            cx,
-            move |parasol, game| parasol.add_dll(game, &path, name),
-        );
+        self.add_files(vec![(Dropped::Dll(name), path)], window, cx);
     }
 
     /// What NVIDIA's driver is told of DLSS in the game, over the game's own settings.
@@ -577,7 +568,7 @@ impl Main {
             let small = self.beside.pictures.get(&one.thumb);
             let picture = focusable(element, t, t.line)
                 .aspect_ratio(ratio)
-                .rounded(px(8.))
+                .rounded(corner::CONTROL)
                 .overflow_hidden()
                 .bg(t.plain.ground)
                 .when(idle, |d| d.cursor_pointer().on_click(choose))
@@ -588,7 +579,7 @@ impl Main {
                 .gap(px(4.))
                 .min_w_0()
                 .child(picture)
-                .child(dim(t, by).text_size(px(12.)).truncate())
+                .child(hint(t, by).truncate())
         });
         let all: Vec<_> = all.collect();
         grid(((width / wide) as usize).max(2)).children(all)

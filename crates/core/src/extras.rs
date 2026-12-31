@@ -8,7 +8,7 @@ use crate::games::proton_docs::is_name;
 use crate::games::{Game, Kind, Launcher, Sandbox, heroic, lutris};
 use crate::install::folder::Folder;
 use crate::install::nvapi::Render;
-use crate::install::{Component, NEWEST, launch, native, optiscaler, wrappers};
+use crate::install::{Component, NEWEST, dlss, launch, native, optiscaler, wrappers};
 use crate::parasol::{Parasol, own_command};
 use crate::rhi::{Data, Preset, of_game};
 use crate::sources::grids::{self, Grid, Shape};
@@ -101,7 +101,7 @@ impl Parasol {
             let (_, api) = (wrappers::chain(game.api)?, game.api);
             let api = api.ok_or_else(|| Error::refused("Choose the graphics API first"))?;
             let arch = Self::arch(game)?;
-            let package = wrappers::fetch_dxvk(&self.dirs.cache, api, arch, level)?;
+            let package = self.download(|from| wrappers::fetch_dxvk(from, api, arch, level))?;
             wrappers::place_dxvk(&folder, package, game.api, true, false)?;
         }
         self.change(|s| s.change(&game.id, |c| c.hdr_level = Some(level)))
@@ -116,6 +116,16 @@ impl Parasol {
         Self::check_closed(game)?;
         let folder = Self::folder(game)?;
         let (component, package) = wrappers::own(path, name, Self::arch(game)?)?;
+        let swapped = dlss::folder(&game.root).paths()?;
+        for file in &package.files {
+            if swapped.contains(&files::resolve(folder.root(), &file.path)?) {
+                return Err(Error::refused(format!(
+                    "Parasol already replaced {} with another DLSS version. Restore the original \
+                     in DLSS / Streamline first.",
+                    file.path
+                )));
+            }
+        }
         let has_loader = folder.installed()?.contains_key(&Component::AsiLoader);
         if wrappers::is_asi(path) && !has_loader {
             self.install(game, &Component::AsiLoader, false)?;
@@ -140,7 +150,7 @@ impl Parasol {
         replace: bool,
     ) -> Result<()> {
         let version = version.map(String::from);
-        let package = native::fetch(&self.dirs.cache, version.as_deref())?;
+        let package = self.download(|from| native::fetch(from, version.as_deref()))?;
         native::Runtime::of(sandbox, &self.dirs).install(&package, replace)?;
         self.change(|s| s.options.native_reshade = version)
     }

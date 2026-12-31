@@ -6,6 +6,7 @@ use crate::base::process;
 use crate::base::yaml::{self, key, list, pairs, written};
 use crate::install::launch;
 use rusqlite::{Connection, OpenFlags};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use yaml_rust2::yaml::Hash;
@@ -42,10 +43,18 @@ impl Place {
 
     fn rows(&self) -> Vec<Row> {
         let database = self.data.join("pga.db");
-        match database.is_file() {
-            true => rows(&database).unwrap_or_default(),
-            false => Vec::new(),
+        if !database.is_file() {
+            return Vec::new();
         }
+        let mut rows = rows(&database).unwrap_or_default();
+        // A game installed twice has one slug.
+        let mut known = BTreeSet::new();
+        for row in &mut rows {
+            if !known.insert(row.app.clone()) {
+                row.app = format!("{}#{}", row.app, row.id);
+            }
+        }
+        rows
     }
 
     /// Lutris moved these from its settings to its data; both are read.
@@ -77,8 +86,8 @@ struct Kept {
 }
 
 impl Kept {
-    fn read(place: &Place, slug: &str) -> Result<Self> {
-        let row = place.rows().into_iter().find(|row| row.slug == slug);
+    fn read(place: &Place, app: &str) -> Result<Self> {
+        let row = place.rows().into_iter().find(|row| row.app == app);
         let row = row.ok_or_else(|| Error::refused("Lutris no longer has this game"))?;
         let file = place.file(&format!("games/{}.yml", row.config));
         let file = file.ok_or_else(|| Error::refused("Lutris has no settings for this game"))?;
@@ -138,14 +147,26 @@ impl Kept {
 }
 
 /// What Lutris starts a game with, as a line of launch options.
-pub fn launch_options(place: &Place, slug: &str) -> Result<String> {
-    Ok(Kept::read(place, slug)?.line())
+pub fn launch_options(place: &Place, app: &str) -> Result<String> {
+    Ok(Kept::read(place, app)?.line())
+}
+
+pub fn running() -> bool {
+    process::script("lutris")
+}
+
+/// The address that has Lutris start a game.
+pub fn address(app: &str) -> String {
+    match app.split_once('#') {
+        Some((_, id)) => format!("lutris:rungameid/{id}"),
+        None => format!("lutris:rungame/{app}"),
+    }
 }
 
 /// What Lutris runs a game of Wine's with: the game's own, else that of all, else the newest
 /// GE-Proton.
-pub fn runner(place: &Place, slug: &str) -> Option<Runner> {
-    let kept = Kept::read(place, slug).ok()?;
+pub fn runner(place: &Place, app: &str) -> Option<Runner> {
+    let kept = Kept::read(place, app).ok()?;
     let of = |all: &Hash| {
         let version = written(all.get(&key("wine"))?.as_hash()?.get(&key("version"))?)?;
         Some(version).filter(|version| !version.is_empty())
@@ -161,13 +182,13 @@ pub fn runner(place: &Place, slug: &str) -> Option<Runner> {
 
 /// Lutris writes a game's settings whole when they are changed there, so it must not run. The
 /// file as it was is kept beside it.
-pub fn set_launch_options(place: &Place, slug: &str, line: &str) -> Result<()> {
-    if process::named("lutris") {
+pub fn set_launch_options(place: &Place, app: &str, line: &str) -> Result<()> {
+    if running() {
         return Err(Error::refused(
             "Close Lutris first. Otherwise, it will overwrite these settings with its own",
         ));
     }
-    let mut kept = Kept::read(place, slug)?;
+    let mut kept = Kept::read(place, app)?;
     if kept.line() == line {
         return Ok(());
     }
@@ -184,7 +205,9 @@ pub fn set_launch_options(place: &Place, slug: &str, line: &str) -> Result<()> {
 }
 
 struct Row {
-    slug: String,
+    /// Its slug, and its number behind a `#` where another has that slug too.
+    app: String,
+    id: i64,
     name: String,
     runner: String,
     folder: Option<String>,
@@ -207,7 +230,8 @@ fn rows(database: &Path) -> rusqlite::Result<Vec<Row>> {
             let last = last.and_then(|last| u64::try_from(last).ok());
             let last = last.filter(|last| *last > 0);
             Ok(Row {
-                slug: row.get("slug")?,
+                app: row.get("slug")?,
+                id: row.get("id").unwrap_or_default(),
                 name: row.get("name")?,
                 runner: row.get("runner")?,
                 folder: row.get("directory")?,
@@ -238,7 +262,7 @@ fn read(place: &Place, sandbox: &Sandbox) -> Vec<Found> {
                 .filter(|f| f.is_dir())
                 .or_else(|| Some(executable.as_ref()?.parent()?.to_path_buf()))?;
             Some(Found {
-                id: format!("lutris:{}", row.slug),
+                id: format!("lutris:{}", row.app),
                 name: row.name,
                 launcher: Launcher::Lutris,
                 sandbox: sandbox.clone(),
@@ -295,7 +319,7 @@ mod tests {
         let is = |name: &str| Some(Runner::Name(name.into()));
         assert_eq!(runner(&place, "one"), is("ge"));
         let line = "B=2 A=1 WINEDLLOVERRIDES='x=b;dxgi=n,b' %command%";
-        if process::named("lutris") {
+        if running() {
             assert!(set_launch_options(&place, "one", line).is_err());
             return;
         }
@@ -309,6 +333,33 @@ mod tests {
         assert_eq!(launch_options(&place, "one").unwrap(), line);
         set_launch_options(&place, "one", "").unwrap();
         assert_eq!(launch_options(&place, "one").unwrap(), "");
+    }
+
+    #[test]
+    fn a_game_installed_twice_is_two_games() {
+        let home = tempfile::tempdir().unwrap();
+        let dirs = Dirs::under(home.path());
+        let place = Place::of(&dirs, &Sandbox::None);
+        std::fs::create_dir_all(&place.data).unwrap();
+        for nth in ["1", "2"] {
+            let config = format!("game:\n  args: -{nth}\n");
+            put(place.data.join(format!("games/one-{nth}.yml")), &config);
+        }
+        let made = Connection::open(place.data.join("pga.db")).unwrap();
+        let folder = home.path().display();
+        made.execute_batch(&format!(
+            "CREATE TABLE games (id INTEGER PRIMARY KEY, slug TEXT, name TEXT, runner TEXT, \
+             directory TEXT, configpath TEXT, installed INTEGER); \
+             INSERT INTO games VALUES (4, 'one', 'One', 'wine', '{folder}', 'one-1', 1), \
+             (7, 'one', 'One', 'wine', '{folder}', 'one-2', 1);"
+        ))
+        .unwrap();
+        let ids: Vec<_> = games(&dirs).into_iter().map(|game| game.id).collect();
+        assert_eq!(ids, ["lutris:one", "lutris:one#7"]);
+        assert_eq!(launch_options(&place, "one").unwrap(), "%command% -1");
+        assert_eq!(launch_options(&place, "one#7").unwrap(), "%command% -2");
+        assert_eq!(address("one"), "lutris:rungame/one");
+        assert_eq!(address("one#7"), "lutris:rungameid/7");
     }
 
     #[test]

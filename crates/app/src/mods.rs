@@ -4,9 +4,11 @@ use crate::extras::is_extra;
 use crate::lang::{l, l_of, lf};
 use crate::page::{group, row, wrapping};
 use crate::panel::Section;
-use crate::theme::{Paint, Theme};
+use crate::theme::{Paint, Theme, corner, text};
 use crate::view::{Main, Then};
-use crate::widgets::{Button, Switch, callout, card, dim, heading, link, pill, segment, tag};
+use crate::widgets::{
+    Button, Switch, callout, card, dim, heading, hint, link, open_page, pill, segment, tag,
+};
 use gpui::{
     Context, Div, FontWeight, ParentElement, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder, px,
@@ -29,7 +31,9 @@ pub fn entry(t: &Theme, name: &str, version: Option<String>, about: &str) -> Div
                             .child(name.to_string()),
                     )
                     .children(
-                        version.map(|text| div().text_size(px(12.)).text_color(t.good).child(text)),
+                        version.map(|text| {
+                            div().text_size(text::SMALL).text_color(t.good).child(text)
+                        }),
                     ),
             )
             .child(dim(t, about.to_string())),
@@ -46,21 +50,20 @@ pub fn listed(
     page: Option<String>,
 ) -> Div {
     let (name, by) = match name.split_once(" by ") {
-        Some((name, by)) => (name, Some(format!("by {by}"))),
+        Some((name, by)) => (name, Some(lf("by {0}", &[&by]))),
         None => (name, None),
     };
     let title = div()
         .font_weight(FontWeight::MEDIUM)
         .child(name.to_string());
-    let version = version.map(|text| div().text_size(px(12.)).text_color(t.good).child(text));
-    let small = |text| dim(t, text).text_size(px(12.));
+    let version = version.map(|text| div().text_size(text::SMALL).text_color(t.good).child(text));
     let page = page.map(|page| {
         let text = match page.contains("//github.com/") {
             true => "GitHub",
             false => l("Website"),
         };
         link(format!("page-{id}"), Some("link"), text, move |_, _, cx| {
-            cx.open_url(&page)
+            open_page(&page, cx);
         })
     });
     let tags = tags.iter().map(|one| tag(t, l(one)).py(px(0.)));
@@ -71,7 +74,7 @@ pub fn listed(
             .child(
                 wrapping()
                     .child(title)
-                    .children(by.map(small))
+                    .children(by.map(|text| hint(t, text)))
                     .children(version),
             )
             .child(dim(t, about.to_string()))
@@ -130,15 +133,10 @@ fn component_card(t: &Theme, what: &'static str, name: &str, version: Option<Div
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(
-                        dim(t, l(what))
-                            .text_size(px(12.))
-                            .line_height(px(16.))
-                            .text_color(t.dim),
-                    )
+                    .child(hint(t, l(what)).line_height(px(16.)).text_color(t.dim))
                     .child(
                         div()
-                            .text_size(px(18.))
+                            .text_size(text::TITLE)
                             .line_height(px(26.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(name.to_string()),
@@ -254,7 +252,7 @@ impl Main {
         let choices = div()
             .flex()
             .p(px(3.))
-            .rounded(px(8.))
+            .rounded(corner::CONTROL)
             .bg(t.side)
             .border_1()
             .border_color(t.line)
@@ -368,7 +366,7 @@ impl Main {
         });
         let open = one
             .page
-            .map(|page| move |_: &_, _: &mut _, cx: &mut gpui::App| cx.open_url(&page));
+            .map(|page| move |_: &_, _: &mut _, cx: &mut gpui::App| open_page(&page, cx));
         let id = format!("install-{name}");
         let main = match (is_there, open) {
             (false, Some(open)) => Button::new(id, l("Open")).on_click(open),
@@ -439,7 +437,7 @@ impl Main {
         let progress = (is_reno && status.mod_in_progress).then(|| l("HDR mod in progress"));
         let first = card(t)
             .gap(px(6.))
-            .children(about.map(|about| div().text_size(px(14.)).child(about)))
+            .children(about.map(|about| div().text_size(text::LABEL).child(about)))
             .child(dim(t, state))
             .children(progress.map(|text| dim(t, text).text_color(t.warn)));
         let mut out = vec![first];
@@ -453,7 +451,7 @@ impl Main {
                 (l("Mod notes"), &status.notes),
             ];
             let notes = notes.into_iter().filter_map(|(title, text)| {
-                let title = heading(t, title).text_size(px(14.));
+                let title = heading(t, title).text_size(text::LABEL);
                 Some(
                     card(t)
                         .gap(px(5.))
@@ -480,7 +478,7 @@ impl Main {
         let pages = pages.into_iter().filter_map(|(id, text, url)| {
             let url = url?;
             Some(link(id, Some("link"), text, move |_, _, cx| {
-                cx.open_url(&url)
+                open_page(&url, cx);
             }))
         });
         out.push(wrapping().gap(px(18.)).children(pages.collect::<Vec<_>>()));
@@ -535,7 +533,7 @@ impl Main {
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(div().text_size(px(14.)).child(l("Update All")))
+                        .child(div().text_size(text::LABEL).child(l("Update All")))
                         .child(dim(t, about)),
                 )
                 .child(Switch::new(
@@ -560,7 +558,7 @@ impl Main {
             });
             out.push(
                 card(t)
-                    .child(group(t, l("Shaders and addons")))
+                    .child(group(t, l("Shaders and add-ons")))
                     .child(wrapping().children(to)),
             );
         }

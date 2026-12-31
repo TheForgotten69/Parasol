@@ -4,10 +4,9 @@
 
 use super::{Component, Package, Payload, Rule};
 use crate::base::error::{Error, Result};
-use crate::base::files;
+use crate::base::files::{self, Held};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::File;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -43,16 +42,6 @@ pub struct Folder {
     records: PathBuf,
 }
 
-/// One change at a time, also between two Parasols; released when dropped.
-struct Held(File);
-
-impl Drop for Held {
-    /// Closing it is not enough: a program that is just being started holds a copy of it.
-    fn drop(&mut self) {
-        let _ = self.0.unlock();
-    }
-}
-
 impl Folder {
     /// A game's, with its records beside its files, so they move with the game.
     pub fn of_game(root: &Path) -> Self {
@@ -78,8 +67,8 @@ impl Folder {
         self.records.join("undo")
     }
 
-    fn backup(&self, name: &str) -> PathBuf {
-        self.records.join("backups").join(name)
+    fn backup(&self, name: &str) -> Result<PathBuf> {
+        Ok(self.records.join("backups").join(files::plain(name)?))
     }
 
     fn state(&self) -> Result<State> {
@@ -98,11 +87,27 @@ impl Folder {
         Ok(self.state()?.proxy)
     }
 
+    /// All that is installed, in their full paths.
+    pub fn paths(&self) -> Result<Vec<PathBuf>> {
+        let files = self.state()?.files;
+        let paths = files.iter().map(|f| files::resolve(&self.root, &f.path));
+        paths.collect()
+    }
+
     /// Where a component's files are.
     pub fn files_of(&self, component: &Component) -> Result<Vec<String>> {
         let files = self.state()?.files;
         let own = files.into_iter().filter(|f| f.component == *component);
         Ok(own.map(|f| f.path).collect())
+    }
+
+    /// The game's own files that others stand in for, each with its copy.
+    pub fn originals(&self) -> Result<BTreeMap<String, PathBuf>> {
+        let files = self.state()?.files.into_iter();
+        files
+            .filter_map(|file| Some((file.path, file.backup?)))
+            .map(|(path, name)| Ok((path, self.backup(&name)?)))
+            .collect()
     }
 
     /// Whether every file of a component is there as it was written.
@@ -122,13 +127,8 @@ impl Folder {
     }
 
     fn hold(&self) -> Result<Held> {
-        let failed = |e| Error::file(&self.records, e);
-        std::fs::create_dir_all(&self.records).map_err(failed)?;
-        let lock = File::create(self.records.join("lock")).map_err(failed)?;
-        if lock.try_lock().is_err() {
-            return Err(Error::refused("Another change to this game is in progress"));
-        }
-        let held = Held(lock);
+        let held = Held::now(&self.records.join("lock"))?
+            .ok_or_else(|| Error::refused("Another change to this game is in progress"))?;
         self.recover()?;
         Ok(held)
     }
@@ -138,7 +138,10 @@ impl Folder {
             for (path, copy) in &journal.files {
                 let path = files::resolve(&self.root, path)?;
                 match copy {
-                    Some(copy) => files::write(&path, &files::read(&self.undo().join(copy))?)?,
+                    Some(copy) => {
+                        let copy = self.undo().join(files::plain(copy)?);
+                        files::write(&path, &files::read(&copy)?)?;
+                    }
                     None => files::remove(&path)?,
                 }
             }
@@ -306,23 +309,16 @@ impl Folder {
     ) -> Result<()> {
         let sha256 = files::sha256(&file.contents);
         let known = state.files.iter().position(|f| f.path == path);
-        let changed = match known.and_then(|nth| state.files.get(nth)) {
-            Some(own) => {
-                (own.backup.is_none() || file.rule == Rule::Swapped) && {
-                    let now = std::fs::read(at).ok();
-                    now.is_some_and(|now| files::sha256(&now) != own.sha256)
-                }
-            }
-            None => at.is_file(),
-        };
-        let backup = match changed {
-            true => {
-                let original = files::read(at)?;
-                let name = files::sha256(&original);
-                files::write(&self.backup(&name), &original)?;
+        let ours = known.and_then(|nth| state.files.get(nth));
+        let now = at.is_file().then(|| files::read(at)).transpose()?;
+        let now = now.map(|now| (files::sha256(&now), now));
+        // An update of the game writes a newer file over ours, and the copy kept is an old one.
+        let backup = match now.filter(|(sum, _)| ours.is_none_or(|own| own.sha256 != *sum)) {
+            Some((name, original)) => {
+                files::write(&self.backup(&name)?, &original)?;
                 Some(name)
             }
-            false => None,
+            None => None,
         };
         files::write(at, &file.contents)?;
         match known.and_then(|nth| state.files.get_mut(nth)) {
@@ -341,8 +337,9 @@ impl Folder {
         Ok(())
     }
 
+    /// A file of the game's own that is newer than its copy stays, so only others are refused.
     fn check_removable(&self, records: &[Record]) -> Result<()> {
-        for file in records.iter().filter(|f| !f.seed) {
+        for file in records.iter().filter(|f| !f.seed && f.backup.is_none()) {
             let at = files::resolve(&self.root, &file.path)?;
             let changed = std::fs::read(&at).is_ok_and(|now| files::sha256(&now) != file.sha256);
             if changed {
@@ -357,11 +354,11 @@ impl Folder {
 
     fn put_back(&self, file: &Record) -> Result<()> {
         let at = files::resolve(&self.root, &file.path)?;
-        let edited =
-            file.seed && std::fs::read(&at).is_ok_and(|now| files::sha256(&now) != file.sha256);
+        let edited = (file.seed || file.backup.is_some())
+            && std::fs::read(&at).is_ok_and(|now| files::sha256(&now) != file.sha256);
         match &file.backup {
             _ if edited => Ok(()),
-            Some(backup) => files::write(&at, &files::read(&self.backup(backup))?),
+            Some(backup) => files::write(&at, &files::read(&self.backup(backup)?)?),
             None => files::remove(&at),
         }
     }
@@ -584,6 +581,47 @@ mod tests {
             .unwrap();
         folder.remove(&Component::ReShade).unwrap();
         assert_eq!(text(&dir, "a.dll").as_deref(), Some("theirs"));
+    }
+
+    #[test]
+    fn a_file_the_game_updated_is_not_put_back_to_its_old_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path().join("a.dll");
+        std::fs::write(&at, "game's 1").unwrap();
+        let folder = Folder::of_game(dir.path());
+        let files = package(&[("a.dll", "ours", Rule::Owned)]);
+        let install = || {
+            folder
+                .install(&Component::ReShade, &files, true, None)
+                .unwrap();
+        };
+        install();
+        std::fs::write(&at, "game's 2").unwrap();
+        folder.remove(&Component::ReShade).unwrap();
+        assert_eq!(text(&dir, "a.dll").as_deref(), Some("game's 2"));
+
+        install();
+        std::fs::write(&at, "game's 3").unwrap();
+        install();
+        assert_eq!(text(&dir, "a.dll").as_deref(), Some("ours"));
+        folder.remove(&Component::ReShade).unwrap();
+        assert_eq!(text(&dir, "a.dll").as_deref(), Some("game's 3"));
+    }
+
+    #[test]
+    fn a_copy_named_with_a_path_is_refused() {
+        let (dir, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let secret = out.path().join("secret");
+        std::fs::write(&secret, "secret").unwrap();
+        let folder = Folder::of_game(dir.path());
+        let copy = secret.to_string_lossy().into_owned();
+        let journal = Journal {
+            state: State::default(),
+            files: vec![("a.dll".into(), Some(copy))],
+        };
+        files::write_json(&folder.journal_at(), &journal).unwrap();
+        assert!(folder.installed().is_err());
+        assert_eq!(text(&dir, "a.dll"), None);
     }
 
     #[test]

@@ -2,13 +2,14 @@
 //! in a native game, nor the other way round.
 
 use super::packs::repository;
+use super::sums::Sums;
 use crate::Result;
-use crate::base::feed::{Feed, Listed};
+use crate::base::feed::Feed;
 use crate::base::files::plain_name;
 use crate::base::ini::Ini;
 use crate::base::pe::Arch;
 use crate::base::web;
-use crate::rhi::Manifest;
+use crate::rhi::{Manifest, REPOSITORY};
 use serde::Deserialize;
 use std::path::Path;
 
@@ -45,21 +46,39 @@ pub enum Source {
     },
     /// GitHub's answer about a release that has them.
     Release(String),
-    /// The same about all of a repository, and how the tag of the release starts.
+    /// The same about all of a repository, and how the tags of its releases start.
     Tagged(String, &'static str),
     /// In the native ReShade's own download.
     Runtime(String),
 }
 
 impl Source {
+    fn file(&self, arch: Option<Arch>) -> Option<&str> {
+        match (self, arch) {
+            (Self::Files { x86, .. }, Some(Arch::X86)) => x86.as_deref(),
+            (Self::Files { x64, .. }, _) => x64.as_deref(),
+            _ => None,
+        }
+    }
+
     /// Its newest version as last asked for; none for one that has none, or was never asked for.
-    pub fn kept_version(&self, cache: &Path) -> Option<String> {
+    pub fn kept_version(&self, cache: &Path, sums: &Sums, arch: Option<Arch>) -> Option<String> {
         let release = match self {
             Self::Release(url) => web::kept_release(cache, url),
             Self::Tagged(url, tag) => web::kept_tagged(cache, url, tag),
-            _ => None,
+            Self::Files { .. } => return sums.kept_snapshot(cache, self.file(arch)?),
+            Self::Runtime(_) => None,
         };
         release.map(|release| release.tag_name)
+    }
+
+    /// GitHub's address of what tells whether there is a newer one.
+    pub fn told_at(&self, sums: &Sums, arch: Option<Arch>) -> Option<String> {
+        match self {
+            Self::Release(url) | Self::Tagged(url, _) => Some(url.clone()),
+            Self::Files { .. } => sums.told_at(self.file(arch)?),
+            Self::Runtime(_) => None,
+        }
     }
 
     /// GitHub's release with it; none for one that is in no release.
@@ -167,10 +186,6 @@ pub struct Addons {
     native: Native,
 }
 
-fn latest_of(repository: &str) -> String {
-    format!("https://api.github.com/repos/{repository}/releases/latest")
-}
-
 fn files(both: Option<&str>, x86: Option<&str>, x64: Option<&str>) -> Option<Source> {
     let one = |own: Option<&str>| own.or(both).map(String::from);
     let (x86, x64) = (one(x86), one(x64));
@@ -179,12 +194,9 @@ fn files(both: Option<&str>, x86: Option<&str>, x64: Option<&str>) -> Option<Sou
 
 impl Addons {
     pub fn load(cache: &Path) -> Self {
-        fn read<T: Default + Listed>(feed: &Feed, cache: &Path) -> T {
-            feed.load(cache).map(|(read, _)| read).unwrap_or_default()
-        }
         Self {
-            windows: read(&WINDOWS, cache),
-            native: read(&NATIVE, cache),
+            windows: WINDOWS.load_or_default(cache),
+            native: NATIVE.load_or_default(cache),
         }
     }
 
@@ -222,7 +234,7 @@ impl Addons {
             "relimiter".into(),
             "ReLimiter by RankFTW",
             "Frame limiter with even frame times and low latency, by the creator of RHI",
-            Some(Source::Release(latest_of(RELIMITER))),
+            Some(Source::Release(web::release_of(RELIMITER, "latest"))),
             Some(format!("https://github.com/{RELIMITER}")),
         );
         add(
@@ -231,10 +243,10 @@ impl Addons {
             "DOF Fix",
             "Fixes depth of field with RenoDX in Unreal Engine 5 games",
             Some(Source::Tagged(
-                "https://api.github.com/repos/RankFTW/rhi-repo/releases?per_page=100".into(),
+                web::all_releases_of(REPOSITORY),
                 "ue-dof-fix-",
             )),
-            Some("https://github.com/RankFTW/rhi-repo/releases".into()),
+            Some(format!("https://github.com/{REPOSITORY}/releases")),
         );
         for (id, rhi) in manifest.addon_packs.iter().filter(|(_, rhi)| !rhi.disabled) {
             let direct = files(
@@ -242,13 +254,15 @@ impl Addons {
                 rhi.download_url32.as_deref(),
                 rhi.download_url64.as_deref(),
             );
+            let release = rhi.release_api_url.clone();
+            let release = release.filter(|url| url.starts_with(web::REPOSITORIES));
             add(
                 windows,
                 plain_name(id),
                 rhi.package_name.as_deref().unwrap_or(id),
                 rhi.description.as_deref().unwrap_or_default(),
                 direct
-                    .or_else(|| rhi.release_api_url.clone().map(Source::Release))
+                    .or_else(|| release.map(Source::Release))
                     .or_else(|| known_files(&plain_name(id))),
                 rhi.repository_url.clone(),
             );
@@ -279,7 +293,8 @@ impl Addons {
             if native.effects {
                 with_effects.push(native.id.clone());
             }
-            let release = native.repository.as_deref().map(latest_of);
+            let release = native.repository.as_deref();
+            let release = release.map(|at| web::release_of(at, "latest"));
             let source = native.file.clone().map(Source::Runtime);
             add(
                 Platform::Native,

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/TheForgotten69/Parasol/wiki/Troubleshooting
+    about: Check the wiki for steps you can try before reporting a bug.
+  - name: RenoDX
+    url: https://github.com/clshortfuse/renodx/issues
+    about: Report problems with RenoDX itself here.
+  - name: ReShade for Linux
+    url: https://github.com/TheForgotten69/reshade/issues
+    about: Report problems with the native Linux build of ReShade itself here.
