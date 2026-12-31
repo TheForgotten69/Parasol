@@ -105,7 +105,7 @@ pub fn add(setup: &Setup, path: &Path) -> Result<()> {
 pub fn choose(setup: &Setup, file: &str) -> Result<()> {
     let at = files::resolve(setup.folder(), file)?;
     if !at.is_file() {
-        return Err(Error::refused(format!("{file} is not there any more")));
+        return Err(Error::refused(format!("{file} no longer exists")));
     }
     // ReShade reads either slash, and `./` for the folder with its settings.
     let path = format!("./{file}");

@@ -1,10 +1,12 @@
 //! Steam's launch options: a shell command with `%command%` where the game goes. Only the
 //! variables Parasol owns are changed, and a line it cannot read for certain is refused.
 
+use super::nvapi;
 use crate::base::error::{Error, Result};
+use crate::games::proton_docs::is_name;
 use std::ops::Range;
 
-const COMMAND: &str = "%command%";
+pub const COMMAND: &str = "%command%";
 const OVERRIDES: &str = "WINEDLLOVERRIDES";
 const ENABLE: &str = "RESHADE_ENABLE";
 const DISABLE: &str = "DISABLE_RESHADE";
@@ -31,6 +33,10 @@ pub struct Wanted {
     pub hdr: Option<bool>,
     /// What follows the game; none leaves it.
     pub arguments: Option<String>,
+    /// Of DXVK-NVAPI and of Proton. Those Parasol set before and that are not here are taken out.
+    pub variables: Vec<(String, String)>,
+    /// Taken out, whoever set them.
+    pub gone: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -73,13 +79,13 @@ fn words(line: &str) -> Result<Vec<Word>> {
                     value.push(c);
                 }
                 (None, ';' | '|' | '&' | '<' | '>' | '(' | ')') => {
-                    return refused("run several commands; change them by hand");
+                    return refused("run several commands. Edit them manually");
                 }
                 (_, c) => value.push(c),
             }
         }
         if quote.is_some() {
-            return refused("have a quote that is not closed");
+            return refused("have an unclosed quotation mark");
         }
         out.push(Word {
             at: start..end,
@@ -123,7 +129,8 @@ fn checked(line: &str) -> Result<String> {
         }
         _ => {
             return Err(Error::refused(
-                "The launch options need %command% once, where the game's own command goes",
+                "The launch options must include %command% exactly once, in place of the game \
+                 command",
             ));
         }
     };
@@ -133,7 +140,7 @@ fn checked(line: &str) -> Result<String> {
         .any(|w| matches!(w.raw.as_str(), "-i" | "--ignore-environment"));
     match cleared {
         true => Err(Error::refused(
-            "The launch options clear the environment; change them by hand",
+            "The launch options clear the environment. Edit them manually",
         )),
         false => Ok(line),
     }
@@ -155,7 +162,7 @@ fn variable(line: &str, name: &str) -> Result<Option<Word>> {
         (None, _) => Ok(None),
         (Some((word, true)), None) => Ok(Some(word)),
         _ => Err(Error::refused(format!(
-            "{name} is set twice or after another program in the launch options; change it by hand"
+            "The launch options set {name} twice or after another program. Edit it manually"
         ))),
     }
 }
@@ -167,7 +174,7 @@ fn value(line: &str, name: &str) -> Result<Option<String>> {
     match word.value {
         Some(value) => Ok(value.split_once('=').map(|(_, v)| v.to_string())),
         None => Err(Error::refused(format!(
-            "{name} is worked out by the shell in the launch options; change it by hand"
+            "The shell determines the value of {name} in the launch options. Edit it manually"
         ))),
     }
 }
@@ -267,6 +274,21 @@ pub fn apply(line: &str, added: &[String], wanted: &Wanted) -> Result<(String, V
         None if is_wayland_ours => now_added.push(WAYLAND.into()),
         None => {}
     }
+    let is_wanted = |name: &str| wanted.variables.iter().any(|(one, _)| one == name);
+    // The Wayland one goes with HDR, above.
+    let gone = added
+        .iter()
+        .filter(|name| is_name(name) && *name != WAYLAND);
+    for name in gone.filter(|name| !is_wanted(name)).chain(&wanted.gone) {
+        out = set(&out, name, None)?;
+        now_added.retain(|one| one != name);
+    }
+    for (name, wanted) in &wanted.variables {
+        out = set(&out, name, Some(wanted))?;
+        if !now_added.contains(name) {
+            now_added.push(name.clone());
+        }
+    }
     if let Some(wanted) = &wanted.arguments {
         out = with_arguments(&out, wanted)?;
     }
@@ -285,13 +307,13 @@ fn with_native(line: String, native: &Native) -> Result<String> {
     match native {
         Native::Leave => Ok(line),
         Native::Never if on => Err(Error::refused(
-            "The launch options switch the native ReShade on (RESHADE_ENABLE=1). Take that out \
-             first: it must not load together with the Windows ReShade",
+            "The launch options enable native ReShade (RESHADE_ENABLE=1). Remove this setting \
+             first. Native ReShade and Windows ReShade must not load together",
         )),
         Native::Never => Ok(line),
         Native::Off => set(&set(&line, ENABLE, None)?, PROFILE, None),
         Native::On(_) if value(&line, DISABLE)?.is_some() => Err(Error::refused(
-            "The launch options set DISABLE_RESHADE, which wins over RESHADE_ENABLE",
+            "The launch options set DISABLE_RESHADE, which overrides RESHADE_ENABLE",
         )),
         Native::On(profile) => {
             let loads = overrides(&value(&line, OVERRIDES)?.unwrap_or_default());
@@ -301,8 +323,8 @@ fn with_native(line: String, native: &Native) -> Result<String> {
                 .any(|(name, how)| how.starts_with('n') && windows.contains(&bare(name)))
             {
                 return Err(Error::refused(
-                    "The launch options load a Windows ReShade (WINEDLLOVERRIDES), which must not \
-                     load together with the native one",
+                    "The launch options load Windows ReShade (WINEDLLOVERRIDES). Windows ReShade \
+                     and native ReShade must not load together",
                 ));
             }
             let line = set(&line, PROFILE, profile.as_deref())?;
@@ -327,7 +349,8 @@ fn with_arguments(line: &str, wanted: &str) -> Result<String> {
     // Read once to refuse what would not end where it seems to.
     words(wanted)?;
     let command = words(line)?.into_iter().find(|w| w.raw == COMMAND);
-    let command = command.ok_or_else(|| Error::refused("The launch options lack %command%"))?;
+    let command =
+        command.ok_or_else(|| Error::refused("The launch options are missing %command%"))?;
     let head = &line[..command.at.end];
     Ok(format!("{head} {}", wanted.trim()).trim_end().to_string())
 }
@@ -338,9 +361,41 @@ pub fn split(line: &str) -> Result<Vec<String>> {
     words
         .map(|word| {
             word.value
-                .ok_or_else(|| Error::refused("The launch arguments need a shell to be read"))
+                .ok_or_else(|| Error::refused("A shell is needed to read the launch arguments"))
         })
         .collect()
+}
+
+/// The line of these words, each read back as it is here.
+pub fn join(words: &[String]) -> String {
+    let written = |word: &String| match assigned(word) {
+        _ if word == COMMAND => word.clone(),
+        _ if word.is_empty() => "''".into(),
+        Some(name) => format!("{name}={}", quoted(&word[name.len() + 1..])),
+        None => quoted(word),
+    };
+    words.iter().map(written).collect::<Vec<_>>().join(" ")
+}
+
+/// What stands before the game's own command, as it is written: the variables, and the programs
+/// it is started through.
+pub fn before(line: &str) -> Result<(Vec<String>, Vec<String>)> {
+    let words = words(line)?.into_iter().map(|word| word.raw);
+    let words: Vec<String> = words.take_while(|raw| raw != COMMAND).collect();
+    let set = words.iter().take_while(|raw| assigned(raw).is_some());
+    let set = set.count();
+    Ok((words[..set].to_vec(), words[set..].to_vec()))
+}
+
+/// Whether a variable is for another part of Parasol to set: what is installed, HDR on launch, the
+/// native ReShade or the DLSS settings.
+pub fn is_kept(name: &str) -> bool {
+    [OVERRIDES, ENABLE, DISABLE, PROFILE, HDR].contains(&name) || name.starts_with(nvapi::PREFIX)
+}
+
+/// What HDR on launch needs, and the user may set without it.
+pub fn is_of_hdr(name: &str) -> bool {
+    name == WAYLAND
 }
 
 /// Whether the line has Proton give the game HDR.
@@ -398,7 +453,35 @@ mod tests {
             native,
             hdr: None,
             arguments: None,
+            variables: Vec::new(),
+            gone: Vec::new(),
         }
+    }
+
+    #[test]
+    fn variables_of_the_driver_come_and_go_and_others_stay() {
+        let with = |line: &str, added: &[String], variables: &[(&str, &str)]| {
+            let variables = variables.iter();
+            let wanted = Wanted {
+                variables: variables
+                    .map(|(n, v)| (format!("{}{n}", nvapi::PREFIX), v.to_string()))
+                    .collect(),
+                ..wanted(&[], Native::Leave)
+            };
+            apply(line, added, &wanted).unwrap()
+        };
+        let own = "DXVK_NVAPI_DRS_MINE=1 mangohud %command% -w";
+        let (line, added) = with(own, &[], &[("A", "on"), ("B", "k")]);
+        assert_eq!(
+            line,
+            "DXVK_NVAPI_DRS_B=k DXVK_NVAPI_DRS_A=on DXVK_NVAPI_DRS_MINE=1 mangohud %command% -w"
+        );
+        let (line, added) = with(&line, &added, &[("B", "l")]);
+        assert_eq!(
+            line,
+            "DXVK_NVAPI_DRS_B=l DXVK_NVAPI_DRS_MINE=1 mangohud %command% -w"
+        );
+        assert_eq!(with(&line, &added, &[]), (own.into(), Vec::new()));
     }
 
     fn with(line: &str, dlls: &[&str]) -> String {

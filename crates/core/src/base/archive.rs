@@ -15,7 +15,7 @@ fn broken(what: &str) -> impl Fn(&dyn std::fmt::Display) -> Error {
 }
 
 fn too_large() -> Error {
-    Error::format("an archive holds more than a component may")
+    Error::format("an archive exceeds the size limit for a component")
 }
 
 /// Each file of a zip on disk that `place` has a place for, one at a time: a shader pack may

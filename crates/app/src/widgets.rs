@@ -6,6 +6,7 @@ use gpui::{
     StyledImage, Svg, Toggled, Window, actions, div, hsla, img, prelude::FluentBuilder, px,
     relative, svg,
 };
+use parasol_core::games::Game;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -139,17 +140,6 @@ impl Button {
 
     pub fn update(self) -> Self {
         self.paint(Theme::now().update)
-    }
-
-    /// Of little weight, beside the one that matters.
-    pub fn quiet(self) -> Self {
-        let t = Theme::now();
-        self.paint(Paint {
-            ground: gpui::transparent_black(),
-            line: gpui::transparent_black(),
-            ink: t.link,
-            ..t.plain
-        })
     }
 
     pub fn chosen(self, chosen: bool) -> Self {
@@ -698,7 +688,27 @@ pub fn picture(t: &Theme, path: Option<&PathBuf>, name: &str, round: f32) -> Div
             .text_center()
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(gpui::white())
-            .child(name.to_string()),
+            // Of a width, or a long one stays on one line.
+            .child(div().w_full().child(name.to_string())),
+    }
+}
+
+/// A game's cover, or an emulator's icon in the middle of one of its own colour.
+pub fn cover(t: &Theme, game: &Game, round: f32) -> Div {
+    match (&game.art.cover, &game.art.icon) {
+        (None, Some(icon)) => div()
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(round))
+            .bg(colour(&game.name))
+            .child(
+                img(icon.clone())
+                    .w(relative(0.6))
+                    .object_fit(ObjectFit::Contain),
+            ),
+        (cover, _) => picture(t, cover.as_ref(), &game.name, round),
     }
 }
 

@@ -35,10 +35,10 @@ pub fn of(root: &Path, cache: &Path, app: &str) -> Result<Vec<Achievement>> {
     if !schema.is_file() {
         return Ok(Vec::new());
     }
-    let schema = vdf::parse_binary(&files::read(&schema)?)?;
+    let schema = vdf::parse_binary(&files::read(&schema)?, None)?;
     let earned = steam::account(root)
         .and_then(|user| std::fs::read(stats.join(format!("UserGameStats_{user}_{app}.bin"))).ok())
-        .and_then(|bytes| vdf::parse_binary(&bytes).ok())
+        .and_then(|bytes| vdf::parse_binary(&bytes, None).ok())
         .unwrap_or_default();
     let mut out = read(&schema, &earned, app);
     if !out.is_empty() {
@@ -116,7 +116,7 @@ fn rarity(cache: &Path, app: &str) -> Result<BTreeMap<String, f64>> {
          /v0002/?gameid={app}"
     );
     let answer: Value = serde_json::from_str(&web::answer(cache, &url, FRESH)?)
-        .map_err(|e| Error::format(format!("Steam's numbers about {app}: {e}")))?;
+        .map_err(|e| Error::format(format!("Steam statistics for {app}: {e}")))?;
     let list = answer["achievementpercentages"]["achievements"].as_array();
     let read = |one: &Value| {
         let share = &one["percent"];
@@ -161,10 +161,10 @@ mod tests {
             one("2", "C", "c.jpg"),
         ];
         let stats = block("stats", &[block("1", &[block("bits", &bits)])]);
-        let schema = vdf::parse_binary(&[block("9", &[stats]), vec![8]].concat()).unwrap();
+        let schema = vdf::parse_binary(&[block("9", &[stats]), vec![8]].concat(), None).unwrap();
         let times = block("AchievementTimes", &[number("0", 100), number("31", 200)]);
         let mine = block("1", &[number("data", i32::MIN | 1), times]);
-        let mine = vdf::parse_binary(&[block("cache", &[mine]), vec![8]].concat()).unwrap();
+        let mine = vdf::parse_binary(&[block("cache", &[mine]), vec![8]].concat(), None).unwrap();
         let read = read(&schema, &mine, "9");
         let names: Vec<_> = read
             .iter()

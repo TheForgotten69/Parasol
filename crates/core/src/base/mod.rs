@@ -12,3 +12,4 @@ pub mod registry;
 pub mod screen;
 pub mod vdf;
 pub mod web;
+pub mod yaml;

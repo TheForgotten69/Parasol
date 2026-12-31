@@ -1,0 +1,12 @@
+{
+ "Choose a folder that holds your games (one game per subfolder), or the folder for a single game.": "Choose a folder that holds your games (one game per subfolder), or a single game's folder.",
+ "No games have been removed. To remove a game from the list, select Remove from Parasol in the Management section of the game page.": "No games have been removed. Use Remove from RHI on a game's Management section to take it out of the list.",
+ "No games in {0} yet. Add games from the game menu or with Manage.": "No games in {0} yet. Add games from a game's menu or with Manage.",
+ "One-click setups for the Tune button next to the game name.": "One-click setups for the Tune button next to a game's name.",
+ "ReShade is not installed for this game.": "ReShade isn't installed for this game.",
+ "Reset settings for this game": "Reset this game's settings",
+ "Set this to the peak brightness of your display in nits.": "Set this to your display's peak brightness in nits.",
+ "This game is not on Steam, so there is no news for it.": "This game isn't on Steam, so there's no news for it.",
+ "What is installed": "What's installed",
+ "You have played {0}": "You've played {0}"
+}

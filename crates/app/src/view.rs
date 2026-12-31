@@ -2,6 +2,7 @@
 //! the background executor and comes back through `work`.
 
 use crate::cards::{Beside, Line, Scrolls};
+use crate::extras::Browsed;
 use crate::field::{Field, Told};
 use crate::lang::{l, lf};
 use crate::menus::{Menu, Sub};
@@ -25,14 +26,15 @@ use gpui::{
 };
 use parasol_core::base::files::plain_name;
 use parasol_core::base::screen::{self, Screen};
-use parasol_core::games::{Game, Kind};
+use parasol_core::games::art::Art;
+use parasol_core::games::{Game, Kind, proton};
 use parasol_core::install::Component;
 use parasol_core::parasol::{Listed, Outdated, Parasol, Status};
 use parasol_core::play::Running;
 use parasol_core::settings::{Choice, Layout, Look, Options};
 use parasol_core::update::{self, Update};
 use parasol_core::{Error, Result};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -49,9 +51,29 @@ pub struct Notice {
     pub text: String,
     pub is_problem: bool,
     /// Offered when other programs' files are in the way.
-    pub replace: Option<Component>,
+    pub replace: Option<Offer>,
     /// Installed once the user has read what it may cost.
     pub asks: Option<Component>,
+    /// Done once the user lets Parasol close Steam for it.
+    pub waits: Option<Waits>,
+}
+
+/// What Steam has to be closed for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Waits {
+    /// The launch options what is installed needs.
+    Launch,
+    /// The native ReShade on or off.
+    Native(bool),
+}
+
+/// What the user is offered when work is stopped by what can be put out of its way.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Offer {
+    Replace(Component),
+    /// A version of the native ReShade over the one there; none is the newest.
+    ReplaceNative(Option<String>),
+    CloseSteam(Waits),
 }
 
 pub struct Main {
@@ -67,10 +89,19 @@ pub struct Main {
     pub(crate) fields: Fields,
     /// Narrows the list of shader packs or add-ons.
     pub(crate) find: Entity<Field>,
+    /// The one tag of shader packs or add-ons that is shown.
+    pub(crate) tag: Option<&'static str>,
     pub(crate) shown: Shown,
     pub(crate) list: ListState,
     /// What the rows of the list are; it measures again when this changes.
     pub(crate) shape: RefCell<Vec<usize>>,
+    /// Pictures are asked for from the network after each scan, and are on their way.
+    gets_art: bool,
+    is_scanning: bool,
+    scans_again: bool,
+    is_getting_art: bool,
+    /// An emulator was just opened or closed in the list, which stays where it is then.
+    pub(crate) is_folding: Cell<bool>,
     /// One of the user's own groups, shown instead of all.
     pub(crate) collection: Option<String>,
     /// The one whose games are chosen, the one that is given another name, and the one pointed at.
@@ -132,6 +163,12 @@ pub struct Main {
     pub(crate) scroll: ScrollHandle,
     /// The games with something installed, by id.
     pub(crate) modded: BTreeSet<String>,
+    /// The names of what is in them, to search by.
+    pub(crate) named: BTreeMap<String, String>,
+    pub(crate) browsed: Option<Browsed>,
+    pub(crate) proton: Option<proton::Told>,
+    /// The variable whose value is being written.
+    pub(crate) edited: Option<String>,
     pub(crate) outdated: Vec<Outdated>,
     pub(crate) beside: Beside,
     /// When the lists were last read.
@@ -144,10 +181,13 @@ pub struct Main {
 pub struct Fields {
     pub setting: Entity<Field>,
     pub token: Entity<Field>,
+    pub grid_key: Entity<Field>,
     pub peak: Entity<Field>,
     pub name: Entity<Field>,
     pub arguments: Entity<Field>,
     pub note: Entity<Field>,
+    /// Of a variable of Proton's.
+    pub value: Entity<Field>,
 }
 
 impl Fields {
@@ -155,11 +195,14 @@ impl Fields {
         let mut line = |label| cx.new(|cx| Field::new(label, window, cx));
         let (setting, peak) = (line("Find a setting (Ctrl+F)"), line("nits"));
         let (name, arguments) = (line("Game name"), line("Launch arguments"));
+        let value = line("Value");
         Self {
             setting,
             peak,
             name,
             arguments,
+            value,
+            grid_key: cx.new(|cx| Field::secret("SteamGridDB key", window, cx)),
             token: cx.new(|cx| Field::secret("ghp_...", window, cx)),
             note: cx.new(|cx| Field::of_lines("Codes, routes, settings to remember…", window, cx)),
         }
@@ -196,6 +239,36 @@ fn mods_of(parasol: &Parasol, games: &[Arc<Game>]) -> Vec<(Listed, Option<String
     out
 }
 
+/// The games, and what the list tells of each.
+struct Read {
+    games: Vec<Arc<Game>>,
+    named: BTreeMap<String, String>,
+    outdated: Vec<Outdated>,
+    mods: Vec<(Listed, Option<String>)>,
+    engines: BTreeMap<String, String>,
+}
+
+impl Read {
+    fn of(parasol: &Parasol, games: Vec<Game>) -> Self {
+        let games: Vec<_> = games.into_iter().map(Arc::new).collect();
+        let modded = games.iter().filter(|game| parasol.is_modded(game));
+        Self {
+            named: modded
+                .map(|game| (game.id.clone(), named(parasol, game)))
+                .collect(),
+            outdated: parasol.outdated(&games),
+            mods: mods_of(parasol, &games),
+            engines: parasol.engines(&games),
+            games,
+        }
+    }
+}
+
+/// What is installed in a game, one name after the other.
+fn named(parasol: &Parasol, game: &Game) -> String {
+    parasol.mods_in(game).join("\n").to_lowercase()
+}
+
 impl Main {
     pub fn new(parasol: Arc<Parasol>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| Field::new("Filter games...", window, cx));
@@ -217,9 +290,23 @@ impl Main {
                     main.keep_token(window, cx);
                 }
             }),
+            cx.subscribe_in(
+                &fields.grid_key,
+                window,
+                |main, _, told: &Told, window, cx| {
+                    if matches!(told, Told::Entered) {
+                        main.keep_grid_key(window, cx);
+                    }
+                },
+            ),
             cx.subscribe_in(&fields.peak, window, |main, _, told: &Told, window, cx| {
                 if matches!(told, Told::Entered) {
                     main.keep_peak(window, cx);
+                }
+            }),
+            cx.subscribe_in(&fields.value, window, |main, _, told: &Told, window, cx| {
+                if matches!(told, Told::Entered) {
+                    main.keep_variable(window, cx);
                 }
             }),
             cx.subscribe_in(&fields.name, window, |main, _, told: &Told, window, cx| {
@@ -307,15 +394,25 @@ impl Main {
             search,
             profile,
             find,
+            tag: None,
             shown: Shown::default(),
 
             list: ListState::new(0, ListAlignment::Top, px(400.)),
             shape: RefCell::default(),
+            is_folding: Cell::default(),
+            gets_art: false,
+            is_scanning: false,
+            scans_again: false,
+            is_getting_art: false,
             open: None,
             cog: None,
             limiter: 0,
             scroll: ScrollHandle::new(),
             modded: BTreeSet::new(),
+            named: BTreeMap::new(),
+            browsed: None,
+            proton: None,
+            edited: None,
             outdated: Vec::new(),
             beside: Beside::default(),
             checked: None,
@@ -325,7 +422,7 @@ impl Main {
         window.focus(&main.ground, cx);
         Theme::follow(main.parasol.desktop_colours());
         main.show_options(cx);
-        main.scan(window, cx);
+        main.show_kept(window, cx);
         main
     }
 
@@ -338,6 +435,7 @@ impl Main {
 
     /// The games as they are known now, then again with the newest lists.
     pub fn start_refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.gets_art = true;
         if !self.options.checks_less {
             self.refresh(window, cx);
         }
@@ -431,7 +529,8 @@ impl Main {
                 main.checked = Some(Instant::now());
                 main.is_fresh = true;
                 if !problems.is_empty() {
-                    let text = "Some lists could not be updated, so the last ones are used. {0}";
+                    let text = "Some lists could not be updated. Parasol is using the previous \
+                                versions of those lists. {0}";
                     main.tell(lf(text, &[&problems.join(". ")]), true);
                 }
                 main.scan(window, cx);
@@ -463,6 +562,7 @@ impl Main {
     pub fn show_section(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
         let more = [
             Section::Screenshots,
+            Section::Artwork,
             Section::Notes,
             Section::Settings,
             Section::Mods,
@@ -583,6 +683,7 @@ impl Main {
         };
         (self.cog, self.menu, self.catches) = (None, None, None);
         self.find.update(cx, |field, cx| field.set("", window, cx));
+        self.tag = None;
         cx.notify();
     }
 
@@ -610,50 +711,148 @@ impl Main {
             is_problem,
             replace: None,
             asks: None,
+            waits: None,
         });
     }
 
-    pub(crate) fn scan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Shows the games of the last scan at once: a new one takes seconds where the system has not
+    /// read the games' folders lately.
+    fn show_kept(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let parasol = self.parasol.clone();
-        let is_first = !self.scanned;
         let asked = cx.background_spawn(async move {
             // Mods still aside would be taken for removed.
-            let problems = match is_first {
-                true => parasol.recover(),
-                false => Vec::new(),
-            };
-            let games: Vec<_> = parasol.games().into_iter().map(Arc::new).collect();
-            let modded = games.iter().filter(|game| parasol.is_modded(game));
-            let modded = modded.map(|game| game.id.clone()).collect();
-            let outdated = parasol.outdated(&games);
-            let mods = mods_of(&parasol, &games);
-            let engines = parasol.engines(&games);
-            (games, modded, outdated, mods, engines, problems)
+            let problems = parasol.recover();
+            let read = Read::of(&parasol, parasol.kept_games());
+            (read, problems)
         });
         cx.spawn_in(window, async move |main, cx| {
-            let (games, modded, outdated, mods, engines, problems) = asked.await;
+            let (read, problems) = asked.await;
             let _ = main.update_in(cx, |main, window, cx| {
-                (main.games, main.modded) = (games, modded);
-                (main.outdated, main.mods) = (outdated, mods);
-                (main.engines, main.scanned) = (engines, true);
                 if !problems.is_empty() {
                     main.tell(problems.join(". "), true);
+                }
+                if !read.games.is_empty() {
+                    main.show_read(read, window, cx);
+                }
+                main.scan(window, cx);
+            });
+        })
+        .detach();
+    }
+
+    pub(crate) fn scan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if std::mem::replace(&mut self.is_scanning, true) {
+            self.scans_again = true;
+            return;
+        }
+        let parasol = self.parasol.clone();
+        // A picture of the window writes nothing (`start_refresh`).
+        let is_kept = self.gets_art;
+        let asked = cx.background_spawn(async move {
+            let read = Read::of(&parasol, parasol.games());
+            if is_kept {
+                // It is read faster the next time, and no more than that.
+                let _ = parasol.keep_games(&read.games);
+            }
+            read
+        });
+        cx.spawn_in(window, async move |main, cx| {
+            let read = asked.await;
+            let _ = main.update_in(cx, |main, window, cx| {
+                main.is_scanning = false;
+                main.show_read(read, window, cx);
+                if std::mem::take(&mut main.scans_again) {
+                    // Asked for meanwhile, by what this one may not have seen.
+                    return main.scan(window, cx);
                 }
                 if std::mem::take(&mut main.is_fresh) {
                     main.after_check(window, cx);
                 }
-                let id = main.chosen.as_ref().map(|g| g.id.clone());
-                let id = id.or_else(|| main.look.last.clone());
-                let same = main.games.iter().find(|g| Some(&g.id) == id.as_ref());
-                let game = same.or_else(|| main.games.first()).cloned();
-                match game {
-                    Some(game) => main.choose_game(game, window, cx),
-                    None => (main.chosen, main.status) = (None, None),
+                if main.gets_art {
+                    main.get_art(cx);
                 }
-                cx.notify();
             });
         })
         .detach();
+    }
+
+    fn show_read(&mut self, read: Read, window: &mut Window, cx: &mut Context<Self>) {
+        self.modded = read.named.keys().cloned().collect();
+        (self.games, self.named) = (read.games, read.named);
+        (self.outdated, self.mods) = (read.outdated, read.mods);
+        (self.engines, self.scanned) = (read.engines, true);
+        let id = self.chosen.as_ref().map(|g| g.id.clone());
+        let id = id.or_else(|| self.look.last.clone());
+        let same = self.games.iter().find(|g| Some(&g.id) == id.as_ref());
+        let game = same.or_else(|| self.games.first()).cloned();
+        match game {
+            Some(game) => self.choose_game(game, window, cx),
+            None => (self.chosen, self.status) = (None, None),
+        }
+        cx.notify();
+    }
+
+    /// Asks for the pictures of emulators and their games a few at once, and shows each few as
+    /// they come.
+    fn get_art(&mut self, cx: &mut Context<Self>) {
+        const AT_ONCE: usize = 6;
+        if std::mem::replace(&mut self.is_getting_art, true) {
+            return;
+        }
+        let parasol = self.parasol.clone();
+        let has_key = parasol.has_grid_key();
+        let games = self.games.iter();
+        let games: Vec<_> = games
+            .filter(|game| match game.kind {
+                Kind::Emulator => true,
+                _ => has_key && (game.art.cover.is_none() || game.art.hero.is_none()),
+            })
+            .cloned()
+            .collect();
+        cx.spawn(async move |main, cx| {
+            for some in games.chunks(AT_ONCE) {
+                let (parasol, some) = (parasol.clone(), some.to_vec());
+                let asked = cx.background_spawn(async move {
+                    std::thread::scope(|scope| {
+                        let parasol = &parasol;
+                        let asked: Vec<_> = some
+                            .iter()
+                            .map(|game| {
+                                scope.spawn(|| Some((game.id.clone(), parasol.find_art(game)?)))
+                            })
+                            .collect();
+                        let had = asked.into_iter().filter_map(|one| one.join().ok()?);
+                        had.collect::<Vec<_>>()
+                    })
+                });
+                let had = asked.await;
+                let is_there = main.update(cx, |main, cx| {
+                    for (id, art) in had {
+                        main.set_found_art(&id, art);
+                    }
+                    cx.notify();
+                });
+                if is_there.is_err() {
+                    return;
+                }
+            }
+            let _ = main.update(cx, |main, _| main.is_getting_art = false);
+        })
+        .detach();
+    }
+
+    fn set_found_art(&mut self, id: &str, art: Art) {
+        // It may have been read again meanwhile, or be gone.
+        let Some(game) = self.games.iter_mut().find(|game| game.id == id) else {
+            return;
+        };
+        *game = Arc::new(Game {
+            art,
+            ..(**game).clone()
+        });
+        if self.chosen.as_ref().is_some_and(|one| one.id == id) {
+            self.chosen = Some(game.clone());
+        }
     }
 
     /// What the user has done by itself once the newest versions are known.
@@ -670,7 +869,8 @@ impl Main {
         })
         .detach();
         if self.options.updates_alone && !self.outdated.is_empty() && self.busy.is_none() {
-            let (mut outdated, done) = (self.outdated.clone(), l("Automatic updates are done."));
+            let (mut outdated, done) =
+                (self.outdated.clone(), l("Automatic updates are complete."));
             self.run(
                 l("Working...").into(),
                 Then::Games,
@@ -707,11 +907,13 @@ impl Main {
                 .note
                 .update(cx, |field, cx| field.set(&note, window, cx));
             self.find.update(cx, |field, cx| field.set("", window, cx));
+            self.tag = None;
             self.scroll.set_offset(point(px(0.), px(0.)));
             self.scrolls.to_top();
             self.seek.update(cx, |field, cx| field.set("", window, cx));
             self.read_beside(game.clone(), cx);
             (self.open, self.cog, self.menu) = (None, None, None);
+            (self.proton, self.edited) = (None, None);
         }
         self.fields
             .name
@@ -787,15 +989,16 @@ impl Main {
             match end.as_deref() {
                 Some("addon" | "addon32" | "addon64") => self.work(
                     l("Working...").into(),
-                    l("The addon is added.").into(),
+                    l("The addon has been added.").into(),
                     Then::Status,
                     window,
                     cx,
                     move |parasol, game| parasol.add_addon(game, &path),
                 ),
+                Some("dll" | "asi") => self.add_dll(path, None, window, cx),
                 Some("ini" | "txt") => self.work(
                     l("Working...").into(),
-                    l("The preset is added.").into(),
+                    l("The preset has been added.").into(),
                     Then::Status,
                     window,
                     cx,
@@ -808,7 +1011,7 @@ impl Main {
                     }
                 }
                 _ => {
-                    let text = "{0} is not a game's program, an addon or a preset.";
+                    let text = "{0} is not a game executable, a DLL, an addon or a preset.";
                     self.tell(lf(text, &[&path.display()]), true);
                 }
             }
@@ -908,7 +1111,7 @@ impl Main {
 
     /// A few at once, shown as they come, for as long as their game is chosen. One that cannot
     /// be had is left out.
-    fn read_pictures(&self, urls: Vec<String>, cx: &mut Context<Self>) {
+    pub(crate) fn read_pictures(&self, urls: Vec<String>, cx: &mut Context<Self>) {
         const AT_ONCE: usize = 8;
         let (parasol, id) = (self.parasol.clone(), self.beside.id.clone());
         cx.spawn(async move |main, cx| {
@@ -998,7 +1201,7 @@ impl Main {
         .detach();
     }
 
-    fn ask<F: FnOnce(&mut Self, &mut Context<Self>) + Send + 'static>(
+    pub(crate) fn ask<F: FnOnce(&mut Self, &mut Context<Self>) + Send + 'static>(
         &self,
         game: &Arc<Game>,
         cx: &mut Context<Self>,
@@ -1046,11 +1249,13 @@ impl Main {
             return;
         };
         self.read_changes(&game, cx);
+        self.read_proton(&game, cx);
         let parasol = self.parasol.clone();
         let id = game.id.clone();
         let asked = cx.background_spawn(async move {
             let running = parasol.state_of(&game);
-            parasol.status(&game).map(|status| (status, running))
+            let status = parasol.status(&game)?;
+            Ok::<_, Error>((status, running, named(&parasol, &game)))
         });
         cx.spawn_in(window, async move |main, cx| {
             let status = asked.await;
@@ -1058,8 +1263,9 @@ impl Main {
                 // Another game may have been chosen meanwhile.
                 if main.chosen.as_ref().is_some_and(|g| g.id == id) {
                     match status {
-                        Ok((status, running)) => {
+                        Ok((status, running, named)) => {
                             main.running = running;
+                            main.named.insert(id.clone(), named);
                             let arguments = status.arguments.clone().unwrap_or_default();
                             main.fields
                                 .arguments
@@ -1104,9 +1310,9 @@ impl Main {
         clippy::too_many_arguments,
         reason = "each is one thing the window says or does"
     )]
-    fn work_replacing(
+    pub(crate) fn work_replacing(
         &mut self,
-        component: Option<Component>,
+        offer: Option<Offer>,
         doing: String,
         done: String,
         then: Then,
@@ -1117,7 +1323,7 @@ impl Main {
         let Some(game) = self.chosen.clone().filter(|_| self.busy.is_none()) else {
             return;
         };
-        self.run_replacing(component, doing, then, window, cx, move |parasol| {
+        self.run_replacing(offer, doing, then, window, cx, move |parasol| {
             work(parasol, &game).map(|()| done)
         });
     }
@@ -1138,7 +1344,7 @@ impl Main {
 
     fn run_replacing(
         &mut self,
-        component: Option<Component>,
+        offer: Option<Offer>,
         doing: String,
         then: Then,
         window: &mut Window,
@@ -1156,10 +1362,19 @@ impl Main {
                     Ok(done) if done.is_empty() => {}
                     Ok(done) => main.tell(done, false),
                     Err(problem) => {
-                        let occupied = matches!(problem, Error::Occupied(_));
                         main.tell(problem.to_string(), true);
                         if let Some(notice) = &mut main.notice {
-                            notice.replace = component.filter(|_| occupied);
+                            match (problem, offer) {
+                                (
+                                    Error::Occupied(_),
+                                    Some(offer @ (Offer::Replace(_) | Offer::ReplaceNative(_))),
+                                ) => notice.replace = Some(offer),
+                                (Error::SteamOpen, Some(Offer::CloseSteam(waits))) => {
+                                    // It is asked, and nothing went wrong.
+                                    (notice.waits, notice.is_problem) = (Some(waits), false);
+                                }
+                                _ => {}
+                            }
                         }
                     }
                 }
@@ -1201,13 +1416,49 @@ impl Main {
         }
         let name = component.name().to_string();
         self.work_replacing(
-            Some(component.clone()),
+            Some(Offer::Replace(component.clone())),
             lf("Installing {0}…", &[&name]),
             lf("{0} is installed", &[&name]),
             Then::Status,
             window,
             cx,
             move |parasol, game| parasol.install(game, &component, replace),
+        );
+    }
+
+    /// Sets the launch options of the chosen game; asks first where Steam is open.
+    pub(crate) fn set_launch(
+        &mut self,
+        waits: Waits,
+        closes_steam: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let launcher = self.chosen.as_ref().map_or("", |game| game.launcher_name());
+        let done = match waits {
+            Waits::Launch => lf("Launch options for {0} are set.", &[&launcher]),
+            Waits::Native(true) => l("Native ReShade is on for this game.").into(),
+            Waits::Native(false) => l("Native ReShade is off for this game.").into(),
+        };
+        let doing = match closes_steam {
+            true => l("Restarting Steam…"),
+            false => l("Working..."),
+        };
+        let work = move |parasol: &Parasol, game: &Game| match waits {
+            Waits::Launch => parasol.apply_launch(game),
+            Waits::Native(on) => parasol.set_native(game, on),
+        };
+        self.work_replacing(
+            Some(Offer::CloseSteam(waits)),
+            doing.into(),
+            done,
+            Then::Status,
+            window,
+            cx,
+            move |parasol, game| match closes_steam {
+                true => parasol.with_steam_closed(game, |parasol| work(parasol, game)),
+                false => work(parasol, game),
+            },
         );
     }
 
@@ -1335,7 +1586,7 @@ impl Main {
         let (Some(update), Some(image)) = (self.update.clone(), update::image()) else {
             return;
         };
-        self.begin(l("Downloading the new Parasol…"), cx);
+        self.begin(l("Downloading the new version of Parasol…"), cx);
         let asked = cx.background_spawn(async move { update::install(&update, &image) });
         cx.spawn(async move |main, cx| {
             let result = asked.await;
@@ -1345,7 +1596,7 @@ impl Main {
                     Ok(()) => {
                         main.update = None;
                         main.tell(
-                            l("Parasol is updated. Restart it to use the new one."),
+                            l("Parasol has been updated. Restart it to use the new version."),
                             false,
                         );
                     }
@@ -1361,11 +1612,15 @@ impl Main {
         let (text, ground, ink) = match (&self.busy, &self.notice) {
             (Some(busy), _) => (busy.clone(), t.action.ground, t.action.ink),
             (None, Some(notice)) if notice.is_problem => (notice.text.clone(), t.bad_ground, t.bad),
+            (None, Some(notice)) if notice.waits.is_some() => {
+                (notice.text.clone(), t.action.ground, t.ink)
+            }
             (None, Some(notice)) => (notice.text.clone(), t.card_hover, t.good),
             (None, None) => return None,
         };
         let replace = self.notice.as_ref().and_then(|n| n.replace.clone());
         let asks = self.notice.as_ref().and_then(|n| n.asks.clone());
+        let waits = self.notice.as_ref().and_then(|n| n.waits);
         let can_close = self.busy.is_none();
         Some(
             div()
@@ -1379,11 +1634,15 @@ impl Main {
                 .text_color(ink)
                 .text_size(px(13.))
                 .child(div().flex_1().min_w_0().line_clamp(2).child(text))
-                .when_some(replace, |d, component| {
+                .when_some(replace, |d, offer| {
                     d.child(
                         Button::new("replace", l("Back up and install")).on_click(cx.listener(
-                            move |main, _, window, cx| {
-                                main.install(component.clone(), true, window, cx)
+                            move |main, _, window, cx| match offer.clone() {
+                                Offer::Replace(one) => main.install(one, true, window, cx),
+                                Offer::ReplaceNative(version) => {
+                                    main.choose_native(version, true, window, cx);
+                                }
+                                Offer::CloseSteam(_) => {}
                             },
                         )),
                     )
@@ -1394,6 +1653,15 @@ impl Main {
                             main.know_guard(component.clone(), window, cx);
                         },
                     )))
+                })
+                .when_some(waits, |d, waits| {
+                    d.child(
+                        Button::new("close-steam", l("Close Steam and apply"))
+                            .primary()
+                            .on_click(cx.listener(move |main, _, window, cx| {
+                                main.set_launch(waits, true, window, cx);
+                            })),
+                    )
                 })
                 .when(can_close, |d| {
                     d.child(
@@ -1599,7 +1867,7 @@ mod tests {
         window
             .update(cx, |main, window, cx| {
                 assert_eq!(main.chosen.as_ref().unwrap().kind, Kind::Windows);
-                assert_eq!(main.status.as_ref().unwrap().parts.len(), 3);
+                assert_eq!(main.status.as_ref().unwrap().parts.len(), 5);
                 main.change(window, cx, |c| c.kind = Some(Kind::Native));
                 assert!(main.busy.is_some());
             })
@@ -1635,7 +1903,12 @@ mod tests {
                 })
                 .unwrap();
             cx.run_until_parked();
-            for (component, _) in [(Component::ReShade, 0), (Component::RenoDx, 0)] {
+            for component in [
+                Component::ReShade,
+                Component::RenoDx,
+                Component::OptiScaler,
+                Component::Dxvk,
+            ] {
                 for cog in [Cog::Info, Cog::Settings] {
                     window
                         .update(cx, |main, window, cx| {
@@ -1765,6 +2038,106 @@ mod tests {
     }
 
     #[gpui::test]
+    fn the_games_with_an_hdr_mod_are_told_apart_by_whose_it_is(cx: &mut TestAppContext) {
+        let home = tempfile::tempdir().unwrap();
+        let window = window(cx, home.path());
+        let main = window.root(cx).unwrap();
+        let mut cx = gpui::VisualTestContext::from_window(window.into(), cx);
+        cx.simulate_resize(gpui::size(px(1440.), px(1000.)));
+        main.update(&mut cx, |main, cx| {
+            main.look.layout = Layout::Tabs;
+            let id = main.chosen.as_ref().map(|game| game.id.clone());
+            let mod_ = Listed {
+                game: "My Game".into(),
+                by: "Luma",
+                author: None,
+                in_progress: false,
+                page: None,
+            };
+            main.mods = vec![(mod_, id)];
+            cx.notify();
+        });
+        let click = |cx: &mut gpui::VisualTestContext, name: &str| {
+            crate::widgets::PLACES.take();
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+            let at = crate::widgets::PLACES.take()[name].center();
+            cx.simulate_click(at, gpui::Modifiers::none());
+            cx.run_until_parked();
+            main.update(cx, |main, cx| main.listed(cx).len())
+        };
+        assert_eq!(click(&mut cx, "RenoDX"), 0);
+        assert_eq!(click(&mut cx, "Luma HDR"), 1, "either will do");
+        assert_eq!(click(&mut cx, "RenoDX"), 1);
+        assert!(click(&mut cx, "Luma HDR") > 1);
+        assert!(main.read_with(&cx, |main, _| main.fits.is_empty()));
+    }
+
+    #[gpui::test]
+    fn the_games_of_an_emulator_are_shown_under_it(cx: &mut TestAppContext) {
+        let home = tempfile::tempdir().unwrap();
+        let put = |at: &str, text: &str| {
+            let at = home.path().join(at);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        };
+        put("Applications/RPCS3-1.AppImage", "");
+        put("roms/Tekken 6 (USA).iso", "");
+        put("roms/Souls.iso", "");
+        let roms = home.path().join("roms").display().to_string();
+        let list = format!("A1: {roms}/Tekken 6 (USA).iso\nB2: {roms}/Souls.iso\n");
+        put(".config/rpcs3/games.yml", &list);
+        let window = window(cx, home.path());
+        let main = window.root(cx).unwrap();
+        let mut cx = gpui::VisualTestContext::from_window(window.into(), cx);
+        for layout in [Layout::Spotlight, Layout::Tabs] {
+            main.update_in(&mut cx, |main, window, cx| {
+                main.keep_look(cx, |look| {
+                    (look.order, look.layout) = (Order::Name, layout);
+                    look.unfolded.clear();
+                });
+                // Another RPCS3 may be installed where this runs, and then has them.
+                let mut games = main.games.iter();
+                let id = games.find_map(|game| game.emulator()).unwrap();
+                let runs = main.games.iter().find(|game| game.id == id).unwrap();
+                main.pick_game(runs.clone(), window, cx);
+            });
+            let shown = |cx: &mut gpui::VisualTestContext| -> Vec<String> {
+                cx.run_until_parked();
+                let games = main.update(cx, |main, cx| main.in_order(cx));
+                let games = games.iter().filter(|game| game.kind_name() != "Emulator");
+                games.map(|game| game.name.clone()).collect()
+            };
+            assert_eq!(shown(&mut cx), ["My Game"], "{layout:?}");
+            let id = main.read_with(&cx, |main, _| main.chosen.as_ref().unwrap().id.clone());
+            main.update(&mut cx, |main, cx| main.fold(&id, cx));
+            let all = ["My Game", "Souls", "Tekken 6"];
+            assert_eq!(shown(&mut cx), all, "{layout:?}");
+            main.update(&mut cx, |main, cx| main.fold(&id, cx));
+            // Put away, they are still found.
+            main.update_in(&mut cx, |main, window, cx| {
+                main.search
+                    .update(cx, |field, cx| field.set("tek", window, cx));
+            });
+            assert_eq!(shown(&mut cx), ["Tekken 6"], "{layout:?}");
+            main.update_in(&mut cx, |main, window, cx| {
+                main.search
+                    .update(cx, |field, cx| field.set("", window, cx));
+            });
+        }
+        cx.simulate_keystrokes("right down");
+        cx.run_until_parked();
+        let chosen = main.read_with(&cx, |main, _| main.chosen.clone()).unwrap();
+        assert_eq!(
+            (chosen.name.as_str(), chosen.source()),
+            ("Souls", "PlayStation 3")
+        );
+        cx.simulate_keystrokes("up left");
+        let folded = main.read_with(&cx, |main, _| main.look.unfolded.is_empty());
+        assert!(folded);
+    }
+
+    #[gpui::test]
     fn the_keys_go_through_games_and_sections_in_both_layouts(cx: &mut TestAppContext) {
         let home = tempfile::tempdir().unwrap();
         let window = window(cx, home.path());
@@ -1804,8 +2177,8 @@ mod tests {
             cx.simulate_keystrokes("ctrl-tab");
             let shown = main.read_with(&cx, |main, _| (main.open, main.tab));
             match layout {
-                Layout::Spotlight => assert_eq!(shown.0, Some(Section::Dlss)),
-                Layout::Tabs => assert_eq!(shown, (None, Section::Dlss)),
+                Layout::Spotlight => assert_eq!(shown.0, Some(Section::Proton)),
+                Layout::Tabs => assert_eq!(shown, (None, Section::Proton)),
             }
             // What is typed in is not walked through.
             cx.simulate_keystrokes("escape ctrl-f up right left");
@@ -1874,6 +2247,99 @@ mod tests {
             main.games.iter().any(|game| game.name == "Other Game")
         });
         assert!(has.unwrap());
+    }
+
+    #[gpui::test]
+    fn the_last_scan_is_shown_until_the_next_is_done(cx: &mut TestAppContext) {
+        let home = tempfile::tempdir().unwrap();
+        let first = window(cx, home.path());
+        let games = first
+            .read_with(cx, |main, _| {
+                // Nothing is written by a window that only draws itself.
+                assert!(main.parasol.kept_games().is_empty());
+                main.parasol.keep_games(&main.games).unwrap();
+                main.games.clone()
+            })
+            .unwrap();
+        // It is taken out behind Parasol's back, which only a scan can tell.
+        let parasol = Parasol::new(Dirs::under(home.path())).unwrap();
+        let mine = games.iter().find(|game| game.name == "My Game").unwrap();
+        parasol.forget(mine).unwrap();
+        cx.update(crate::install);
+        let parasol = Arc::new(parasol);
+        let again = cx.add_window(|window, cx| Main::new(parasol, window, cx));
+        let mut counts = Vec::new();
+        while cx.executor().tick() {
+            let number = again.read_with(cx, |main, _| main.games.len()).unwrap();
+            if counts.last() != Some(&number) {
+                counts.push(number);
+            }
+        }
+        assert_eq!(counts, [0, games.len(), games.len() - 1]);
+    }
+
+    #[gpui::test]
+    fn a_game_is_found_by_the_dll_dropped_into_it(cx: &mut TestAppContext) {
+        let home = tempfile::tempdir().unwrap();
+        let window = window(cx, home.path());
+        window
+            .update(cx, |main, window, cx| {
+                main.change(window, cx, |c| c.kind = Some(Kind::Windows));
+            })
+            .unwrap();
+        cx.run_until_parked();
+        let dll = home.path().join("Wonder.dll");
+        std::fs::write(&dll, "not one").unwrap();
+        window
+            .update(cx, |main, window, cx| main.drop_files(&[dll], window, cx))
+            .unwrap();
+        cx.run_until_parked();
+        window
+            .update(cx, |main, window, cx| {
+                // It is refused as what it is, not taken for an unknown file.
+                assert!(main.notice.as_ref().unwrap().is_problem);
+                assert!(!main.notice.as_ref().unwrap().text.contains("a preset"));
+                let id = main.chosen.as_ref().unwrap().id.clone();
+                main.named.insert(id, "reshade\nwonder.dll".into());
+                for (text, number) in [("wonder", 1), ("wo", 0), ("nothing", 0)] {
+                    main.search
+                        .update(cx, |field, cx| field.set(text, window, cx));
+                    assert_eq!(main.listed(cx).len(), number, "{text}");
+                }
+            })
+            .unwrap();
+    }
+
+    #[gpui::test]
+    fn pictures_to_choose_from_ask_for_a_key_first(cx: &mut TestAppContext) {
+        use parasol_core::sources::grids::{Grid, Shape};
+        let home = tempfile::tempdir().unwrap();
+        let window = window(cx, home.path());
+        window
+            .update(cx, |main, window, cx| {
+                let game = main.chosen.clone().unwrap();
+                main.browse(game, Shape::Cover, window, cx);
+                assert_eq!(main.open, Some(Section::Artwork));
+            })
+            .unwrap();
+        cx.run_until_parked();
+        std::fs::write(home.path().join(".config/parasol/steamgriddb-key"), "k").unwrap();
+        window
+            .update(cx, |main, _, cx| {
+                assert!(main.parasol.has_grid_key());
+                let one = Grid {
+                    url: "https://cdn2.steamgriddb.com/a.png".into(),
+                    thumb: "https://cdn2.steamgriddb.com/b.png".into(),
+                    author: Default::default(),
+                };
+                main.browsed = Some(Browsed {
+                    shape: Shape::Banner,
+                    found: Some(vec![one]),
+                });
+                cx.notify();
+            })
+            .unwrap();
+        cx.run_until_parked();
     }
 
     #[gpui::test]
@@ -2072,7 +2538,7 @@ mod tests {
         window
             .update(cx, |main, window, cx| {
                 main.work_replacing(
-                    Some(Component::ReShade),
+                    Some(Offer::Replace(Component::ReShade)),
                     "Installing…".into(),
                     "Done".into(),
                     Then::Status,
@@ -2087,7 +2553,7 @@ mod tests {
             .update(cx, |main, _, _| {
                 let notice = main.notice.as_ref().unwrap();
                 assert!(notice.is_problem && notice.text.contains("dxgi.dll"));
-                assert_eq!(notice.replace, Some(Component::ReShade));
+                assert_eq!(notice.replace, Some(Offer::Replace(Component::ReShade)));
             })
             .unwrap();
     }

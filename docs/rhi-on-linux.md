@@ -25,6 +25,14 @@ The 94 are nearly all records and interfaces. `ManifestService`, `AuxInstallServ
 | DOF Fix | the releases of `RankFTW/rhi-repo` tagged `ue-dof-fix-` | when shown or installed |
 | DLSS Fix, DevKit | RenoDX's snapshot release | when installed |
 | Native add-ons | `crates/core/assets/lists/native-addons.json` | at each start |
+| ReShade nightly | `nightly.link`, from the builds of `crosire/reshade` | when installed |
+| Older ReShades, and the games that need one | RHI's manifest | at each start |
+| OptiScaler nightly | the newest release of `optiscaler/OptiScaler-nightly` | at each start once a game uses it |
+| OptiScaler presets | RHI's `optiscaler_presets.json` | at each start |
+| DLSS Enabler | the releases of `RankFTW/rhi-repo` tagged `DLSS-Enabler-` | when a preset needs it |
+| DXVK HDR, ASI Loader | their latest releases | at each start once installed |
+| Variables of a Proton | the README of its release, from the repository ProtonPlus noted or its version tells; CachyOS' branch for its own | when a game is shown, once a release |
+| Valve Anti-Cheat | Steam's own `appinfo` files | at each scan |
 | Luma mods | the names in its latest release; dgVoodoo's address from RHI's manifest | at each start |
 
 Every list has a copy in Parasol or on disk, which is used when a download fails or no longer reads. RHI's shader packs are the one list in its source: `tools/rhi_packs.py` fails when that changes form, and the last good list stays.
@@ -34,6 +42,14 @@ To add a native add-on, put it in `native-addons.json` with either `file`, its p
 ## Links to shader packs
 
 ReShade does not enter linked folders when it searches one (`recursive_directory_iterator` without `follow_directory_symlink`), but follows a link that a search path goes through. So a game has one link for each pack, `reshade-shaders/Packs/<pack>`, and a search path for each in `ReShade.ini`. Checked on 2026-12-30 with ReShade 6.9.1 under Wine 11.23 with DXVK, and with the native ReShade 6.8.0-beta.3.
+
+## Lilium's DXVK with ReShade
+
+RHI loads ReShade as a Vulkan layer there. Under Wine DXVK opens Wine's Vulkan driver itself, so no layer is seen. ReShade can hand on to another DLL instead: `[PROXY] EnableProxyLibrary=1`, `ProxyLibrary=dxvk_dxgi.dll`, with ReShade as `dxgi.dll` and Lilium's `d3d11.dll` beside it. DirectX 9 has the same with `d3d9.dll` and `dxvk_d3d9.dll`. Checked on 2026-12-30 with ReShade 6.9.1 and DXVK v3.2.1-HDR-mod-v0.3.4 under Wine 11.23, in test programs: both had ReShade and an scRGB swapchain. DirectX 8 and 10 use the same files and were not tried.
+
+## DLSS settings
+
+RHI writes them to NVIDIA's driver profile, which Linux does not have. DXVK-NVAPI takes the same settings from `DXVK_NVAPI_DRS_*` variables. Games that have DLSS through Streamline follow them only with `SL_DLSS_OVERRIDE` on, which needs DXVK-NVAPI 0.9.3 or later. The names were checked against its documentation, not in a game.
 
 ## ReShade in Vulkan games run through Proton
 

@@ -25,7 +25,7 @@ pub fn roots(dirs: &Dirs) -> Vec<(PathBuf, Sandbox)> {
         .collect()
 }
 
-fn libraries(root: &Path) -> Vec<PathBuf> {
+pub(super) fn libraries(root: &Path) -> Vec<PathBuf> {
     let listed = ["steamapps/libraryfolders.vdf", "config/libraryfolders.vdf"]
         .iter()
         .find_map(|at| std::fs::read_to_string(root.join(at)).ok())
@@ -91,6 +91,7 @@ pub fn games(root: &Path, sandbox: &Sandbox) -> Library {
                 executable: None,
                 kind: None,
                 prefix: Some(prefix),
+                rom: None,
             });
         }
     }
@@ -104,21 +105,34 @@ fn manifest(text: &str) -> Option<(String, String, String)> {
     Some((get("appid")?, get("name")?, get("installdir")?))
 }
 
-fn set_to_proton(root: &Path) -> BTreeSet<String> {
+/// The tools Steam runs games with, by app; `0` is that of every other.
+fn tools(root: &Path) -> Vec<(String, String)> {
     let steam = ["InstallConfigStore", "Software", "Valve", "Steam"];
     std::fs::read_to_string(root.join("config/config.vdf"))
         .ok()
         .and_then(|text| vdf::parse(&text).ok())
         .and_then(|root| {
             let apps = root.at(&steam)?.child("CompatToolMapping")?;
-            let set = apps.children.iter().filter(|app| {
-                // The Linux runtimes are listed here too, and run native games.
-                app.text("name")
-                    .is_some_and(|tool| !tool.is_empty() && !tool.starts_with("steamlinuxruntime"))
+            let set = apps.children.iter().filter_map(|app| {
+                let tool = app.text("name").filter(|tool| !tool.is_empty())?;
+                Some((app.key.clone(), tool.to_string()))
             });
-            Some(set.map(|app| app.key.clone()).collect())
+            Some(set.collect())
         })
         .unwrap_or_default()
+}
+
+pub(super) fn tool_of(root: &Path, app: &str) -> Option<String> {
+    let tools = tools(root);
+    let of = |app: &str| tools.iter().find(|(one, _)| one == app);
+    of(app).or_else(|| of("0")).map(|(_, tool)| tool.clone())
+}
+
+fn set_to_proton(root: &Path) -> BTreeSet<String> {
+    let tools = tools(root).into_iter();
+    // The Linux runtimes are listed here too, and run native games.
+    let set = tools.filter(|(_, tool)| !tool.starts_with("steamlinuxruntime"));
+    set.map(|(app, _)| app).collect()
 }
 
 const APPS: [&str; 5] = ["UserLocalConfigStore", "Software", "Valve", "Steam", "apps"];
@@ -234,13 +248,99 @@ pub fn running() -> bool {
     process::named("steam")
 }
 
+/// What closing Steam for a moment takes, apart from the real one for a test.
+trait Client {
+    fn is_open(&self) -> bool;
+    /// A game it started runs, and would be closed with it.
+    fn is_playing(&self) -> bool;
+    fn ask(&self, to: Ask) -> Result<()>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ask {
+    Close,
+    Open,
+}
+
+struct Real<'a>(&'a Sandbox);
+
+impl Client for Real<'_> {
+    fn is_open(&self) -> bool {
+        running()
+    }
+
+    fn is_playing(&self) -> bool {
+        // Each game runs under one of these: `reaper SteamLaunch AppId=… -- …`.
+        process::named_with("reaper", "SteamLaunch")
+    }
+
+    fn ask(&self, to: Ask) -> Result<()> {
+        use std::os::unix::process::CommandExt;
+        let words: &[&str] = match self.0 {
+            Sandbox::None => &["steam"],
+            Sandbox::Flatpak(id) => &["flatpak", "run", id],
+            Sandbox::Snap => &["snap", "run", "steam"],
+        };
+        let mut command = std::process::Command::new(words[0]);
+        command.args(&words[1..]);
+        if to == Ask::Close {
+            command.arg("-shutdown");
+        }
+        // Parasol's own AppImage sets these.
+        for name in ["APPIMAGE", "APPDIR", "ARGV0", "OWD"] {
+            command.env_remove(name);
+        }
+        // Steam goes on when Parasol is stopped from a terminal.
+        let started = command.process_group(0).spawn();
+        let mut child = started.map_err(|e| Error::file(Path::new(words[0]), e))?;
+        std::thread::spawn(move || child.wait());
+        Ok(())
+    }
+}
+
+/// Does `work` with Steam closed, and opens it again if it was open.
+pub fn while_closed(sandbox: &Sandbox, work: impl FnOnce() -> Result<()>) -> Result<()> {
+    // It may sync a game's saves first.
+    while_closed_in(&Real(sandbox), Duration::from_secs(60), work)
+}
+
+fn while_closed_in(
+    steam: &impl Client,
+    patience: Duration,
+    work: impl FnOnce() -> Result<()>,
+) -> Result<()> {
+    const LOOK: Duration = Duration::from_millis(250);
+    if !steam.is_open() {
+        return work();
+    }
+    if steam.is_playing() {
+        return Err(Error::refused(
+            "Closing Steam would also close a running game. Close the game first",
+        ));
+    }
+    steam.ask(Ask::Close)?;
+    let asked = std::time::Instant::now();
+    let mut gone = 0;
+    // Its own script may start it once more for an update.
+    while gone < 3 {
+        if asked.elapsed() > patience {
+            return Err(Error::refused(
+                "Steam is still open, so nothing changed. Close Steam manually and try again",
+            ));
+        }
+        std::thread::sleep(LOOK.min(patience / 10));
+        gone = if steam.is_open() { 0 } else { gone + 1 };
+    }
+    let done = work();
+    let opened = steam.ask(Ask::Open);
+    done.and(opened)
+}
+
 /// Steam keeps its settings in memory and writes them over the file when it closes, so it must
 /// not run. The file as it was is kept beside it.
 pub fn set_launch_options(root: &Path, app: &str, options: &str) -> Result<()> {
     if running() {
-        return Err(Error::refused(
-            "Close Steam first: it would write its own launch options over these",
-        ));
+        return Err(Error::SteamOpen);
     }
     let path = local_config(root)?;
     let text = files::read_text(&path)?;
@@ -255,7 +355,7 @@ pub fn set_launch_options(root: &Path, app: &str, options: &str) -> Result<()> {
 fn with_options(text: &str, app: &str, options: &str) -> Result<String> {
     let config = vdf::parse(text)?;
     let apps = config.at(&APPS).ok_or_else(|| {
-        Error::refused("Steam's settings hold no games yet; set the launch options in Steam")
+        Error::refused("Steam settings do not list any games yet. Set the launch options in Steam")
     })?;
     let value = vdf::quoted(options);
     let known = apps.child(app);
@@ -309,6 +409,60 @@ pub(crate) mod tests {
             assert_eq!(apps.child("20").unwrap().text("Playtime"), Some("7"));
         }
         assert_eq!(with_options(CONFIG, "20", "").unwrap(), CONFIG);
+    }
+
+    /// A Steam that is closed once it was asked for this long.
+    struct Made {
+        open: std::cell::Cell<bool>,
+        plays: bool,
+        obeys: bool,
+        asked: std::cell::RefCell<Vec<Ask>>,
+    }
+
+    impl Client for Made {
+        fn is_open(&self) -> bool {
+            self.open.get()
+        }
+        fn is_playing(&self) -> bool {
+            self.plays
+        }
+        fn ask(&self, to: Ask) -> Result<()> {
+            self.asked.borrow_mut().push(to);
+            if self.obeys {
+                self.open.set(to == Ask::Open);
+            }
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn steam_is_closed_for_the_work_and_opened_again() {
+        let run = |open, plays, obeys, fails: bool| {
+            let steam = Made {
+                open: std::cell::Cell::new(open),
+                plays,
+                obeys,
+                asked: Default::default(),
+            };
+            let mut worked = false;
+            let done = while_closed_in(&steam, Duration::from_millis(100), || {
+                assert!(!steam.is_open());
+                worked = true;
+                match fails {
+                    true => Err(Error::refused("no")),
+                    false => Ok(()),
+                }
+            });
+            (done.is_ok(), worked, steam.asked.take())
+        };
+        let both = vec![Ask::Close, Ask::Open];
+        assert_eq!(run(true, false, true, false), (true, true, both.clone()));
+        // It comes back whatever became of the work.
+        assert_eq!(run(true, false, true, true), (false, true, both));
+        assert_eq!(run(false, false, true, false), (true, true, vec![]));
+        assert_eq!(run(true, true, true, false), (false, false, vec![]));
+        let stays = run(true, false, false, false);
+        assert_eq!(stays, (false, false, vec![Ask::Close]));
     }
 
     #[test]

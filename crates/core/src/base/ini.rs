@@ -52,7 +52,7 @@ impl Listed for Ini {
             }
         }
         match sections.is_empty() {
-            true => Err(super::error::Error::format("the list has no entries")),
+            true => Err(super::error::Error::format("the list is empty")),
             false => Ok(Self(sections)),
         }
     }

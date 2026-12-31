@@ -4,7 +4,7 @@ use crate::lang::{l, lf};
 use crate::mods::{component, foot};
 use crate::page::row;
 use crate::theme::Theme;
-use crate::view::{Main, Then};
+use crate::view::{Main, Then, Waits};
 use crate::widgets::{Button, Switch, card, code, dim, pill};
 use gpui::{Context, Div, ParentElement, Styled, Window, div, prelude::FluentBuilder, px};
 use parasol_core::games::Game;
@@ -20,7 +20,10 @@ impl Main {
         cx: &mut Context<Self>,
     ) -> Vec<Div> {
         let Some(runtime) = &status.native else {
-            return vec![card(t).child(dim(t, l("The native ReShade is for Linux only.")))];
+            return vec![card(t).child(dim(
+                t,
+                l("The native version of ReShade runs only on Linux."),
+            ))];
         };
         let idle = self.busy.is_none();
         let latest = self.parasol.native_latest();
@@ -39,8 +42,12 @@ impl Main {
                 None => (Some(good(now.clone())), None, None),
             },
             native::Status::Theirs(at) => {
-                let state = lf("Installed by you, and left as it is: {0}", &[&at.display()]);
-                (Some(good(l("Yours").into())), Some(state), None)
+                let state = lf(
+                    "Parasol did not install this native Linux version of ReShade and will leave \
+                     it unchanged: {0}",
+                    &[&at.display()],
+                );
+                (Some(good(l("In use").into())), Some(state), None)
             }
         };
         let is_old = matches!(runtime, native::Status::Installed(_));
@@ -51,7 +58,7 @@ impl Main {
         let install = cx.listener(|main, _, window, cx| {
             main.work(
                 lf("Installing {0}…", &[&"ReShade"]),
-                l("The native ReShade is installed.").into(),
+                l("The native version of ReShade is installed.").into(),
                 Then::Status,
                 window,
                 cx,
@@ -61,7 +68,11 @@ impl Main {
         let remove = cx.listener(|main, _, window, cx| {
             main.work(
                 lf("Uninstalling {0}…", &[&"ReShade"]),
-                l("The native ReShade is removed for every game. Presets were kept.").into(),
+                l(
+                    "Parasol removed the native version of ReShade for all games and kept the \
+                   presets.",
+                )
+                .into(),
                 Then::Status,
                 window,
                 cx,
@@ -81,13 +92,13 @@ impl Main {
                 };
                 let about = match on {
                     true => lf(
-                        "{0} has to be closed for the switch. To turn it off while {0} runs, set \
-                         this in the game's settings there:",
+                        "Close {0} to use this switch. To turn it off while {0} is running, add \
+                         this to the game launch options in the launcher:",
                         &[&launcher],
                     ),
                     false => lf(
-                        "{0} has to be closed for the switch. To turn it on while {0} runs, set \
-                         this in the game's settings there:",
+                        "Close {0} to use this switch. To turn it on while {0} is running, add \
+                         this to the game launch options in the launcher:",
                         &[&launcher],
                     ),
                 };
@@ -103,12 +114,12 @@ impl Main {
                     ))
             });
         let state_here = match (on, status.has_loaded) {
-            (true, true) => l("On. Its log shows it has loaded here before"),
+            (true, true) => l("On. The log shows it has loaded in this game before"),
             (true, false) => l("On, and will load the next time the game starts"),
             (false, _) => l("Off. Turn it on to use shaders and add-ons here"),
         };
         let shared = lf(
-            "The native Linux ReShade, one for all games from {0}",
+            "One native Linux installation of ReShade for all games from {0}",
             &[&game.sandbox.name()],
         );
         let here = component(t, l("This game"), "ReShade", None, state_here).child(
@@ -156,22 +167,15 @@ impl Main {
         if switches {
             out.insert(0, here);
         }
+        if !status.reshades.is_empty() {
+            out.push(self.native_versions(t, status, cx));
+        }
         out.extend(to_paste);
         out
     }
 
     pub(crate) fn switch_native(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.work(
-            l("Working...").into(),
-            match on {
-                true => l("The native ReShade is on for this game.").into(),
-                false => l("The native ReShade is off for this game.").into(),
-            },
-            Then::Status,
-            window,
-            cx,
-            move |parasol, game| parasol.set_native(game, on),
-        );
+        self.set_launch(Waits::Native(on), false, window, cx);
     }
 
     pub(crate) fn profile_card(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
@@ -180,8 +184,8 @@ impl Main {
             .child(dim(
                 t,
                 l(
-                    "Games with the same profile share their shaders, addons and preset. Leave it \
-                   empty for this game's own.",
+                    "Games with the same profile share shaders, addons and a preset. Leave this \
+                     blank to use a separate profile for this game.",
                 ),
             ))
             .child(

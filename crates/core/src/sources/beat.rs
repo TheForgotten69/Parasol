@@ -22,7 +22,7 @@ pub struct Beat {
 
 fn list(cache: &Path) -> Result<Value> {
     serde_json::from_str(&web::answer(cache, LIST, FRESH)?)
-        .map_err(|e| Error::format(format!("RHI's times to beat: {e}")))
+        .map_err(|e| Error::format(format!("Times to beat from RHI: {e}")))
 }
 
 pub fn of(cache: &Path, name: &str, app: Option<&str>) -> Result<Option<Beat>> {

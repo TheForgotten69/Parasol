@@ -1,18 +1,22 @@
 //! The pictures launchers keep of their games, read where they are.
 
-use super::{Game, Launcher};
+use super::{Game, Kind, Launcher, others};
 use crate::base::dirs::Dirs;
 use crate::base::files;
+use crate::sources::covers;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Art {
     /// Upright, as on a shelf.
     pub cover: Option<PathBuf>,
     /// Wide, without the game's name.
     pub hero: Option<PathBuf>,
+    /// Square, of an emulator, which has no cover.
+    pub icon: Option<PathBuf>,
 }
 
 /// What must be read once for all games.
@@ -20,6 +24,10 @@ pub struct Pictures {
     /// By the store's own name for a game.
     heroic: BTreeMap<String, Art>,
     lutris: Vec<PathBuf>,
+    /// By a game's id.
+    others: BTreeMap<String, Art>,
+    /// Of Parasol, for those it downloads.
+    cache: PathBuf,
 }
 
 impl Pictures {
@@ -33,6 +41,11 @@ impl Pictures {
             heroic.extend(read_heroic(&config));
         }
         Self {
+            cache: dirs.cache.clone(),
+            others: others::games(dirs)
+                .into_iter()
+                .map(|(game, art)| (game.id, art))
+                .collect(),
             heroic,
             lutris: vec![
                 dirs.user_data.join("lutris"),
@@ -42,6 +55,9 @@ impl Pictures {
     }
 
     pub fn of(&self, game: &Game) -> Art {
+        if game.kind == Kind::Emulator {
+            return covers::kept(&self.cache, game);
+        }
         let last = game.id.rsplit(':').next().unwrap_or_default();
         match &game.launcher {
             Launcher::Steam { root, app } => of_steam(root, app),
@@ -54,8 +70,10 @@ impl Pictures {
                 Art {
                     cover: of("coverart"),
                     hero: of("banners"),
+                    icon: None,
                 }
             }
+            Launcher::Other { .. } => self.others.get(&game.id).cloned().unwrap_or_default(),
             Launcher::Own(_) => Art::default(),
         }
     }
@@ -90,6 +108,7 @@ fn of_steam(root: &Path, app: &str) -> Art {
     Art {
         cover: set("p").or_else(|| own(&["library_600x900.jpg", "library_capsule.jpg"])),
         hero: set("_hero").or_else(|| own(&["library_hero.jpg"])),
+        icon: None,
     }
 }
 
@@ -120,6 +139,7 @@ fn read_heroic(config: &Path) -> BTreeMap<String, Art> {
             let art = Art {
                 cover: kept("art_square"),
                 hero: kept("art_background").or_else(|| kept("art_cover")),
+                icon: None,
             };
             if art != Art::default() {
                 out.insert(app.to_string(), art);

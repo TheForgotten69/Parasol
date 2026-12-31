@@ -22,6 +22,25 @@ pub fn named(name: &str) -> bool {
         .any(|p| std::fs::read_to_string(p.join("comm")).is_ok_and(|comm| comm.trim_end() == name))
 }
 
+/// Whether a program of this name was started with this in its arguments.
+pub fn named_with(name: &str, part: &str) -> bool {
+    let is_one = |p: &PathBuf| {
+        std::fs::read_to_string(p.join("comm")).is_ok_and(|comm| comm.trim_end() == name)
+            && std::fs::read(p.join("cmdline"))
+                .is_ok_and(|line| String::from_utf8_lossy(&line).contains(part))
+    };
+    processes().any(|p| is_one(&p))
+}
+
+/// Whether a Python module of this name runs.
+pub fn has_module(name: &str) -> bool {
+    let wanted = format!("\0-m\0{name}\0");
+    processes().any(|p| {
+        std::fs::read(p.join("cmdline"))
+            .is_ok_and(|line| String::from_utf8_lossy(&line).contains(&wanted))
+    })
+}
+
 /// Whether what a program was started with has this in it.
 pub fn command_has(id: u32, part: &str) -> bool {
     std::fs::read(format!("/proc/{id}/cmdline"))
@@ -78,7 +97,7 @@ pub fn stop(ids: &[u32], stop: bool) -> Result<()> {
         .status();
     match done {
         Ok(status) if status.success() => Ok(()),
-        Ok(_) => Err(Error::refused("The game would not be stopped or let go on")),
+        Ok(_) => Err(Error::refused("Could not stop or resume the game")),
         Err(e) => Err(Error::file(Path::new("kill"), e)),
     }
 }

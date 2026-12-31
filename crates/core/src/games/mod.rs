@@ -1,12 +1,20 @@
 pub mod achievements;
 pub mod anticheat;
+pub mod appinfo;
 pub mod art;
+pub mod bottles;
 pub mod emulators;
 pub mod engine;
+pub mod faugus;
 pub mod gog;
 pub mod heroic;
 pub mod lutris;
+pub mod others;
 pub mod programs;
+pub mod proton;
+pub mod proton_docs;
+pub mod recomp;
+pub mod roms;
 pub mod scan;
 pub mod sessions;
 pub mod steam;
@@ -25,7 +33,7 @@ pub enum Kind {
     Emulator,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Launcher {
     Steam {
         root: PathBuf,
@@ -33,12 +41,17 @@ pub enum Launcher {
     },
     Heroic,
     Lutris,
+    Other {
+        by: others::Other,
+        /// The command that has it start the game.
+        start: Vec<String>,
+    },
     /// Started by Parasol: the program and its arguments.
     Own(Vec<String>),
 }
 
 /// What a launcher's programs can see of the home folder.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Sandbox {
     None,
     Flatpak(String),
@@ -60,6 +73,18 @@ impl Sandbox {
             }
             Sandbox::Flatpak(id) => dirs.home.join(".var/app").join(id).join("data"),
             Sandbox::Snap => dirs.home.join("snap/steam/common/.local/share"),
+        }
+    }
+
+    /// `XDG_CONFIG_HOME` inside it.
+    pub fn user_config(&self, dirs: &Dirs) -> PathBuf {
+        match self {
+            Sandbox::None => dirs.user_config.clone(),
+            Sandbox::Flatpak(id) if id == STEAM_FLATPAK => {
+                dirs.home.join(".var/app").join(id).join(".config")
+            }
+            Sandbox::Flatpak(id) => dirs.home.join(".var/app").join(id).join("config"),
+            Sandbox::Snap => dirs.home.join("snap/steam/common/.config"),
         }
     }
 
@@ -85,7 +110,7 @@ impl Sandbox {
 }
 
 /// What tells that a native program can draw with Vulkan. Only its own log would tell that it does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Vulkan {
     Linked,
     /// It names the Vulkan library, to load it while it runs: it may draw with OpenGL instead.
@@ -106,9 +131,11 @@ pub struct Found {
     /// Wine's folder for the game, as its launcher names it.
     pub prefix: Option<PathBuf>,
     pub played: Played,
+    /// Of a game an emulator runs.
+    pub rom: Option<roms::Rom>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Game {
     pub id: String,
     pub name: String,
@@ -124,15 +151,17 @@ pub struct Game {
     pub api: Option<Api>,
     /// Of a native game or an emulator.
     pub vulkan: Vulkan,
-    pub anticheat: Vec<&'static str>,
+    pub anticheat: Vec<String>,
     pub art: art::Art,
     pub played: Played,
     /// Wine's folder for the game, once it was started there.
     pub prefix: Option<PathBuf>,
+    /// Of a game an emulator runs: its `kind` and program are the emulator's.
+    pub rom: Option<roms::Rom>,
 }
 
 /// As the game's launcher counted, or Parasol for what it starts; nothing where neither tells.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Played {
     pub last: Option<SystemTime>,
     pub minutes: u64,
@@ -153,7 +182,15 @@ impl Game {
         self.executable.as_deref()?.parent()
     }
 
+    /// The id of the emulator it runs in.
+    pub fn emulator(&self) -> Option<&str> {
+        self.rom.as_ref().map(|rom| rom.emulator.as_str())
+    }
+
     pub fn source(&self) -> &'static str {
+        if let Some(rom) = &self.rom {
+            return rom.console;
+        }
         match (&self.launcher, &self.sandbox) {
             (Launcher::Steam { .. }, Sandbox::None) => "Steam",
             (Launcher::Steam { .. }, Sandbox::Flatpak(_)) => "Steam (Flatpak)",
@@ -165,6 +202,7 @@ impl Game {
                 _ => "Heroic",
             },
             (Launcher::Lutris, _) => "Lutris",
+            (Launcher::Other { by, .. }, _) => by.name(),
             (Launcher::Own(_), _) if self.id.starts_with("gog:") => "GOG",
             (Launcher::Own(_), Sandbox::Flatpak(_)) => "Flatpak",
             (Launcher::Own(command), _) if self.kind == Kind::Emulator => {
@@ -184,6 +222,7 @@ impl Game {
             Launcher::Steam { .. } => "Steam",
             Launcher::Heroic => "Heroic",
             Launcher::Lutris => "Lutris",
+            Launcher::Other { by, .. } => by.name(),
             Launcher::Own(_) => "Parasol",
         }
     }
@@ -193,7 +232,7 @@ impl Game {
             Kind::Windows if matches!(self.launcher, Launcher::Steam { .. }) => "Proton",
             Kind::Windows => "Wine",
             Kind::Native => "Native",
-            Kind::Emulator => "Emulator",
+            Kind::Emulator => self.rom.as_ref().map_or("Emulator", |rom| rom.by),
         }
     }
 }

@@ -1,4 +1,5 @@
 pub mod base;
+pub mod extras;
 pub mod games;
 pub mod install;
 pub mod journal;

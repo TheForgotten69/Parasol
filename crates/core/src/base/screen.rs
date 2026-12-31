@@ -85,7 +85,9 @@ pub fn set(wanted: &[Screen]) -> Result<()> {
     }
     match Command::new(DOCTOR).args(changes).status() {
         Ok(done) if done.success() => Ok(()),
-        Ok(_) => Err(Error::refused("The desktop would not change the screen")),
+        Ok(_) => Err(Error::refused(
+            "The desktop could not change the display settings",
+        )),
         Err(e) => Err(Error::file(Path::new(DOCTOR), e)),
     }
 }

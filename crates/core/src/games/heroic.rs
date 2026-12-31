@@ -1,3 +1,4 @@
+use super::proton::Runner;
 use super::{Found, Kind, Launcher, Played, Sandbox, gog};
 use crate::base::dirs::Dirs;
 use crate::base::error::{Error, Result};
@@ -59,12 +60,25 @@ pub fn launch_options(config: &Path, app: &str) -> String {
     launch::line_of(&pairs(&variables(config, own)), arguments)
 }
 
+/// What Heroic runs a game with; none of a game it was told nothing of.
+pub fn runner(config: &Path, app: &str) -> Option<Runner> {
+    let own = json(of_game(config, app))[app]["wineVersion"].clone();
+    let every = || json(config.join("config.json"))["defaultSettings"]["wineVersion"].clone();
+    let one = if own.is_object() { own } else { every() };
+    if text(&one, "type") == Some("proton") {
+        return Some(Runner::Folder(
+            Path::new(text(&one, "bin")?).parent()?.into(),
+        ));
+    }
+    Some(Runner::Wine(text(&one, "name")?.into()))
+}
+
 /// Heroic keeps a game's settings in memory, so it must not run. The file as it was is kept
 /// beside it.
 pub fn set_launch_options(config: &Path, app: &str, line: &str) -> Result<()> {
     if running(config) {
         return Err(Error::refused(
-            "Close Heroic first: it would write its own settings over these",
+            "Close Heroic first. Otherwise, it will overwrite these settings with its own",
         ));
     }
     if launch_options(config, app) == line {
@@ -80,7 +94,7 @@ pub fn set_launch_options(config: &Path, app: &str, line: &str) -> Result<()> {
     };
     if !all.is_object() || !(all[app].is_object() || all[app].is_null()) {
         return Err(Error::format(format!(
-            "{} is not as Heroic writes it",
+            "{} is not in the format Heroic uses",
             path.display()
         )));
     }
@@ -268,6 +282,7 @@ fn found(entry: &Entry, config: &Path, sandbox: &Sandbox) -> Option<Found> {
         kind: kind(entry.platform),
         prefix: text(&own[entry.app], "winePrefix").map(PathBuf::from),
         played: Played::default(),
+        rom: None,
     })
 }
 
@@ -306,6 +321,23 @@ mod tests {
         assert!(!running(config));
         put(of_game(config, "8"), "[]");
         assert!(set_launch_options(config, "8", line).is_err());
+    }
+
+    #[test]
+    fn a_games_own_proton_goes_before_that_of_all() {
+        let home = tempfile::tempdir().unwrap();
+        let config = home.path();
+        assert_eq!(runner(config, "7"), None);
+        put(
+            config.join("config.json"),
+            r#"{"defaultSettings": {"wineVersion": {"bin": "/usr/bin/wine", "name": "wine-11", "type": "wine"}}}"#,
+        );
+        put(
+            of_game(config, "7"),
+            r#"{"7": {"wineVersion": {"bin": "/p/GE/proton", "name": "Proton - GE", "type": "proton"}}}"#,
+        );
+        assert_eq!(runner(config, "7"), Some(Runner::Folder("/p/GE".into())));
+        assert_eq!(runner(config, "8"), Some(Runner::Wine("wine-11".into())));
     }
 
     #[test]

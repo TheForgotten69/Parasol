@@ -119,7 +119,7 @@ impl Main {
                 main.mark(&marked, cx, |c| c.is_hidden = !c.is_hidden);
             }),
         );
-        let about = l("The name Parasol shows, and looks the game's mods up by.");
+        let about = l("The name Parasol displays and uses to find mods for this game.");
         let is_windows = game.kind == Kind::Windows;
         card(t)
             .gap(px(16.))
@@ -127,8 +127,11 @@ impl Main {
             .child(line(t, l("Game name"), about, name))
             .child(line(
                 t,
-                l("Kind of game"),
-                l("Change what was detected only after removing what is installed."),
+                l("Game type"),
+                l(
+                    "Remove all installed components before changing the detected game type, \
+                   program or graphics API.",
+                ),
                 kinds,
             ))
             .when(is_windows, |d| {
@@ -179,7 +182,7 @@ impl Main {
         let arguments = status.arguments.is_some().then(|| {
             let about = match &status.launch {
                 Launch::Options { .. } => lf(
-                    "Put after the game in {0}'s own settings.",
+                    "Parasol adds these arguments after the game command in the settings for {0}.",
                     &[&game.launcher_name()],
                 ),
                 _ => {
@@ -203,7 +206,7 @@ impl Main {
             .child(line(
                 t,
                 l("Launch executable"),
-                l("The mods go beside this program."),
+                l("Mods are installed in the same folder as this program."),
                 programs,
             ))
             .children(arguments)
@@ -227,7 +230,7 @@ impl Main {
             .on_click(cx.listener(move |main, _, window, cx| {
                 main.make_shortcut(shown.clone(), window, cx);
             }));
-        let reset = Button::new("reset-game", l("Reset this game's settings"))
+        let reset = Button::new("reset-game", l("Reset settings for this game"))
             .enabled(idle)
             .on_click(cx.listener(|main, _, window, cx| {
                 main.work(
@@ -271,16 +274,16 @@ impl Main {
             .child(line(t, l("Create Desktop Shortcut"), "", shortcut))
             .child(line(
                 t,
-                l("Reset this game's settings"),
-                l("Its name, kind, program, arguments, HDR and profile are as they were at \
-                   first. What is installed stays, and so do your notes and pictures."),
+                l("Reset settings for this game"),
+                l("Resets the game name, type, program, arguments, HDR and profile to their \
+                   original values. Installed files, notes and pictures stay in place."),
                 reset,
             ))
             .child(line(
                 t,
                 l("Remove from Parasol"),
-                l("Its files are not touched, and what is installed in it stays. Settings › \
-                   Library & Folders brings it back."),
+                l("The game files and everything installed in the game stay in place. You can add \
+                   the game again in Settings › Library & Folders."),
                 remove,
             ))
     }

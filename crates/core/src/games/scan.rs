@@ -1,7 +1,7 @@
 use super::art::{Art, Pictures};
 use super::{
-    Found, Game, Kind, Launcher, Played, Sandbox, Vulkan, anticheat, emulators, gog, heroic,
-    lutris, programs, sessions, steam,
+    Found, Game, Kind, Launcher, Played, Sandbox, Vulkan, anticheat, appinfo, emulators, gog,
+    heroic, lutris, others, programs, roms, sessions, steam,
 };
 use crate::base::dirs::Dirs;
 use crate::base::{files, pe, registry};
@@ -10,8 +10,10 @@ use crate::settings::{Added, Choice, Settings};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-/// Every game found, by name. Reads the programs of each, so it takes a second or two.
+/// Every game found, by name. Walks through all files of each, so it takes seconds until the
+/// system has them in memory.
 pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> {
+    let mut guarded = BTreeSet::new();
     let mut found: Vec<(Found, bool)> = settings
         .added
         .iter()
@@ -20,7 +22,14 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
         .collect();
     for (root, sandbox) in steam::roots(dirs) {
         let library = steam::games(&root, &sandbox);
-
+        let apps = library
+            .games
+            .iter()
+            .filter_map(|game| match &game.launcher {
+                Launcher::Steam { app, .. } => app.parse().ok(),
+                _ => None,
+            });
+        guarded.extend(appinfo::with_vac(&root, &apps.collect()));
         found.extend(library.games.into_iter().map(|game| {
             let proton = matches!(&game.launcher, Launcher::Steam { app, .. }
                 if library.to_proton.contains(app));
@@ -30,7 +39,11 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
     let others = [
         heroic::games(dirs),
         lutris::games(dirs),
-        emulators::games(dirs),
+        others::games(dirs)
+            .into_iter()
+            .map(|(game, _)| game)
+            .collect(),
+        with_games(emulators::games(dirs), dirs),
     ];
     found.extend(others.into_iter().flatten().map(|game| (game, false)));
     let known: Vec<PathBuf> = found.iter().map(|(game, _)| game.root.clone()).collect();
@@ -53,7 +66,7 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
     let started = sessions::played(&dirs.data);
 
     let art = Pictures::read(dirs);
-    let (art, started) = (&art, &started);
+    let (art, started, guarded) = (&art, &started, &guarded);
     let workers = std::thread::available_parallelism().map_or(4, usize::from);
     let share = found.len().div_ceil(workers).max(1);
     let mut games: Vec<Game> = std::thread::scope(|scope| {
@@ -64,7 +77,12 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
                     part.iter()
                         .filter_map(|(game, proton)| {
                             inspect(game, *proton, &settings.of(&game.id), manifest).map(|game| {
+                                let app = game.steam_app().and_then(|app| app.parse().ok());
+                                let has_vac = app.is_some_and(|app: u32| guarded.contains(&app));
+                                let mut anticheat = game.anticheat.clone();
+                                anticheat.extend(has_vac.then(|| "Valve Anti-Cheat".into()));
                                 Game {
+                                    anticheat,
                                     art: chosen_art(art.of(&game), settings.of(&game.id)),
                                     played: match started.get(&game.id) {
                                         Some(ours) if game.played == Played::default() => *ours,
@@ -87,12 +105,22 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
     games
 }
 
+/// Emulators, and what each of them runs.
+fn with_games(emulators: Vec<Found>, dirs: &Dirs) -> Vec<Found> {
+    let games: Vec<Found> = emulators
+        .iter()
+        .flat_map(|emulator| roms::games(emulator, dirs))
+        .collect();
+    emulators.into_iter().chain(games).collect()
+}
+
 /// The user's own pictures over a store's, while their files are there.
 fn chosen_art(art: Art, choice: Choice) -> Art {
     let own = |own: Option<PathBuf>, other| own.filter(|at| at.is_file()).or(other);
     Art {
         cover: own(choice.cover, art.cover),
         hero: own(choice.banner, art.hero),
+        icon: art.icon,
     }
 }
 
@@ -127,6 +155,7 @@ fn of_folder(folder: &Path) -> Vec<Found> {
                 kind: None,
                 prefix: None,
                 played: Played::default(),
+                rom: None,
             })
         })
     };
@@ -149,6 +178,7 @@ fn added(added: &Added) -> Option<Found> {
         kind: None,
         prefix: None,
         played: Played::default(),
+        rom: None,
     })
 }
 
@@ -233,7 +263,10 @@ fn inspect(found: &Found, proton: bool, choice: &Choice, manifest: &Manifest) ->
         arch: program.map(|p| p.arch),
         anticheat: match kind {
             Kind::Emulator => Vec::new(),
-            _ => anticheat::find(&found.root, executable.as_deref()),
+            _ => {
+                let there = anticheat::find(&found.root, executable.as_deref());
+                there.into_iter().map(String::from).collect()
+            }
         },
         vulkan,
         executable,
@@ -241,6 +274,7 @@ fn inspect(found: &Found, proton: bool, choice: &Choice, manifest: &Manifest) ->
         art: Art::default(),
         played: found.played,
         prefix: prefix(found).filter(|_| kind == Kind::Windows),
+        rom: found.rom.clone(),
     })
 }
 

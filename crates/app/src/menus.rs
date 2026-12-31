@@ -14,6 +14,7 @@ use gpui::{
 use parasol_core::games::Game;
 use parasol_core::install::Component;
 use parasol_core::play::Running;
+use parasol_core::sources::grids::Shape;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,7 +22,6 @@ pub enum Menu {
     Order,
     Filter,
     List,
-    Layout,
     Collection,
     Tools,
     Help,
@@ -46,11 +46,10 @@ pub enum Sub {
 }
 
 impl Menu {
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 7] = [
         Self::Order,
         Self::Filter,
         Self::List,
-        Self::Layout,
         Self::Collection,
         Self::Tools,
         Self::Help,
@@ -278,6 +277,15 @@ impl Main {
                 cx,
             ),
         ];
+        for (text, shape) in [
+            ("Browse covers...", Shape::Cover),
+            ("Browse banners...", Shape::Banner),
+        ] {
+            let open: Do = Box::new(move |main, game, window, cx| {
+                main.browse(game, shape, window, cx);
+            });
+            artwork.push(line(text, open, cx));
+        }
         for (is_own, text, is_cover) in [
             (choice.cover.is_some(), "Use Steam cover", true),
             (choice.banner.is_some(), "Use Steam banner", false),

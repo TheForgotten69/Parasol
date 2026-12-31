@@ -1,5 +1,5 @@
 use crate::lang::l;
-use crate::mods::entry;
+use crate::mods::listed;
 use crate::page::{group, row};
 use crate::theme::Theme;
 use crate::view::{Main, Then};
@@ -30,7 +30,10 @@ impl Main {
                 );
             });
         });
-        let shown = |addon: &&AddonState| self.sought(&[&addon.name, &addon.about], cx);
+        let tags = self.tag_filter(status.addons.iter().map(|one| one.tags.as_slice()), cx);
+        let shown = |addon: &&AddonState| {
+            self.has_tag(&addon.tags) && self.sought(&[&addon.name, &addon.about], cx)
+        };
         let (on, off): (Vec<_>, Vec<_>) = status
             .addons
             .iter()
@@ -45,11 +48,14 @@ impl Main {
         };
         let (on, off) = (list("Installed", on), list("Not installed", off));
         let about = match (is_windows, status.has_reshade) {
-            (true, true) => l("For the Windows ReShade. Linux addons do not load in this game."),
-            (true, false) => l("Adding one installs ReShade too."),
+            (true, true) => l(
+                "For the Windows version of ReShade. Linux addons do not load in \
+                               this game.",
+            ),
+            (true, false) => l("Adding one also installs ReShade."),
             (false, _) => l(
-                "Built for Linux, for the native ReShade. Windows addons such as \
-                              RenoDX do not load in it, so they are not listed.",
+                "Built for the native Linux version of ReShade. Windows addons such as RenoDX \
+                 cannot load in it, so they are not listed.",
             ),
         };
         div()
@@ -63,6 +69,7 @@ impl Main {
                         .on_click(add),
                 ),
             )
+            .child(tags)
             .child(dim(t, about))
             .children(self.shared_addons(t, status, cx))
             .children(on)
@@ -98,7 +105,7 @@ impl Main {
         });
         Some(
             card(t)
-                .child(group(t, l("Yours, shared by every native game")))
+                .child(group(t, l("Yours, shared by all native games")))
                 .children(rows),
         )
     }
@@ -116,13 +123,9 @@ impl Main {
         let remove = cx.listener(move |main, _, window, cx| {
             main.remove(component.clone(), window, cx);
         });
-        let row = entry(t, &addon.name, addon.version.clone(), &addon.about).children(
-            addon.page.clone().map(|page| {
-                Button::new(format!("page-{id}"), l("Open"))
-                    .quiet()
-                    .on_click(move |_, _, cx| cx.open_url(&page))
-            }),
-        );
+        let about = (addon.name.as_str(), addon.about.as_str());
+        let (version, page) = (addon.version.clone(), addon.page.clone());
+        let row = listed(t, &id, about, version, &addon.tags, page);
         match addon.version.is_some() {
             true => row
                 .when(addon.is_listed, |d| {

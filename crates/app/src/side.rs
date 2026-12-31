@@ -6,7 +6,7 @@ use crate::menus::Menu;
 use crate::theme::Theme;
 use crate::view::Main;
 use crate::widgets::{
-    Button, Tip, dim, ghost, menu_item, menu_rule, menu_title, picture, pill, segment, thumb,
+    Button, Tip, cover, dim, ghost, menu_item, menu_rule, menu_title, pill, segment, thumb,
 };
 use gpui::{
     AnyElement, AppContext, Context, Div, Focusable, FontWeight, InteractiveElement, IntoElement,
@@ -17,6 +17,7 @@ use jiff::ZonedDateTime;
 use parasol_core::games::{Game, Kind};
 use parasol_core::play::Running;
 use parasol_core::settings::{Covers, Layout, Order};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::SystemTime;
 
@@ -51,7 +52,7 @@ pub enum Fits {
 impl Fits {
     fn group(self) -> &'static str {
         match self {
-            Self::Kind(_) => "Kind of game",
+            Self::Kind(_) => "Game type",
             Self::From(_) => "Platform",
             Self::Unreal | Self::Unity | Self::Other => "Engine",
             Self::Mod(_) => "HDR mod",
@@ -59,6 +60,12 @@ impl Fits {
         }
     }
 }
+
+/// The games with an HDR mod made for them. Any other can have it from AutoHDR.
+const MODS: [(Fits, &str); 2] = [
+    (Fits::Mod("RenoDX"), "RenoDX"),
+    (Fits::Mod("Luma"), "Luma HDR"),
+];
 
 const ORDERS: [(Order, &str); 4] = [
     (Order::Played, "Last played"),
@@ -98,6 +105,8 @@ pub fn columns_at(width: f32, covers: Covers) -> usize {
 
 pub enum Row {
     Title(&'static str),
+    /// Over the games of an emulator, by its name.
+    Inside(String),
     Covers(Vec<Arc<Game>>),
 }
 
@@ -154,6 +163,55 @@ fn answers(name: &str, text: &str) -> u8 {
         false if starts_word() => 1,
         false => 2,
     }
+}
+
+/// By the id of the emulator they run in.
+type Inside = BTreeMap<String, Vec<Arc<Game>>>;
+
+/// Takes the games that run in an emulator of the list out of it.
+fn apart(games: Vec<Arc<Game>>) -> (Vec<Arc<Game>>, Inside) {
+    let ids: BTreeSet<String> = games.iter().map(|game| game.id.clone()).collect();
+    let mut inside = Inside::new();
+    let mut left = Vec::new();
+    for game in games {
+        match game.emulator().filter(|id| ids.contains(*id)) {
+            Some(id) => inside.entry(id.to_string()).or_default().push(game),
+            None => left.push(game),
+        }
+    }
+    (left, inside)
+}
+
+/// As `rows`, with the games of each unfolded emulator under the row it is in. A search goes
+/// through all of them at once.
+fn tree(
+    games: Vec<Arc<Game>>,
+    order: Order,
+    search: &str,
+    columns: usize,
+    unfolded: &BTreeSet<String>,
+) -> Vec<Row> {
+    if !search.is_empty() {
+        return rows(games, order, search, columns);
+    }
+    let (games, inside) = apart(games);
+    let mut out = Vec::new();
+    for row in rows(games, order, search, columns) {
+        let mut under = Vec::new();
+        if let Row::Covers(games) = &row {
+            for game in games.iter().filter(|game| unfolded.contains(&game.id)) {
+                let games = inside.get(&game.id).map_or(&[][..], Vec::as_slice);
+                if !games.is_empty() {
+                    under.push(Row::Inside(game.name.clone()));
+                }
+                let games = games.chunks(columns);
+                under.extend(games.map(|games| Row::Covers(games.to_vec())));
+            }
+        }
+        out.push(row);
+        out.extend(under);
+    }
+    out
 }
 
 /// The best answer to a search comes first, whatever the order.
@@ -220,12 +278,86 @@ impl Main {
     /// The rows of the list as they are shown, `columns` covers in each.
     fn rows(&self, columns: usize, cx: &Context<Self>) -> Vec<Row> {
         let search = self.search.read(cx).text(cx).trim().to_lowercase();
-        let mut rows = rows(self.listed(cx), self.look.order, &search, columns);
+        let unfolded = &self.look.unfolded;
+        let mut rows = tree(self.listed(cx), self.look.order, &search, columns, unfolded);
         if self.is_tabs() {
             // There the order goes without titles.
             rows.retain(|row| matches!(row, Row::Covers(_)));
         }
         rows
+    }
+
+    /// The games as they follow each other in the list, without those put away in it.
+    pub(crate) fn in_order(&self, cx: &Context<Self>) -> Vec<Arc<Game>> {
+        let rows = self.rows(1, cx).into_iter();
+        let games = rows.filter_map(|row| match row {
+            Row::Covers(games) => Some(games),
+            _ => None,
+        });
+        games.flatten().collect()
+    }
+
+    /// How many games run in an emulator; none for any other game.
+    pub(crate) fn number_inside(&self, game: &Game) -> usize {
+        let games = self.games.iter();
+        let inside = games.filter(|one| one.emulator() == Some(&game.id));
+        inside
+            .filter(|one| !self.parasol.choice(&one.id).is_hidden)
+            .count()
+    }
+
+    /// Shows the games of an emulator under it, or puts them away.
+    pub(crate) fn fold(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.is_folding.set(true);
+        let id = id.to_string();
+        self.keep_look(cx, |look| {
+            if !look.unfolded.remove(&id) {
+                look.unfolded.insert(id);
+            }
+        });
+    }
+
+    /// The number of games in an emulator, which shows them or puts them away; none for one
+    /// that has none, and in a search, which looks in all of them.
+    pub(crate) fn fold_button(&self, game: &Game, cx: &mut Context<Self>) -> Option<Button> {
+        let number = Some(self.number_inside(game)).filter(|number| *number > 0)?;
+        if !self.search.read(cx).text(cx).trim().is_empty() {
+            return None;
+        }
+        let is_open = self.look.unfolded.contains(&game.id);
+        let (sign, tip) = match is_open {
+            true => ("down", lf("Hide the games in {0}", &[&game.name])),
+            false => ("right", lf("Show the games in {0}", &[&game.name])),
+        };
+        let id = game.id.clone();
+        let button = Button::new(
+            gpui::SharedString::from(format!("fold {id}")),
+            number.to_string(),
+        );
+        let button = button.sized(24., 12.).ending(sign).tip(tip);
+        Some(button.on_click(cx.listener(move |main, _, _, cx| {
+            // Not a click on the game it lies over.
+            cx.stop_propagation();
+            main.fold(&id, cx);
+        })))
+    }
+
+    /// Left and right open and close an emulator in the list, as in any tree; else none.
+    fn fold_by_key(&mut self, way: Way, cx: &mut Context<Self>) -> bool {
+        let Some(game) = self.chosen.clone().filter(|_| self.is_tabs()) else {
+            return false;
+        };
+        let is_open = self.look.unfolded.contains(&game.id);
+        let turns = match way {
+            Way::Right => !is_open,
+            Way::Left => is_open,
+            _ => false,
+        };
+        let turns = turns && self.number_inside(&game) > 0;
+        if turns {
+            self.fold(&game.id, cx);
+        }
+        turns
     }
 
     /// Chooses the game one step from the chosen one; what lies over the list keeps the keys.
@@ -242,6 +374,9 @@ impl Main {
         if is_typing && !(way == Way::Down && search.contains_focused(window, cx)) {
             return;
         }
+        if !is_typing && self.fold_by_key(way, cx) {
+            return;
+        }
         let columns = self.side_size(window.viewport_size().width.into()).0;
         let rows = self.rows(columns, cx);
         let games: Vec<(usize, &Vec<Arc<Game>>)> = rows
@@ -249,7 +384,7 @@ impl Main {
             .enumerate()
             .filter_map(|(nth, row)| match row {
                 Row::Covers(games) => Some((nth, games)),
-                Row::Title(_) => None,
+                Row::Title(_) | Row::Inside(_) => None,
             })
             .collect();
         let chosen = self.chosen.as_ref().map(|game| &game.id);
@@ -289,9 +424,16 @@ impl Main {
                     let mut group = self.fits.iter().filter(|f| f.group() == one.group());
                     group.any(|fits| self.does_fit(game, *fits))
                 })
-                && game.name.to_lowercase().contains(text.trim())
+                && (game.name.to_lowercase().contains(text.trim())
+                    || self.has_named(game, text.trim()))
         };
         self.games.iter().filter(wanted).cloned().collect()
+    }
+
+    /// Whether a mod of that name is in it. Two letters name none.
+    fn has_named(&self, game: &Game, text: &str) -> bool {
+        let names = self.named.get(&game.id);
+        text.len() > 2 && names.is_some_and(|names| names.contains(text))
     }
 
     fn does_fit(&self, game: &Game, fits: Fits) -> bool {
@@ -322,16 +464,17 @@ impl Main {
         (columns, width): (usize, f32),
         cx: &mut Context<Self>,
     ) -> Div {
-        let number = self.listed(cx).len();
         let search = self.search.read(cx).text(cx).trim().to_lowercase();
         let group = self.collection.as_deref();
         let group = group.and_then(|name| self.group(name));
+        let rows = self.rows(columns, cx);
+        let number = self.in_order(cx).len();
         let empty: Option<String> = match (self.scanned, self.games.is_empty(), number) {
             (false, ..) => Some(l("Looking for games…").into()),
             (_, true, _) => Some(l("No games found. Add one with the + above.").into()),
             (_, _, 0) => Some(match group {
                 Some(one) if one.games.is_empty() => lf(
-                    "No games in {0} yet. Add games from a game's menu or with Manage.",
+                    "No games in {0} yet. Add games from the game menu or with Manage.",
                     &[&one.name],
                 ),
                 Some(one) if !search.is_empty() || !self.fits.is_empty() => {
@@ -341,7 +484,7 @@ impl Main {
                     "The games in {0} are hidden or no longer detected.",
                     &[&one.name],
                 ),
-                None => l("No game to show here.").into(),
+                None => l("No games to show here.").into(),
             }),
             _ => None,
         };
@@ -371,17 +514,23 @@ impl Main {
                 .pt(px(18.))
                 .children(ghosts)
         }));
-        let rows = self.rows(columns, cx);
         let layout = self.look.layout as usize;
         let mut shape: Vec<usize> = vec![columns, self.look.covers as usize, layout];
         shape.extend(rows.iter().map(|row| match row {
-            Row::Title(_) => 0,
+            Row::Title(_) | Row::Inside(_) => 0,
             Row::Covers(_) => 1,
         }));
+        let is_folding = self.is_folding.take();
         if *self.shape.borrow() != shape {
+            let top = self.list.logical_scroll_top();
             self.list.reset(rows.len());
+            if is_folding {
+                // What is above an emulator stays as it was.
+                self.list.scroll_to(top);
+            }
             self.shape.replace(shape);
         }
+
         let theme = *t;
         let list = list(
             self.list.clone(),
@@ -466,6 +615,10 @@ impl Main {
         let hidden = hidden.filter(|game| self.parasol.choice(&game.id).is_hidden);
         let hidden = Some(hidden.count()).filter(|number| *number > 0);
         let is_tabs = self.is_tabs();
+        let mods = MODS.map(|(fits, name)| {
+            let chip = self.fits_chip(gpui::SharedString::from(format!("only {name}")), fits, name);
+            chip.sized(28., 12.).on_click(Self::turn_fits(fits, cx))
+        });
         let chips = (is_tabs && self.shows_filters).then(|| {
             let lines = self.filter_lines(t, cx);
             // Its groups are padded for a menu.
@@ -475,9 +628,9 @@ impl Main {
             .flex()
             .flex_col()
             .flex_none()
-            .gap(px(12.))
+            .gap(px(if is_tabs { 8. } else { 12. }))
             .px(px(16.))
-            .pt(px(16.))
+            .pt(px(if is_tabs { 12. } else { 16. }))
             .pb(px(8.))
             .child(
                 div()
@@ -508,32 +661,42 @@ impl Main {
             .child(
                 div()
                     .flex()
+                    .when(is_tabs, Styled::flex_wrap)
                     .items_center()
-                    .gap(px(8.))
+                    .gap_x(px(8.))
+                    .gap_y(px(6.))
                     .child(match is_tabs {
                         true => div().child(self.filter_switch(cx)),
                         false => self.filter_menu(t, cx),
                     })
+                    .children(is_tabs.then_some(mods).into_iter().flatten())
                     .children((!is_tabs).then(|| self.list_menu(t, cx)))
-                    .child(div().size(px(7.)).rounded(px(4.)).bg(t.good))
                     .child(
                         div()
-                            .text_size(px(12.))
-                            .text_color(t.dim.opacity(0.6))
-                            .child(lf("{0} shown", &[&number])),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(t.good.opacity(0.7))
-                            .child(lf("{0} installed", &[&modded])),
-                    )
-                    .children(hidden.map(|number| {
-                        div()
-                            .text_size(px(12.))
-                            .text_color(t.dots[2].opacity(0.7))
-                            .child(lf("· {0} hidden", &[&number]))
-                    })),
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(div().size(px(7.)).rounded(px(4.)).bg(t.good))
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(t.dim.opacity(0.6))
+                                    .child(lf("{0} shown", &[&number])),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(t.good.opacity(0.7))
+                                    .child(lf("{0} installed", &[&modded])),
+                            )
+                            .children(hidden.map(|number| {
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(t.dots[2].opacity(0.7))
+                                    .child(lf("· {0} hidden", &[&number]))
+                            })),
+                    ),
             )
     }
 
@@ -573,19 +736,41 @@ impl Main {
 
     /// Shows the filters in the list itself, or puts them away.
     fn filter_switch(&self, cx: &mut Context<Self>) -> Button {
-        let text = match self.fits.len() {
+        // Those of `MODS` are beside it, and tell for themselves that they are on.
+        let inside = self.fits.iter().filter(|one| !matches!(one, Fits::Mod(_)));
+        let text = match inside.count() {
             0 => l("Filters").into(),
             number => lf("Filters ({0})", &[&number]),
         };
         Button::new("filter", text)
             .with_icon("funnel")
-            .sized(30., 12.)
+            .sized(28., 12.)
             .light()
             .chosen(self.shows_filters)
             .on_click(cx.listener(|main, _, _, cx| {
                 main.shows_filters = !main.shows_filters;
                 cx.notify();
             }))
+    }
+
+    fn fits_chip(&self, id: gpui::SharedString, fits: Fits, name: &'static str) -> Button {
+        Button::new(id, l(name))
+            .light()
+            .chosen(self.fits.contains(&fits))
+    }
+
+    /// More than one may be chosen.
+    fn turn_fits(
+        fits: Fits,
+        cx: &mut Context<Self>,
+    ) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static {
+        cx.listener(move |main, _, _, cx| {
+            match main.fits.iter().position(|one| *one == fits) {
+                Some(at) => drop(main.fits.remove(at)),
+                None => main.fits.push(fits),
+            }
+            cx.notify();
+        })
     }
 
     fn filter_lines(&self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -595,38 +780,28 @@ impl Main {
         // It is a kind of game already.
         sources.retain(|name| *name != EMULATORS);
         let sources = sources.into_iter().map(|name| (Fits::From(name), name));
-        let mut fits = vec![
+        let mut fits = match self.is_tabs() {
+            // They are beside its button there.
+            true => Vec::new(),
+            false => MODS.to_vec(),
+        };
+        fits.extend([
             (Fits::Kind(Kind::Windows), "Proton and Wine"),
             (Fits::Kind(Kind::Native), "Native"),
             (Fits::Kind(Kind::Emulator), EMULATORS),
-        ];
+        ]);
         fits.extend(sources);
         fits.extend([
             (Fits::Unreal, "Unreal"),
             (Fits::Unity, "Unity"),
             (Fits::Other, "Other"),
-            (Fits::Mod("RenoDX"), "RenoDX"),
-            (Fits::Mod("Luma"), "Luma"),
             (Fits::Outdated, "Update available"),
         ]);
         let mut lines = Vec::new();
         for group in fits.chunk_by(|(a, _), (b, _)| a.group() == b.group()) {
             let chips = group.iter().map(|(fits, name)| {
-                let fits = *fits;
-                let is_on = self.fits.contains(&fits);
-                // It stays open: more than one may be chosen.
-                let turn = cx.listener(move |main, _, _, cx| {
-                    match main.fits.iter().position(|one| *one == fits) {
-                        Some(at) => drop(main.fits.remove(at)),
-                        None => main.fits.push(fits),
-                    }
-                    cx.notify();
-                });
-                Button::new(*name, l(name))
-                    .sized(28., 12.)
-                    .light()
-                    .chosen(is_on)
-                    .on_click(turn)
+                let chip = self.fits_chip((*name).into(), *fits, name);
+                chip.sized(28., 12.).on_click(Self::turn_fits(*fits, cx))
             });
             lines.push(menu_title(t, l(group[0].0.group())).into_any_element());
             let chips = div().flex().flex_wrap().gap(px(6.)).children(chips);
@@ -682,7 +857,7 @@ impl Main {
             lines.extend(sizes);
             lines.push(menu_title(t, l("Width")).into_any_element());
             let is_usual = self.look.columns.is_none();
-            let line = menu_item(t, l("Suits the window"), is_usual, reset);
+            let line = menu_item(t, l("Fits the window"), is_usual, reset);
             lines.push(line.into_any_element());
             lines.push(menu_title(t, l("Cards")).into_any_element());
             lines.extend(Card::ALL.map(|card| {
@@ -694,19 +869,24 @@ impl Main {
         self.with_menu(t, Menu::List, false, button, lines, cx)
     }
 
+    fn over_covers(t: &Theme, title: String) -> AnyElement {
+        div()
+            .flex()
+            .items_end()
+            .h(px(34.))
+            .pb(px(8.))
+            .px(px(6.))
+            .text_size(px(13.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(t.text)
+            .child(title)
+            .into_any_element()
+    }
+
     fn row(&self, t: &Theme, row: &Row, cx: &mut Context<Self>) -> AnyElement {
         match row {
-            Row::Title(title) => div()
-                .flex()
-                .items_end()
-                .h(px(34.))
-                .pb(px(8.))
-                .px(px(6.))
-                .text_size(px(13.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(t.text)
-                .child(l(title))
-                .into_any_element(),
+            Row::Title(title) => Self::over_covers(t, l(title).into()),
+            Row::Inside(name) => Self::over_covers(t, lf("Games in {0}", &[name])),
             Row::Covers(games) if self.is_tabs() => {
                 let lines: Vec<_> = games.iter().map(|game| self.line(t, game, cx)).collect();
                 div().children(lines).into_any_element()
@@ -764,6 +944,7 @@ impl Main {
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let wide = cover_width(self.look.covers);
+        let fold = self.fold_button(game, cx);
         let chosen = self.chosen.as_ref().is_some_and(|g| g.id == game.id);
         let is_outdated = self.is_outdated(game);
         let is_suspended = chosen && self.running == Running::Suspended;
@@ -804,11 +985,15 @@ impl Main {
                     .border_2()
                     .border_color(line)
                     .group_hover("cover", move |s| s.border_color(hover))
-                    .child(picture(t, game.art.cover.as_ref(), &game.name, 8.).size_full())
+                    .child(cover(t, game, 8.).size_full())
                     .when(is_outdated, |d| {
                         let mark = Self::update_mark(t);
                         d.child(mark.absolute().top(px(6.)).left(px(6.)))
                     })
+                    .children(fold.map(|fold| {
+                        let place = div().absolute().bottom(px(6.)).right(px(6.));
+                        place.child(fold)
+                    }))
                     .when(is_suspended, |d| {
                         let mark = pill(t.starred, l("Suspended")).text_size(px(10.5));
                         let place = div().absolute().bottom(px(5.)).left_0().right_0();

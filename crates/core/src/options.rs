@@ -241,7 +241,7 @@ impl Parasol {
     pub fn add_preset_everywhere(&self, games: &[Arc<Game>], path: &Path) -> Result<usize> {
         let mut number = 0;
         for game in games {
-            if self.is_modded(game) && self.setup(game)?.is_some() {
+            if self.is_modded(game) && !self.follows(game) && self.setup(game)?.is_some() {
                 self.add_preset(game, path)?;
                 number += 1;
             }
@@ -266,13 +266,7 @@ impl Parasol {
             Some(token) if !is_plain(token) => {
                 return Err(Error::refused("This is not a GitHub token"));
             }
-            Some(token) => {
-                files::write(&at, b"")?;
-                let own = Permissions::from_mode(0o600);
-                std::fs::set_permissions(&at, own).map_err(|e| Error::file(&at, e))?;
-                std::fs::write(&at, token).map_err(|e| Error::file(&at, e))?;
-            }
-            None => files::remove(&at)?,
+            token => Self::keep_secret(&at, token)?,
         }
         web::set_token(token.map(String::from));
         Ok(())
@@ -449,7 +443,7 @@ impl Parasol {
         let desktop = desktop
             .map(|at| PathBuf::from(at.trim()))
             .filter(|at| at.is_dir());
-        let desktop = desktop.ok_or_else(|| Error::refused("The desktop has no folder"))?;
+        let desktop = desktop.ok_or_else(|| Error::refused("There is no desktop folder"))?;
         let command = self.starter(game)?;
         let quoted = |word: &String| {
             let word = word.replace('\\', "\\\\\\\\").replace('"', "\\\\\"");

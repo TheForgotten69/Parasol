@@ -123,7 +123,7 @@ impl Main {
             .items_center()
             .gap(px(8.))
             .h(px(TOP))
-            .px(px(20.))
+            .px(px(if width >= TIGHT { 20. } else { 12. }))
             .bg(t.side)
             .border_b_1()
             .border_color(t.line)
@@ -147,7 +147,7 @@ impl Main {
                 .on_click(cx.listener(|main, _, window, cx| main.refresh(window, cx))),
             )
             .children(state)
-            .child(self.layout_menu(t, cx))
+            .child(self.layout_switch(t, width >= TIGHT, cx))
             .child(self.help(t, cx))
             .child(
                 Button::icon("settings", "gear", l("Settings"))

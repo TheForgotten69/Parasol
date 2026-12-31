@@ -12,6 +12,9 @@ fn entries(folder: &Path) -> Vec<(String, PathBuf)> {
 
 /// Its name, and its version where the files tell.
 pub fn of(game: &Game) -> Option<String> {
+    if game.rom.is_some() {
+        return None;
+    }
     let folder = game.folder().unwrap_or(&game.root);
     let mut near = entries(folder);
     if folder != game.root {
@@ -87,6 +90,11 @@ fn unity(data: &Path) -> Option<String> {
 
 /// What the game takes on disk, in bytes, as Steam counts it.
 pub fn size(game: &Game) -> Option<u64> {
+    if let Some(rom) = &game.rom {
+        // The program of one in a folder of files tells nothing of its size.
+        let is_whole = rom.file.file_name()? != "EBOOT.BIN";
+        return is_whole.then(|| Some(rom.file.metadata().ok()?.len()))?;
+    }
     let app = game.steam_app()?;
     let apps = game.root.parent()?.parent()?;
     let text = std::fs::read_to_string(apps.join(format!("appmanifest_{app}.acf"))).ok()?;

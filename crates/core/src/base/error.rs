@@ -16,6 +16,8 @@ pub enum Error {
     Format(String),
     /// Nothing was changed, and the text says what to do first.
     Refused(String),
+    /// Nothing was changed: Steam is open, and would write its own settings over new ones.
+    SteamOpen,
     /// Files that Parasol did not write are in the way; installing again with `replace` backs them up.
     Occupied(Vec<PathBuf>),
 }
@@ -42,9 +44,16 @@ impl fmt::Display for Error {
         match self {
             Self::File { path, source } => write!(f, "{}: {source}", path.display()),
             Self::Network(text) | Self::Format(text) | Self::Refused(text) => f.write_str(text),
-            Self::Missing(url) => write!(f, "There is nothing at {url} any more"),
+            Self::SteamOpen => f.write_str(
+                "Steam must be closed first. Parasol can close Steam, set the launch options and \
+                 reopen Steam.",
+            ),
+            Self::Missing(url) => write!(f, "Nothing is available at {url} anymore"),
             Self::Occupied(files) => {
-                f.write_str("Files that Parasol did not install are in the way: ")?;
+                f.write_str(
+                    "These files were not installed by Parasol and are blocking the \
+                             change: ",
+                )?;
                 for (nth, file) in files.iter().enumerate() {
                     let gap = if nth == 0 { "" } else { ", " };
                     write!(f, "{gap}{}", file.display())?;

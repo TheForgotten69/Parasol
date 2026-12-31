@@ -2,7 +2,7 @@
 
 use super::folder::Folder;
 use super::shaders::{RESHADE_INI, Setup};
-use super::{Component, Package, Payload, Rule, optiscaler};
+use super::{Component, NIGHTLY, Package, Payload, Rule, optiscaler, wrappers};
 use crate::base::error::{Error, Result};
 use crate::base::pe::{self, Api, Arch};
 use crate::base::{archive, files, web};
@@ -52,25 +52,25 @@ pub fn proxy(api: Option<Api>) -> Result<&'static str> {
         Some(Api::OpenGl) => Ok("opengl32.dll"),
         Some(Api::Vulkan) => Ok(LOADER_DLL),
         None => Err(Error::refused(
-            "Choose the graphics API this game uses first",
+            "First choose the graphics API this game uses",
         )),
     }
 }
 
-fn checked(name: &str, contents: Vec<u8>, arch: Arch) -> Result<Vec<u8>> {
+pub(super) fn checked(name: &str, contents: Vec<u8>, arch: Arch) -> Result<Vec<u8>> {
     match pe::arch(&contents) == Some(arch) {
         true => Ok(contents),
         false => Err(Error::format(format!(
-            "{name} is not the Windows library it should be"
+            "{name} is not the expected Windows library"
         ))),
     }
 }
 
-fn only(mut found: Vec<archive::Entry>, name: &str) -> Result<Vec<u8>> {
+pub(super) fn only(mut found: Vec<archive::Entry>, name: &str) -> Result<Vec<u8>> {
     match (found.pop(), found.is_empty()) {
         (Some((_, contents)), true) => Ok(contents),
         _ => Err(Error::format(format!(
-            "{name} is missing from its download"
+            "{name} is missing from the download"
         ))),
     }
 }
@@ -79,7 +79,7 @@ pub fn latest_reshade() -> Result<String> {
     let page = web::text(&format!("{RESHADE}/"))?;
     version_in(&page)
         .map(String::from)
-        .ok_or_else(|| Error::format("reshade.me does not show a version with add-on support"))
+        .ok_or_else(|| Error::format("reshade.me does not list a version with add-on support"))
 }
 
 fn version_in(page: &str) -> Option<&str> {
@@ -101,16 +101,52 @@ pub fn layer(arch: Arch) -> &'static str {
     }
 }
 
-/// The first file is ReShade itself, whose name `place_reshade` gives.
-pub fn fetch_reshade(cache: &Path, arch: Arch, api: Option<Api>) -> Result<Package> {
-    let version = latest_reshade()?;
+/// What ReShade's own project builds after each change, as an archive anyone can have.
+fn nightly_reshade(arch: Arch) -> Result<Vec<u8>> {
+    let bits = if arch == Arch::X86 { 32 } else { 64 };
+    let url = format!(
+        "https://nightly.link/crosire/reshade/workflows/build/main/ReShade%20({bits}-bit).zip"
+    );
+    let dll = format!("ReShade{bits}.dll");
+    let found = archive::zip(&web::bytes(&url)?, |name| name.ends_with(&dll))?;
+    only(found, &dll)
+}
+
+/// The first file is ReShade itself, whose name `place_reshade` gives. `build` is the version
+/// wanted over the newest.
+pub fn fetch_reshade(
+    cache: &Path,
+    arch: Arch,
+    api: Option<Api>,
+    build: Option<&str>,
+) -> Result<Package> {
+    let is_nightly = build == Some(NIGHTLY);
+    let mut version = match build {
+        Some(number) if !is_nightly => {
+            let is_plain = number.bytes().all(|b| b.is_ascii_digit() || b == b'.');
+            if !is_plain {
+                return Err(Error::refused(format!(
+                    "{number} is not a version of ReShade"
+                )));
+            }
+            number.to_string()
+        }
+        _ => latest_reshade()?,
+    };
     let url = format!("{RESHADE}/downloads/ReShade_Setup_{version}_Addon.exe");
     let installer = web::kept(cache, &url, None)?;
     let dll = match arch {
         Arch::X86 => "ReShade32.dll",
         Arch::X64 => "ReShade64.dll",
     };
-    let reshade = only(archive::zip(&installer, |name| name == dll)?, dll)?;
+    let reshade = match is_nightly {
+        true => {
+            let built = nightly_reshade(arch)?;
+            version = format!("{NIGHTLY} {}", &files::sha256(&built)[..8]);
+            built
+        }
+        false => only(archive::zip(&installer, |name| name == dll)?, dll)?,
+    };
     let mut files = vec![
         Payload::new(dll, checked(dll, reshade, arch)?, Rule::Owned),
         compiler(cache, arch)?,
@@ -134,7 +170,7 @@ fn d3d8to9(cache: &Path, arch: Arch) -> Result<Payload> {
     let mut assets = release.assets.iter();
     let asset = assets
         .find(|a| a.name.eq_ignore_ascii_case(D3D8_DLL))
-        .ok_or_else(|| Error::format("d3d8to9 has no release to download"))?;
+        .ok_or_else(|| Error::format("d3d8to9 has no release available for download"))?;
     let dll = web::kept(cache, &asset.browser_download_url, asset.sha256())?;
     let dll = checked(D3D8_DLL, dll, arch)?;
     Ok(Payload::new(D3D8_DLL, dll, Rule::Owned))
@@ -170,7 +206,7 @@ pub fn place_reshade(folder: &Folder, package: Package, proxy: &str, replace: bo
     let reshade = package
         .files
         .first_mut()
-        .ok_or_else(|| Error::format("ReShade is missing from its download"))?;
+        .ok_or_else(|| Error::format("ReShade is missing from the download"))?;
     // As a Vulkan layer it keeps the name its description gives.
     if proxy != LOADER_DLL {
         reshade.path = if beside { BESIDE_OPTISCALER } else { proxy }.into();
@@ -198,10 +234,24 @@ pub fn fetch_renodx(url: &str, arch: Arch) -> Result<Package> {
     })
 }
 
-pub fn latest_optiscaler(cache: &Path) -> Result<(String, web::Asset)> {
-    web::releases(cache, "optiscaler/OptiScaler")?
+const OPTISCALER: &str = "optiscaler/OptiScaler";
+const OPTISCALER_NIGHTLY: &str = "optiscaler/OptiScaler-nightly";
+
+/// The nightly last heard of.
+pub fn kept_optiscaler_nightly(cache: &Path) -> Option<String> {
+    let kept = web::kept_releases(cache, OPTISCALER_NIGHTLY).into_iter();
+    kept.map(|release| release.tag_name).next()
+}
+
+pub fn latest_optiscaler(cache: &Path, is_nightly: bool) -> Result<(String, web::Asset)> {
+    let repository = if is_nightly {
+        OPTISCALER_NIGHTLY
+    } else {
+        OPTISCALER
+    };
+    web::releases(cache, repository)?
         .into_iter()
-        .filter(|release| !release.prerelease)
+        .filter(|release| is_nightly || !release.prerelease)
         .find_map(|release| {
             let asset = release
                 .assets
@@ -209,7 +259,7 @@ pub fn latest_optiscaler(cache: &Path) -> Result<(String, web::Asset)> {
                 .find(|a| a.name.ends_with(".7z"))?;
             Some((release.tag_name, asset))
         })
-        .ok_or_else(|| Error::format("OptiScaler has no release to download"))
+        .ok_or_else(|| Error::format("No OptiScaler release is available to download"))
 }
 
 /// The DLL OptiScaler is loaded by.
@@ -221,17 +271,31 @@ pub fn optiscaler_proxy(api: Option<Api>) -> Result<&'static str> {
             "OptiScaler supports DirectX 11, DirectX 12 and Vulkan games only",
         )),
         None => Err(Error::refused(
-            "Choose the graphics API this game uses first",
+            "First choose the graphics API this game uses",
         )),
     }
 }
 
-pub fn fetch_optiscaler(cache: &Path, proxy: &str) -> Result<Package> {
-    let (version, asset) = latest_optiscaler(cache)?;
-    let bytes = web::kept(cache, &asset.browser_download_url, asset.sha256())?;
+/// `build` is the nightly, or the user's own archive, over the newest.
+pub fn fetch_optiscaler(cache: &Path, proxy: &str, build: Option<&str>) -> Result<Package> {
+    let (version, found) = match build {
+        Some(own) if own != NIGHTLY => {
+            let bytes = files::read(Path::new(own))?;
+            let found = match own.to_ascii_lowercase().ends_with(".zip") {
+                true => archive::zip(&bytes, is_for_the_game)?,
+                false => archive::seven_zip(&bytes, is_for_the_game)?,
+            };
+            (format!("file {}", &files::sha256(&bytes)[..8]), found)
+        }
+        _ => {
+            let (version, asset) = latest_optiscaler(cache, build.is_some())?;
+            let bytes = web::kept(cache, &asset.browser_download_url, asset.sha256())?;
+            (version, archive::seven_zip(&bytes, is_for_the_game)?)
+        }
+    };
     Ok(Package {
         version,
-        files: optiscaler_files(archive::seven_zip(&bytes, is_for_the_game)?, proxy)?,
+        files: optiscaler_files(found, proxy)?,
     })
 }
 
@@ -265,7 +329,7 @@ fn optiscaler_files(found: Vec<archive::Entry>, proxy: &str) -> Result<Vec<Paylo
     }
     match has_itself {
         true => Ok(files),
-        false => Err(Error::format("OptiScaler.dll is missing from its download")),
+        false => Err(Error::format("OptiScaler.dll is missing from the download")),
     }
 }
 
@@ -330,7 +394,7 @@ fn luma_files(found: Vec<archive::Entry>, arch: Arch) -> Result<Vec<Payload>> {
     }
     match files.iter().any(|f| f.path.eq_ignore_ascii_case(LUMA_DLL)) {
         true => Ok(files),
-        false => Err(Error::format("dxgi.dll is missing from Luma's download")),
+        false => Err(Error::format("dxgi.dll is missing from the Luma download")),
     }
 }
 
@@ -346,7 +410,7 @@ pub fn latest_reframework(cache: &Path) -> Result<(String, web::Asset)> {
         .assets
         .into_iter()
         .find(|a| a.name.eq_ignore_ascii_case("REFramework.zip"))
-        .ok_or_else(|| Error::format("RE Framework has no release to download"))?;
+        .ok_or_else(|| Error::format("No RE Framework release is available to download"))?;
     Ok((version, asset))
 }
 
@@ -378,11 +442,11 @@ pub fn remove(folder: &Folder, component: &Component) -> Result<()> {
     if matches!(component, Component::ReShade | Component::Luma) {
         let addons = installed
             .keys()
-            .filter(|c| matches!(c, Component::RenoDx | Component::Addon(_)));
+            .filter(|c| matches!(c, Component::RenoDx | Component::Dxvk | Component::Addon(_)));
         let addons: Vec<_> = addons.map(Component::name).collect();
         if !addons.is_empty() {
             return Err(Error::refused(format!(
-                "Remove its add-ons first: {}",
+                "First remove everything that depends on it: {}",
                 addons.join(", ")
             )));
         }
@@ -393,7 +457,16 @@ pub fn remove(folder: &Folder, component: &Component) -> Result<()> {
             files::remove(&folder.root().join("ReShade.ini"))?;
         }
     }
+    let has_asi = installed
+        .keys()
+        .any(|c| matches!(c, Component::Dll(name) if wrappers::is_asi(Path::new(name))));
+    if *component == Component::AsiLoader && has_asi {
+        return Err(Error::refused("First remove the .asi mods it loads"));
+    }
     folder.remove(component)?;
+    if *component == Component::Dxvk {
+        wrappers::set_chain(folder, None)?;
+    }
     if *component == Component::OptiScaler {
         reshade_to_its_name(folder)?;
     }
@@ -458,6 +531,11 @@ pub fn dlls(folder: &Folder) -> Result<Vec<String>> {
     }
     if installed.contains_key(&Component::ReFramework) {
         out.push("dinput8".into());
+    }
+    for dll in wrappers::dlls(folder)? {
+        if !out.contains(&dll) {
+            out.push(dll);
+        }
     }
     Ok(out)
 }

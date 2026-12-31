@@ -3,6 +3,7 @@ use crate::base::files;
 use crate::base::pe::Api;
 use crate::games::Kind;
 use crate::install::Component;
+use crate::install::nvapi::Render;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -21,11 +22,29 @@ pub struct Choice {
     /// for the one it gives the game itself.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
-    /// Whether the native ReShade is switched on for a program Parasol itself starts.
-    pub native_reshade: bool,
+    /// Whether the native ReShade is switched on for a program Parasol itself starts; none for
+    /// off, or for what an emulator is set to in a game it runs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native_reshade: Option<bool>,
     /// The DLLs, and `PROTON_` variables, Parasol put in the launch options, which it may take out again.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub added_dlls: Vec<String>,
+    /// Versions wanted over the newest: a number, `NIGHTLY`, or the path of an archive.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub builds: BTreeMap<Component, String>,
+    /// OptiScaler's ready settings, by RHI's id.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub optiscaler_preset: Option<String>,
+    /// Of `wrappers::LEVELS`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hdr_level: Option<usize>,
+    /// What the driver is told of DLSS.
+    #[serde(skip_serializing_if = "Render::is_empty")]
+    pub render: Render,
+    /// Variables for the game's launch options, such as Proton's own; none takes out what the user
+    /// wrote there, once.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub variables: BTreeMap<String, Option<String>>,
     /// Components `Update All` leaves as they are in this game.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub left_alone: BTreeSet<Component>,
@@ -220,6 +239,9 @@ pub struct Options {
     pub unchecked: BTreeSet<String>,
     pub reshade: ReShade,
     pub optiscaler_key: Option<u8>,
+    /// The version of the native ReShade wanted over the newest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native_reshade: Option<String>,
     pub tune: Tune,
     /// The screen itself is put in HDR while a game that is to have it runs.
     pub screen_hdr: bool,
@@ -283,6 +305,9 @@ pub struct Look {
     pub tab: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub list_width: Option<u16>,
+    /// The emulators whose games are shown under them, by id.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub unfolded: BTreeSet<String>,
     /// Each component's buttons on the page itself, rather than in the panel.
     pub shows_buttons: bool,
     pub covers: Covers,

@@ -114,7 +114,7 @@ impl Store {
                 (None, None) => {
                     let name = &pack.name;
                     return Err(Error::format(format!(
-                        "{name}'s release has no {ending} file"
+                        "The release of {name} has no {ending} file"
                     )));
                 }
             }
@@ -139,7 +139,7 @@ impl Store {
         remove_folder(&old)?;
         let unpacked = unpack(name, file, &new).and_then(|()| match has_any_effect(&new) {
             true => Ok(()),
-            false => Err(Error::format(format!("{} has no effects in it", pack.name))),
+            false => Err(Error::format(format!("{} contains no effects", pack.name))),
         });
         if let Err(e) = unpacked {
             remove_folder(&new)?;

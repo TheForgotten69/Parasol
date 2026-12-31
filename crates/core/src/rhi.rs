@@ -23,6 +23,13 @@ const DLSS: Feed = Feed {
     is_ours: false,
 };
 
+const PRESETS: Feed = Feed {
+    name: "optiscaler_presets.json",
+    url: "https://raw.githubusercontent.com/RankFTW/RHI/main/optiscaler_presets.json",
+    bundled: Some(include_str!("../assets/rhi/optiscaler_presets.json")),
+    is_ours: false,
+};
+
 type Named<T> = BTreeMap<String, T>;
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -49,6 +56,13 @@ pub struct Manifest {
     pub luma_requires_dg_voodoo: Vec<String>,
     /// The addresses of the versions RHI has tried.
     pub dg_voodoo_versions: Named<String>,
+    /// The older versions of ReShade RHI offers, and the games that need one.
+    #[serde(rename = "legacyReShadeAvailable")]
+    pub reshades: Vec<String>,
+    #[serde(rename = "legacyReShadeVersions")]
+    pub reshade_of: Named<String>,
+    /// Games that ban for another DXVK.
+    pub dxvk_blacklist: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -103,11 +117,34 @@ pub struct Download {
     pub url: String,
 }
 
+/// RHI's ready settings for OptiScaler. The second list is of those that need a newer RHI.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Presets {
+    pub presets: Vec<Preset>,
+    #[serde(rename = "presetsV2")]
+    pub newer: Vec<Preset>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Preset {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub deploy_streamline: bool,
+    pub deploy_dlss_enabler: bool,
+    /// Its settings, and whatever else RHI does for it.
+    #[serde(flatten)]
+    pub rest: Named<serde_json::Value>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Data {
     pub manifest: Manifest,
     pub dlss: Dlss,
-    /// The older of the two.
+    pub presets: Presets,
+    /// The oldest of them.
     pub origin: Origin,
 }
 
@@ -122,10 +159,12 @@ impl Data {
         }
         let (manifest, a) = read(&MANIFEST, cache);
         let (dlss, b) = read(&DLSS, cache);
+        let (presets, c) = read(&PRESETS, cache);
         Self {
             manifest,
             dlss,
-            origin: a.min(b),
+            presets,
+            origin: a.min(b).min(c),
         }
     }
 
@@ -141,6 +180,10 @@ impl Data {
         }
         match DLSS.refresh(cache) {
             Ok(read) => self.dlss = read,
+            Err(e) => failed(e),
+        }
+        match PRESETS.refresh(cache) {
+            Ok(read) => self.presets = read,
             Err(e) => failed(e),
         }
         match problem {
@@ -171,6 +214,14 @@ mod tests {
         assert!(data.dlss.dlss.iter().all(|d| d.url.starts_with("https://")));
         assert!(!data.manifest.game_notes.is_empty());
         assert!(!data.manifest.install_warnings.is_empty());
+        assert_eq!(data.manifest.reshade_of["Max Payne 3"], "6.4.1");
+        assert!(data.manifest.reshades.len() > 9 && !data.manifest.dxvk_blacklist.is_empty());
+        assert!(
+            data.presets
+                .presets
+                .iter()
+                .any(|one| one.id == "RealDlssFg")
+        );
     }
 
     #[test]

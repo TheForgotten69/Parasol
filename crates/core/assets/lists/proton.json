@@ -1,0 +1,570 @@
+[
+ {
+  "name": "PROTON_UPSCALER_UPGRADE",
+  "group": "Upscaling",
+  "about": "Gives the game newer DLSS, FSR 4 and XeSS files that your graphics card supports."
+ },
+ {
+  "name": "PROTON_UPSCALER_INFO",
+  "group": "Upscaling",
+  "about": "Shows which upscaler the game uses."
+ },
+ {
+  "name": "PROTON_DLSS_UPGRADE",
+  "group": "Upscaling",
+  "about": "Gives the game newer DLSS files and their latest preset. Use 1 for the latest version or a number such as 310.2 for a specific version."
+ },
+ {
+  "name": "PROTON_DLSS_INDICATOR",
+  "group": "Upscaling",
+  "about": "Shows the DLSS overlay in a corner so you can see the DLSS version and preset."
+ },
+ {
+  "name": "PROTON_STREAMLINE_UPGRADE",
+  "group": "Upscaling",
+  "about": "Loads a newer version of NVIDIA Streamline than the one included with the game. For games too old to support DLSS overrides."
+ },
+ {
+  "name": "PROTON_ENABLE_NGX_UPDATER",
+  "group": "Upscaling",
+  "about": "Lets the NVIDIA driver download newer DLSS versions automatically. Requires driver 620 or newer."
+ },
+ {
+  "name": "PROTON_FSR4_UPGRADE",
+  "group": "Upscaling",
+  "about": "Enables FSR 4 in games with FSR 3.1. Use 1 for the default version or enter a specific version number."
+ },
+ {
+  "name": "PROTON_FSR4_MODEL",
+  "group": "Upscaling",
+  "about": "Selects the FSR 4 model for graphics cards that need a less demanding model.",
+  "hint": "fp8, int8, int8_lite, int8_rdna2"
+ },
+ {
+  "name": "PROTON_FSR4_INDICATOR",
+  "group": "Upscaling",
+  "about": "Shows the FSR watermark so you can tell when FSR is on."
+ },
+ {
+  "name": "PROTON_MLFG_UPGRADE",
+  "group": "Upscaling",
+  "about": "Enables FSR 4 frame generation in games that support FSR frame generation."
+ },
+ {
+  "name": "PROTON_FSR3_UPGRADE",
+  "group": "Upscaling",
+  "about": "Gives the game newer FSR 3 files."
+ },
+ {
+  "name": "PROTON_FFX3_UPGRADE",
+  "group": "Upscaling",
+  "about": "Gives the game newer FidelityFX 3 files."
+ },
+ {
+  "name": "PROTON_FFX4_UPGRADE",
+  "group": "Upscaling",
+  "about": "Gives the game newer FidelityFX 4 files."
+ },
+ {
+  "name": "PROTON_XESS_UPGRADE",
+  "group": "Upscaling",
+  "about": "Gives the game newer XeSS files."
+ },
+ {
+  "name": "PROTON_USE_OPTISCALER",
+  "group": "Upscaling",
+  "about": "Loads the copy of OptiScaler included with Proton. Do not use it with the copy Parasol installs."
+ },
+ {
+  "name": "PROTON_OPTISCALER_NAME",
+  "group": "Upscaling",
+  "about": "The DLL name used to load the copy of OptiScaler included with Proton.",
+  "hint": "dxgi.dll, d3d12.dll, dbghelp.dll"
+ },
+ {
+  "name": "PROTON_OPTISCALER_CONFIG",
+  "group": "Upscaling",
+  "about": "Settings for the copy of OptiScaler included with Proton.",
+  "hint": "such as Upscalers.Dx12Upscaler=dlss"
+ },
+ {
+  "name": "PROTON_ENABLE_WAYLAND",
+  "group": "Display and HDR",
+  "about": "Uses Wayland instead of X11 for rendering. Desktop HDR requires this."
+ },
+ {
+  "name": "PROTON_USE_WAYLAND",
+  "group": "Display and HDR",
+  "about": "The same as PROTON_ENABLE_WAYLAND."
+ },
+ {
+  "name": "PROTON_WAYLAND_MONITOR",
+  "group": "Display and HDR",
+  "about": "The screen the game uses as its main screen.",
+  "hint": "such as DP-1"
+ },
+ {
+  "name": "PROTON_ENABLE_HDR",
+  "group": "Display and HDR",
+  "about": "Enables HDR in older builds. Newer builds detect HDR automatically on Wayland."
+ },
+ {
+  "name": "PROTON_USE_HDR",
+  "group": "Display and HDR",
+  "about": "The same as PROTON_ENABLE_HDR."
+ },
+ {
+  "name": "PROTON_FORCE_HDR",
+  "group": "Display and HDR",
+  "about": "Tells the game that all screens support HDR when the desktop does not report it."
+ },
+ {
+  "name": "DXVK_HDR",
+  "group": "Display and HDR",
+  "about": "Makes DXVK offer HDR when it is not detected automatically."
+ },
+ {
+  "name": "DXVK_NO_HDR",
+  "group": "Display and HDR",
+  "about": "Hides HDR from the game."
+ },
+ {
+  "name": "PROTON_WAYLAND_STEAM_OVERLAY",
+  "group": "Display and HDR",
+  "about": "Enables the Steam overlay in games that use Wayland. 0 turns it off."
+ },
+ {
+  "name": "PROTON_WAYLAND_OPENGL_OVERLAY",
+  "group": "Display and HDR",
+  "about": "Enables the Steam overlay in OpenGL games that use Wayland."
+ },
+ {
+  "name": "PROTON_NO_WM_DECORATION",
+  "group": "Display and HDR",
+  "about": "Removes the title bar and borders the desktop adds to the game window."
+ },
+ {
+  "name": "PROTON_LIMIT_RESOLUTIONS",
+  "group": "Display and HDR",
+  "about": "Limits the number of screen resolutions shown to the game. For games that fail when the list is too long.",
+  "hint": "such as 32"
+ },
+ {
+  "name": "WINE_DISABLE_VULKAN_OPWR",
+  "group": "Display and HDR",
+  "about": "Works around an issue where windows show the previous frame, mostly on Wayland."
+ },
+ {
+  "name": "WINE_DISABLE_FULLSCREEN_HACK",
+  "group": "Display and HDR",
+  "about": "Lets the game change the actual screen resolution."
+ },
+ {
+  "name": "PROTON_HUD",
+  "group": "Performance and overlays",
+  "about": "Sets how much detail the DXVK overlay shows, from minimal to full.",
+  "hint": "1 to 5"
+ },
+ {
+  "name": "DXVK_HUD",
+  "group": "Performance and overlays",
+  "about": "Choose what the DXVK overlay shows. Separate items with commas.",
+  "hint": "such as fps,frametimes,gpuload"
+ },
+ {
+  "name": "MANGOHUD",
+  "group": "Performance and overlays",
+  "about": "Shows the MangoHud overlay if MangoHud is installed."
+ },
+ {
+  "name": "PROTON_FRAME_RATE",
+  "group": "Performance and overlays",
+  "about": "Maximum frames per second.",
+  "hint": "such as 141"
+ },
+ {
+  "name": "DXVK_FRAME_RATE",
+  "group": "Performance and overlays",
+  "about": "Maximum frames per second in DirectX 8 to 11 games.",
+  "hint": "such as 141"
+ },
+ {
+  "name": "VKD3D_FRAME_RATE",
+  "group": "Performance and overlays",
+  "about": "Maximum frames per second in DirectX 12 games.",
+  "hint": "such as 141"
+ },
+ {
+  "name": "PROTON_LOCAL_SHADER_CACHE",
+  "group": "Performance and overlays",
+  "about": "Saves compiled shaders for each game even when Steam shader caching is off."
+ },
+ {
+  "name": "PROTON_DXVK_LOWLATENCY",
+  "group": "Performance and overlays",
+  "about": "A version of DXVK designed to reduce input lag."
+ },
+ {
+  "name": "PROTON_VKD3D_LOWLATENCY",
+  "group": "Performance and overlays",
+  "about": "A version of VKD3D-Proton designed to reduce input lag in DirectX 12 games."
+ },
+ {
+  "name": "LOW_LATENCY_LAYER",
+  "group": "Performance and overlays",
+  "about": "A Vulkan layer for less input lag."
+ },
+ {
+  "name": "DXVK_NVAPI_VKREFLEX",
+  "group": "Performance and overlays",
+  "about": "NVIDIA Reflex in Vulkan games."
+ },
+ {
+  "name": "PROTON_NO_ESYNC",
+  "group": "Performance and overlays",
+  "about": "Turns off esync, an older way for threads to wait for each other."
+ },
+ {
+  "name": "PROTON_NO_FSYNC",
+  "group": "Performance and overlays",
+  "about": "Turns fsync off. Try it when a game hangs."
+ },
+ {
+  "name": "PROTON_NO_NTSYNC",
+  "group": "Performance and overlays",
+  "about": "Turns ntsync off. Try it when a game hangs."
+ },
+ {
+  "name": "PROTON_CPU_TOPOLOGY",
+  "group": "Performance and overlays",
+  "about": "How many processors the game sees.",
+  "hint": "such as 8"
+ },
+ {
+  "name": "ENABLE_VKBASALT",
+  "group": "Performance and overlays",
+  "about": "Enables vkBasalt effects. Do not use them with ReShade."
+ },
+ {
+  "name": "PROTON_USE_WINED3D",
+  "group": "Graphics",
+  "about": "Renders DirectX 9 to 11 games with OpenGL instead of Vulkan. Slower, but useful for games where DXVK fails."
+ },
+ {
+  "name": "PROTON_USE_WINED3D11",
+  "group": "Graphics",
+  "about": "The same as PROTON_USE_WINED3D."
+ },
+ {
+  "name": "PROTON_NO_D3D12",
+  "group": "Graphics",
+  "about": "Hides DirectX 12 so games can switch to an older version of DirectX."
+ },
+ {
+  "name": "PROTON_NO_D3D11",
+  "group": "Graphics",
+  "about": "Hides DirectX 11 so games can switch to DirectX 9."
+ },
+ {
+  "name": "PROTON_NO_D3D10",
+  "group": "Graphics",
+  "about": "Hides DirectX 10 so games can switch to DirectX 9."
+ },
+ {
+  "name": "PROTON_NO_D3D9",
+  "group": "Graphics",
+  "about": "Hides DirectX 9."
+ },
+ {
+  "name": "PROTON_DXVK_D3D8",
+  "group": "Graphics",
+  "about": "Renders DirectX 8 games with DXVK."
+ },
+ {
+  "name": "PROTON_NO_D8VK",
+  "group": "Graphics",
+  "about": "Renders DirectX 8 games without DXVK."
+ },
+ {
+  "name": "PROTON_NO_D7VK",
+  "group": "Graphics",
+  "about": "Renders DirectX 7 and older games without D7VK."
+ },
+ {
+  "name": "PROTON_D7VK_DDRAW",
+  "group": "Graphics",
+  "about": "Renders DirectX 7 and older games with D7VK."
+ },
+ {
+  "name": "PROTON_USE_CNC_DDRAW",
+  "group": "Graphics",
+  "about": "Renders old 2D games with cnc-ddraw."
+ },
+ {
+  "name": "PROTON_DXVK_SAREK",
+  "group": "Graphics",
+  "about": "A version of DXVK for older graphics cards without Vulkan 1.3 support. Not for online games."
+ },
+ {
+  "name": "PROTON_RADV",
+  "group": "Graphics",
+  "about": "Uses the AMD Vulkan driver included with Proton instead of the system driver."
+ },
+ {
+  "name": "DXVK_CONFIG",
+  "group": "Graphics",
+  "about": "DXVK settings separated by ;.",
+  "hint": "such as dxgi.hideAmdGpu = True"
+ },
+ {
+  "name": "DXVK_FILTER_DEVICE_NAME",
+  "group": "Graphics",
+  "about": "Selects the graphics card for DirectX 8 to 11 games using part of its name.",
+  "hint": "such as RTX 4090"
+ },
+ {
+  "name": "VKD3D_CONFIG",
+  "group": "Graphics",
+  "about": "VKD3D-Proton options separated by commas.",
+  "hint": "such as nodxr"
+ },
+ {
+  "name": "VKD3D_FILTER_DEVICE_NAME",
+  "group": "Graphics",
+  "about": "Selects the graphics card for DirectX 12 games using part of its name.",
+  "hint": "such as RTX 4090"
+ },
+ {
+  "name": "PROTON_OLD_GL_STRING",
+  "group": "Graphics",
+  "about": "Shortens the list of OpenGL extensions to prevent crashes in very old games."
+ },
+ {
+  "name": "PROTON_NATIVE_AGS",
+  "group": "Graphics",
+  "about": "Uses the AMD AGS library instead of the one from Proton."
+ },
+ {
+  "name": "PROTON_DISABLE_NVAPI",
+  "group": "NVIDIA and other cards",
+  "about": "Turns off NVIDIA NVAPI, which also turns off DLSS."
+ },
+ {
+  "name": "PROTON_FORCE_NVAPI",
+  "group": "NVIDIA and other cards",
+  "about": "Turns on NVAPI when Proton leaves it off."
+ },
+ {
+  "name": "PROTON_HIDE_NVIDIA_GPU",
+  "group": "NVIDIA and other cards",
+  "about": "Makes an NVIDIA graphics card appear to the game as an AMD card."
+ },
+ {
+  "name": "PROTON_HIDE_INTEL_GPU",
+  "group": "NVIDIA and other cards",
+  "about": "Makes an Intel graphics card appear to the game as an AMD card."
+ },
+ {
+  "name": "PROTON_HIDE_APU",
+  "group": "NVIDIA and other cards",
+  "about": "Hides the fact that the graphics card is built into the processor."
+ },
+ {
+  "name": "PROTON_HIDE_VANGOGH_GPU",
+  "group": "NVIDIA and other cards",
+  "about": "Hides the fact that the graphics card is a Steam Deck graphics card."
+ },
+ {
+  "name": "PROTON_NVIDIA_LIBS",
+  "group": "NVIDIA and other cards",
+  "about": "Enables NVIDIA CUDA, NVENC, OptiX and NVML for features such as PhysX. Use only if the game needs them."
+ },
+ {
+  "name": "PROTON_NVIDIA_LIBS_NO_32BIT",
+  "group": "NVIDIA and other cards",
+  "about": "With the setting above, enables only the 64-bit libraries."
+ },
+ {
+  "name": "PROTON_NVIDIA_NVCUDA",
+  "group": "NVIDIA and other cards",
+  "about": "CUDA alone, for PhysX."
+ },
+ {
+  "name": "PROTON_NVIDIA_NVENC",
+  "group": "NVIDIA and other cards",
+  "about": "NVENC alone, for recording."
+ },
+ {
+  "name": "PROTON_NVIDIA_NVML",
+  "group": "NVIDIA and other cards",
+  "about": "NVML only, for checking the status of the graphics card."
+ },
+ {
+  "name": "PROTON_NVIDIA_NVOPTIX",
+  "group": "NVIDIA and other cards",
+  "about": "OptiX alone."
+ },
+ {
+  "name": "PROTON_ZLUDA",
+  "group": "NVIDIA and other cards",
+  "about": "Enables CUDA on non-NVIDIA graphics cards."
+ },
+ {
+  "name": "PROTON_PREFER_SDL",
+  "group": "Controllers",
+  "about": "Uses SDL instead of Steam Input to read controllers. Try this if a controller is not detected."
+ },
+ {
+  "name": "PROTON_USE_SDL",
+  "group": "Controllers",
+  "about": "The same as PROTON_PREFER_SDL."
+ },
+ {
+  "name": "PROTON_NO_STEAMINPUT",
+  "group": "Controllers",
+  "about": "Turns Steam Input off for the game."
+ },
+ {
+  "name": "PROTON_DISABLE_HIDRAW",
+  "group": "Controllers",
+  "about": "Blocks direct access to controllers. Use 1 for all controllers or enter their numbers.",
+  "hint": "such as 0x054C/0x0CE6"
+ },
+ {
+  "name": "PROTON_EMULATE_STEAMINPUT",
+  "group": "Controllers",
+  "about": "Uses SDL to emulate Steam Input."
+ },
+ {
+  "name": "PROTON_USE_XALIA",
+  "group": "Controllers",
+  "about": "Lets you use a controller to navigate windows designed for a mouse. 0 turns it off."
+ },
+ {
+  "name": "PROTON_NO_XIM",
+  "group": "Controllers",
+  "about": "Sends each key directly to the game. Try this if keys such as ^ do not work."
+ },
+ {
+  "name": "PROTON_USE_PIPEWIRE",
+  "group": "Sound and video",
+  "about": "Plays sound directly through PipeWire."
+ },
+ {
+  "name": "PROTON_ENABLE_PIPEWIRE",
+  "group": "Sound and video",
+  "about": "The same as PROTON_USE_PIPEWIRE."
+ },
+ {
+  "name": "PROTON_SPATIAL_SOUND",
+  "group": "Sound and video",
+  "about": "Windows spatial sound."
+ },
+ {
+  "name": "WINE_AUDIO_DRIVER",
+  "group": "Sound and video",
+  "about": "The sound drivers to try, in order.",
+  "hint": "such as pipewire,pulse,alsa"
+ },
+ {
+  "name": "PROTON_MEDIA_FORCE_GST",
+  "group": "Sound and video",
+  "about": "Plays videos through GStreamer. Try it when cutscenes are blank or silent."
+ },
+ {
+  "name": "WINE_DO_NOT_CREATE_DXGI_DEVICE_MANAGER",
+  "group": "Sound and video",
+  "about": "Works around incorrect video colours, especially pink."
+ },
+ {
+  "name": "PROTON_USE_WOW64",
+  "group": "Compatibility",
+  "about": "Runs 32-bit games using only 64-bit libraries."
+ },
+ {
+  "name": "PROTON_FORCE_LARGE_ADDRESS_AWARE",
+  "group": "Compatibility",
+  "about": "Lets 32-bit games use 4 GB of memory. On by default. 0 turns it off."
+ },
+ {
+  "name": "PROTON_HEAP_DELAY_FREE",
+  "group": "Compatibility",
+  "about": "Delays freeing memory for games that still use it after releasing it."
+ },
+ {
+  "name": "PROTON_HEAP_ZERO_MEMORY",
+  "group": "Compatibility",
+  "about": "Clears memory before a game gets it."
+ },
+ {
+  "name": "PROTON_USE_WRITECOPY",
+  "group": "Compatibility",
+  "about": "Mimics how Windows shares program memory. Some protection systems check for this."
+ },
+ {
+  "name": "PROTON_LIMIT_ADDRESS_SPACE",
+  "group": "Compatibility",
+  "about": "Gives a game a smaller range of memory addresses."
+ },
+ {
+  "name": "PROTON_SET_GAME_DRIVE",
+  "group": "Compatibility",
+  "about": "Maps the Steam library containing the game to drive S:."
+ },
+ {
+  "name": "PROTON_SET_STEAM_DRIVE",
+  "group": "Compatibility",
+  "about": "Maps the Steam folder to a drive."
+ },
+ {
+  "name": "PROTON_ENABLE_WINEBTH",
+  "group": "Compatibility",
+  "about": "Bluetooth in the game."
+ },
+ {
+  "name": "PROTON_DISCORD_BRIDGE",
+  "group": "Compatibility",
+  "about": "Lets the game tell Discord what you play."
+ },
+ {
+  "name": "HOST_LC_ALL",
+  "group": "Compatibility",
+  "about": "The language and region the game sees.",
+  "hint": "such as ja_JP.UTF-8"
+ },
+ {
+  "name": "PROTON_LOG",
+  "group": "Logs",
+  "about": "Saves a log named steam-<number>.log in your home folder. Slows down the game."
+ },
+ {
+  "name": "PROTON_LOG_DIR",
+  "group": "Logs",
+  "about": "The folder for that log.",
+  "hint": "such as /home/me/logs"
+ },
+ {
+  "name": "PROTON_CRASH_REPORT_DIR",
+  "group": "Logs",
+  "about": "The folder for crash reports.",
+  "hint": "such as /home/me/logs"
+ },
+ {
+  "name": "DXVK_LOG_LEVEL",
+  "group": "Logs",
+  "about": "How much detail DXVK logs.",
+  "hint": "none, error, warn, info, debug"
+ },
+ {
+  "name": "VKD3D_DEBUG",
+  "group": "Logs",
+  "about": "How much detail VKD3D-Proton logs.",
+  "hint": "none, err, info, fixme, warn, trace"
+ },
+ {
+  "name": "WINEDEBUG",
+  "group": "Logs",
+  "about": "What Wine logs. Use -all to turn off logging.",
+  "hint": "such as -all"
+ }
+]

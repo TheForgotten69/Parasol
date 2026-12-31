@@ -221,7 +221,7 @@ impl Addons {
             windows,
             "relimiter".into(),
             "ReLimiter by RankFTW",
-            "Frame limiter with even frame times and low latency, by RHI's author",
+            "Frame limiter with even frame times and low latency, by the creator of RHI",
             Some(Source::Release(latest_of(RELIMITER))),
             Some(format!("https://github.com/{RELIMITER}")),
         );

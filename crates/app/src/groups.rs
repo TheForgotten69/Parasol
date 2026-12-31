@@ -377,7 +377,9 @@ impl Main {
                     });
                 }))
         });
-        let nothing = games.is_empty().then(|| dim(t, l("No game to show here.")));
+        let nothing = games
+            .is_empty()
+            .then(|| dim(t, l("No games to show here.")));
         let head = row()
             .child(div().flex_1().child(section(t, l(title))))
             .children(all);

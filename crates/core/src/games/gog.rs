@@ -46,6 +46,7 @@ pub fn read(root: &Path) -> Option<Found> {
         kind: None,
         prefix: None,
         played: Played::default(),
+        rom: None,
     };
     let start = root.join("start.sh");
     // The game's name, its version, and more, one on each line.

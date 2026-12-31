@@ -1,6 +1,9 @@
 pub mod about;
 pub mod addons;
 pub mod beat;
+pub mod covers;
+pub mod grids;
 pub mod luma;
 pub mod packs;
 pub mod renodx;
+pub mod tags;

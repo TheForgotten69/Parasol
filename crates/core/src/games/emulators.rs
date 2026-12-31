@@ -1,4 +1,4 @@
-use super::{Found, Kind, Launcher, Played, Sandbox};
+use super::{Found, Game, Kind, Launcher, Played, Sandbox};
 use crate::base::dirs::Dirs;
 use std::path::{Path, PathBuf};
 
@@ -87,6 +87,7 @@ fn find(programs: &[PathBuf], flatpaks: &[PathBuf], images: &[PathBuf]) -> Vec<F
                 kind: Some(Kind::Emulator),
                 prefix: None,
                 played: Played::default(),
+                rom: None,
             });
         }
     }
@@ -106,28 +107,57 @@ fn own(name: &str, path: &Path) -> Found {
         kind: Some(Kind::Emulator),
         prefix: None,
         played: Played::default(),
+        rom: None,
     }
 }
 
+/// Whether a file is one of its AppImages or programs.
+fn is_of(Known(name, programs, _): &Known, file: &str) -> bool {
+    let lower = file.to_ascii_lowercase();
+    // `Eden` starts other names too: a letter must not follow.
+    let rest = lower.strip_prefix(&name.to_ascii_lowercase());
+    let is_named = rest.is_some_and(|rest| !rest.starts_with(char::is_alphabetic));
+    is_named && lower.ends_with(".appimage") || programs.contains(&file)
+}
+
+/// Where a launcher of this name is, whose AppImages start with it too. The newest of those.
+pub fn launcher(dirs: &Dirs, name: &'static str, program: &'static str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let installed = std::env::split_paths(&path).map(|at| at.join(program));
+    let known = Known(name, &[], &[]);
+    let kept = || {
+        let images = IMAGES.iter().map(|at| dirs.home.join(at));
+        let images = images.flat_map(|at| kept_in(&at, &known));
+        images
+            .filter_map(|image| image.executable)
+            .max_by_key(|at| std::fs::metadata(at).and_then(|m| m.modified()).ok())
+    };
+    installed.into_iter().find(|at| at.is_file()).or_else(kept)
+}
+
+/// What Flathub calls an emulator, however it is installed here.
+pub fn flatpaks_of(game: &Game) -> &'static [&'static str] {
+    let file = game.executable.as_deref().and_then(Path::file_name);
+    let file = file.unwrap_or_default().to_string_lossy();
+    let id = game.id.strip_prefix("emulator:").unwrap_or_default();
+    let known = KNOWN
+        .iter()
+        .find(|known| known.2.contains(&id) || is_of(known, &file));
+    known.map_or(&[], |known| known.2)
+}
+
 /// AppImages, and programs unpacked under their own name.
-fn kept_in(folder: &Path, Known(name, programs, _): &Known) -> Vec<Found> {
+fn kept_in(folder: &Path, known: &Known) -> Vec<Found> {
     let mut images: Vec<PathBuf> = std::fs::read_dir(folder)
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|entry| {
-            let file = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            // `Eden` starts other names too: a letter must not follow.
-            let rest = file.strip_prefix(&name.to_ascii_lowercase());
-            let is_named = rest.is_some_and(|rest| !rest.starts_with(char::is_alphabetic));
-            is_named && file.ends_with(".appimage")
-                || programs.iter().any(|one| entry.file_name() == *one)
-        })
+        .filter(|entry| is_of(known, &entry.file_name().to_string_lossy()))
         .map(|entry| entry.path())
         .filter(|path| path.is_file())
         .collect();
     images.sort();
-    images.iter().map(|path| own(name, path)).collect()
+    images.iter().map(|path| own(known.0, path)).collect()
 }
 
 #[cfg(test)]

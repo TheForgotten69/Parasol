@@ -52,10 +52,20 @@ fn tokens(text: &str) -> Result<Vec<Token>> {
                             Some((_, 'n')) => value.push('\n'),
                             Some((_, 't')) => value.push('\t'),
                             Some((_, c)) => value.extend(['\\', c]),
-                            None => return Err(Error::format("unfinished text in a VDF file")),
+                            None => {
+                                return Err(Error::format(
+                                    "a text string in a VDF file is \
+                                                         incomplete",
+                                ));
+                            }
                         },
                         Some((_, c)) => value.push(c),
-                        None => return Err(Error::format("unfinished text in a VDF file")),
+                        None => {
+                            return Err(Error::format(
+                                "a text string in a VDF file is \
+                                                         incomplete",
+                            ));
+                        }
                     }
                 };
                 out.push(Token::Text(value, start..end));
@@ -83,7 +93,7 @@ fn tokens(text: &str) -> Result<Vec<Token>> {
 pub fn parse(text: &str) -> Result<Node> {
     let mut open = vec![Node::default()];
     let mut key: Option<String> = None;
-    let misplaced = || Error::format("a brace is misplaced in a VDF file");
+    let misplaced = || Error::format("a brace is in the wrong place in a VDF file");
     for token in tokens(text)? {
         match (token, key.take()) {
             (Token::Text(text, _), None) => key = Some(text),
@@ -114,8 +124,19 @@ pub fn parse(text: &str) -> Result<Node> {
     }
 }
 
-/// The binary form Steam keeps its caches in. A number is given as its text.
-pub fn parse_binary(bytes: &[u8]) -> Result<Node> {
+fn text<'a>(take: &mut impl FnMut(usize) -> Result<&'a [u8]>) -> Result<String> {
+    let mut out = Vec::new();
+    loop {
+        match take(1)?[0] {
+            0 => return Ok(String::from_utf8_lossy(&out).into_owned()),
+            byte => out.push(byte),
+        }
+    }
+}
+
+/// The binary form Steam keeps its caches in. A number is given as its text. With `names`, a key
+/// is written as its place among them.
+pub fn parse_binary(bytes: &[u8], names: Option<&[String]>) -> Result<Node> {
     let short = || Error::format("a binary VDF file ends too early");
     let mut rest = bytes;
     let mut take = |number: usize| {
@@ -140,16 +161,16 @@ pub fn parse_binary(bytes: &[u8]) -> Result<Node> {
             }
             continue;
         }
-        let mut text = || {
-            let mut out = Vec::new();
-            loop {
-                match take(1)?[0] {
-                    0 => return Ok::<_, Error>(String::from_utf8_lossy(&out).into_owned()),
-                    byte => out.push(byte),
-                }
+        let key = match names {
+            None => text(&mut take)?,
+            Some(names) => {
+                let four = take(4)?.try_into().map_err(|_| short())?;
+                let nth = usize::try_from(u32::from_le_bytes(four)).ok();
+                nth.and_then(|nth| names.get(nth))
+                    .cloned()
+                    .ok_or_else(|| Error::format("a binary VDF file has a key with no name"))?
             }
         };
-        let key = text()?;
         let value = match kind {
             0 => {
                 open.push(Node {
@@ -158,7 +179,7 @@ pub fn parse_binary(bytes: &[u8]) -> Result<Node> {
                 });
                 continue;
             }
-            1 => text()?,
+            1 => text(&mut take)?,
             2 | 4 | 6 => {
                 let four = take(4)?.try_into().map_err(|_| short())?;
                 i32::from_le_bytes(four).to_string()
@@ -171,7 +192,11 @@ pub fn parse_binary(bytes: &[u8]) -> Result<Node> {
                 let eight = take(8)?.try_into().map_err(|_| short())?;
                 i64::from_le_bytes(eight).to_string()
             }
-            _ => return Err(Error::format("a binary VDF file holds an unknown kind")),
+            _ => {
+                return Err(Error::format(
+                    "a binary VDF file contains an unknown value type",
+                ));
+            }
         };
         open.last_mut().ok_or_else(short)?.children.push(Node {
             key,
@@ -193,11 +218,11 @@ mod tests {
     #[test]
     fn the_binary_form_is_read_and_a_cut_one_refused() {
         let whole = b"\0a\0\x01b\0hi\0\x02n\0\xff\xff\xff\xff\x08\x08";
-        let root = parse_binary(whole).unwrap();
+        let root = parse_binary(whole, None).unwrap();
         assert_eq!(root.at(&["a"]).unwrap().text("b"), Some("hi"));
         assert_eq!(root.at(&["a"]).unwrap().text("n"), Some("-1"));
-        assert!(parse_binary(&whole[..9]).is_err());
-        assert!(parse_binary(b"\x55a\0").is_err());
+        assert!(parse_binary(&whole[..9], None).is_err());
+        assert!(parse_binary(b"\x55a\0", None).is_err());
     }
 
     #[test]

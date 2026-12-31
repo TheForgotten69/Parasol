@@ -83,7 +83,7 @@ fn put_back(data: &Path, id: &str) -> Result<()> {
     match names.is_empty() {
         true => Ok(()),
         false => Err(Error::refused(format!(
-            "These mod files couldn't be put back: {}",
+            "Could not restore these mod files: {}",
             names.join(", ")
         ))),
     }
@@ -211,8 +211,7 @@ impl Parasol {
     }
 
     pub fn state_of(&self, game: &Game) -> Running {
-        let ids = game.executable.as_deref().map(process::of);
-        match ids.unwrap_or_default().as_slice() {
+        match programs_of(game).as_slice() {
             [] => Running::No,
             ids if ids.iter().all(|id| process::is_stopped(*id)) => Running::Suspended,
             _ => Running::Yes,
@@ -220,24 +219,37 @@ impl Parasol {
     }
 
     pub fn suspend(&self, game: &Game, on: bool) -> Result<()> {
-        let ids = game.executable.as_deref().map(process::of);
-        match ids.unwrap_or_default() {
+        match programs_of(game) {
             ids if ids.is_empty() => Err(Error::refused("The game is not running")),
             ids => process::stop(&ids, on),
         }
     }
 }
 
+/// What runs a game now. An emulator's program runs all of its games.
+fn programs_of(game: &Game) -> Vec<u32> {
+    let mut ids = game
+        .executable
+        .as_deref()
+        .map(process::of)
+        .unwrap_or_default();
+    if let Some(file) = game.rom.as_ref().and_then(|rom| rom.file.to_str()) {
+        ids.retain(|id| process::command_has(*id, file));
+    }
+    ids
+}
+
 /// The files of what is installed that a game or ReShade loads by itself.
 fn mod_files(game: &Game) -> Result<Vec<PathBuf>> {
     if game.kind != Kind::Windows {
         return Err(Error::refused(
-            "Only a Windows game's mods are files beside it. Switch the native ReShade off instead",
+            "Only Windows games store mod files alongside the game. Turn off native ReShade \
+             instead",
         ));
     }
     let root = game
         .folder()
-        .ok_or_else(|| Error::refused("Choose the program this game starts first"))?;
+        .ok_or_else(|| Error::refused("First choose the program this game starts"))?;
     let folder = Folder::of_game(root);
     let loaded = [".dll", ".asi", ".addon", ".addon32", ".addon64"];
     let mut out = Vec::new();

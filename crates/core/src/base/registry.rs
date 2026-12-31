@@ -32,7 +32,7 @@ fn read(prefix: &Path) -> Result<String> {
     match text.starts_with(HEADER) {
         true => Ok(text),
         false => Err(Error::format(format!(
-            "{} is not a registry Parasol can read",
+            "Parasol cannot read {} as a registry",
             file(prefix).display()
         ))),
     }
@@ -47,7 +47,7 @@ pub fn is_there(prefix: &Path) -> bool {
 pub fn check_unused(prefix: &Path) -> Result<()> {
     match process::uses_prefix(prefix) {
         true => Err(Error::refused(
-            "The game's Wine is still running. Close the game, wait a few seconds and try again",
+            "Wine is still running for this game. Close the game, wait a few seconds and try again",
         )),
         false => Ok(()),
     }

@@ -17,6 +17,7 @@ use gpui::{
 };
 use jiff::{Timestamp, ToSpan, ZonedDateTime, civil::Date, tz::TimeZone};
 use parasol_core::base::files::plain_name;
+use parasol_core::base::web::encoded;
 use parasol_core::games::Game;
 use parasol_core::games::achievements::Achievement;
 use parasol_core::games::sessions::Session;
@@ -535,7 +536,8 @@ impl Main {
         let changes = &self.beside.changes;
         if changes.is_empty() {
             let text = l(
-                "Nothing has changed yet. What Parasol installs, updates and removes here shows up.",
+                "Nothing has changed yet. Parasol lists everything it installs, updates or \
+                 removes here.",
             );
             return card.child(body().child(note(t, text)));
         }
@@ -650,7 +652,10 @@ impl Main {
             )
             .child(progress(t, share))
             .when(all.iter().all(|one| one.rarity.is_none()), |d| {
-                d.child(note(t, l("Steam did not tell how rare they are.")).text_size(px(11.)))
+                d.child(
+                    note(t, l("Steam did not say how rare these achievements are."))
+                        .text_size(px(11.)),
+                )
             });
         let shows = self.look.shows_secrets;
         let secrets = Button::new("secrets", l("Show hidden"))
@@ -828,7 +833,7 @@ impl Main {
             Some(Some(about)) => about,
             None => return card.child(body().child(note(t, l("Loading...")))),
             Some(None) => {
-                let text = l("Its store tells nothing of this game.");
+                let text = l("The store has no information about this game.");
                 return card.child(body().child(note(t, text)));
             }
         };
@@ -917,9 +922,13 @@ impl Main {
         let mut holds = div().flex().flex_col().gap(px(14.)).child(figures);
         if sessions.is_empty() {
             let text = match game.steam_app() {
-                Some(_) => l("Nothing to show yet: Steam's log tells of no session of this game."),
+                Some(_) => l(
+                    "Nothing to show yet. The Steam log has no record of you playing \
+                              this game.",
+                ),
                 None => l(
-                    "Nothing to show yet. From now on Parasol notes when you play, while it's open.",
+                    "Nothing to show yet. From now on, Parasol tracks when you play while it is \
+                     open.",
                 ),
             };
             holds = holds.child(note(t, text));
@@ -1026,7 +1035,7 @@ impl Main {
                     .child(
                         row()
                             .child(
-                                dim(t, lf("You've played {0}", &[&lasting(played)]))
+                                dim(t, lf("You have played {0}", &[&lasting(played)]))
                                     .flex_1()
                                     .min_w_0()
                                     .truncate()
@@ -1051,7 +1060,7 @@ impl Main {
                 None => note(t, text).text_size(px(12.)).into_any_element(),
             }
         });
-        let search = crate::page::encoded(&game.name);
+        let search = encoded(&game.name);
         let search = format!("https://howlongtobeat.com/?q={search}");
         let other = link(
             "hltb",
@@ -1091,7 +1100,7 @@ impl Main {
         };
         let card = self.card_of(t, Card::Screenshots, more, cx);
         if shots.is_empty() {
-            let text = l("No screenshots of this game yet. Steam takes one with F12.");
+            let text = l("No screenshots of this game yet. Press F12 to take one in Steam.");
             return card.child(body().child(note(t, text)));
         }
         const MOST: usize = 24;
@@ -1143,7 +1152,7 @@ impl Main {
             (Some(news), Some(_)) if !news.is_empty() => news,
             (told, app) => {
                 let text = match (told, app) {
-                    (_, None) => l("This game isn't on Steam, so there's no news for it."),
+                    (_, None) => l("This game is not on Steam, so there is no news for it."),
                     (None, _) => l("Loading..."),
                     _ => l("There are no posts for this game yet."),
                 };
@@ -1455,7 +1464,7 @@ impl Main {
                 t,
                 match number > MOST {
                     true => lf(
-                        "The first {0} of {1}: search for the others.",
+                        "Showing the first {0} of {1}. Search to find the rest.",
                         &[&MOST, &number],
                     ),
                     false => lf("{0} games with a mod", &[&number]),

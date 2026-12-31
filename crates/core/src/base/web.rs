@@ -25,7 +25,9 @@ fn failed(url: &str, e: ureq::Error) -> Error {
     }
     Error::Network(match e {
         ureq::Error::StatusCode(403 | 429) if host == "api.github.com" => {
-            "GitHub refuses more requests from this address for now; try again in an hour".into()
+            "GitHub is temporarily blocking further requests from this address. Try again in an \
+             hour"
+                .into()
         }
         e => format!("{host}: {e}"),
     })
@@ -90,6 +92,37 @@ pub fn text(url: &str) -> Result<String> {
         .ok_or_else(|| Error::Network(format!("{url}: no answer")))
 }
 
+/// A text of SteamGridDB's, the only one that is told the user's key to it.
+pub fn text_with(url: &str, key: &str) -> Result<String> {
+    if !url.starts_with("https://www.steamgriddb.com/api/") {
+        return Err(Error::refused("The key is for SteamGridDB only"));
+    }
+    let asked = agent(PAGE).get(url);
+    let asked = asked.header("Authorization", format!("Bearer {key}"));
+    let mut answer = asked.call().map_err(|e| match e {
+        ureq::Error::StatusCode(401 | 403) => {
+            Error::refused("SteamGridDB does not accept this key")
+        }
+        e => failed(url, e),
+    })?;
+    let body = answer.body_mut().with_config().limit(MOST_PAGE);
+    body.read_to_string().map_err(|e| failed(url, e))
+}
+
+/// A text as it is written in an address.
+pub fn encoded(text: &str) -> String {
+    let mut out = String::new();
+    for byte in text.bytes() {
+        match byte {
+            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' | b'.' => {
+                out.push(byte.into());
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    out
+}
+
 pub struct File {
     pub bytes: Vec<u8>,
     pub tag: Option<String>,
@@ -123,7 +156,7 @@ pub fn file(url: &str, tag: Option<&str>) -> Result<Option<File>> {
         .read_to_vec()
         .map_err(|e| failed(url, e))?;
     match bytes.is_empty() {
-        true => Err(Error::Network(format!("{url}: an empty file"))),
+        true => Err(Error::Network(format!("{url}: the file is empty"))),
         false => Ok(Some(File { bytes, tag })),
     }
 }
@@ -150,10 +183,14 @@ pub fn download(url: &str, tag: Option<&str>, to: &Path) -> Result<Option<Option
         .with_config()
         .limit(MOST_LARGE_FILE)
         .reader();
-    let size = std::io::copy(&mut body, &mut file)
-        .map_err(|e| Error::Network(format!("{url} stopped half way: {e}")))?;
+    let size = std::io::copy(&mut body, &mut file).map_err(|e| {
+        Error::Network(format!(
+            "The download from {url} stopped before it finished: \
+                                             {e}"
+        ))
+    })?;
     match size {
-        0 => Err(Error::Network(format!("{url}: an empty file"))),
+        0 => Err(Error::Network(format!("{url}: the file is empty"))),
         _ => Ok(Some(tag)),
     }
 }
@@ -172,13 +209,56 @@ pub fn check(name: &str, bytes: &[u8], sha256: Option<&str>) -> Result<()> {
     sha256.map_or(Ok(()), |sha256| checked(name, bytes, sha256))
 }
 
-/// A picture, kept once downloaded, as a file to show.
-pub fn picture(cache: &Path, url: &str) -> Result<PathBuf> {
+fn picture_at(cache: &Path, url: &str) -> PathBuf {
     let ending = url.rsplit('.').next().filter(|e| e.len() <= 4);
     let name = files::sha256(url.as_bytes());
-    let to = cache
+    cache
         .join("pictures")
-        .join(format!("{}.{}", &name[..32], ending.unwrap_or("jpg")));
+        .join(format!("{}.{}", &name[..32], ending.unwrap_or("jpg")))
+}
+
+/// The first of these that is here.
+pub fn picture_kept(cache: &Path, urls: &[String]) -> Option<PathBuf> {
+    let mut places = urls.iter().map(|url| picture_at(cache, url));
+    places.find(|at| at.is_file())
+}
+
+/// The first of these there is, downloaded where it is not here. One that is not there is not
+/// asked for again for a month.
+pub fn first_picture(cache: &Path, urls: &[String]) -> Option<PathBuf> {
+    const MONTH: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+    for url in urls {
+        let to = picture_at(cache, url);
+        if to.is_file() {
+            return Some(to);
+        }
+        let gone = to.with_extension("none");
+        let asked = gone.metadata().and_then(|told| told.modified()).ok();
+        if asked.is_some_and(|at| at.elapsed().is_ok_and(|since| since < MONTH)) {
+            continue;
+        }
+        match bytes(url) {
+            // A page that says there is none may be given as if it were one.
+            Ok(bytes) if is_picture(&bytes) => {
+                return files::write(&to, &bytes).is_ok().then_some(to);
+            }
+            Ok(_) | Err(Error::Missing(_)) => {
+                let _ = files::write(&gone, b"");
+            }
+            // The next would be a worse one, and kept in its place.
+            Err(_) => return None,
+        }
+    }
+    None
+}
+
+fn is_picture(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"\x89PNG") || bytes.starts_with(b"\xff\xd8\xff")
+}
+
+/// A picture, kept once downloaded, as a file to show.
+pub fn picture(cache: &Path, url: &str) -> Result<PathBuf> {
+    let to = picture_at(cache, url);
     if !to.is_file() {
         files::write(&to, &bytes(url)?)?;
     }
@@ -238,6 +318,16 @@ fn api(cache: &Path, url: &str) -> Result<String> {
 /// The text at `url`, kept while it is `fresh`, and past that when there is no newer one to be had.
 pub fn answer(cache: &Path, url: &str, fresh: Duration) -> Result<String> {
     answer_with(cache, url, fresh, text)
+}
+
+/// The same, asked for in another way than by its address alone.
+pub fn answer_by(
+    cache: &Path,
+    url: &str,
+    fresh: Duration,
+    ask: impl Fn(&str) -> Result<String>,
+) -> Result<String> {
+    answer_with(cache, url, fresh, ask)
 }
 
 fn answer_at(cache: &Path, url: &str) -> PathBuf {
@@ -318,9 +408,24 @@ fn read_release(url: &str, answer: &str, tag: &str) -> Result<Release> {
 
 /// Newest first, as GitHub gives them, drafts left out.
 pub fn releases(cache: &Path, repository: &str) -> Result<Vec<Release>> {
-    let url = format!("https://api.github.com/repos/{repository}/releases?per_page=10");
-    let mut releases: Vec<Release> = serde_json::from_str(&api(cache, &url)?)
-        .map_err(|e| Error::format(format!("{repository}'s releases: {e}")))?;
+    read_releases(repository, &api(cache, &releases_of(repository))?)
+}
+
+/// Those last heard of, without asking.
+pub fn kept_releases(cache: &Path, repository: &str) -> Vec<Release> {
+    let kept = std::fs::read_to_string(answer_at(cache, &releases_of(repository)));
+    kept.ok()
+        .and_then(|text| read_releases(repository, &text).ok())
+        .unwrap_or_default()
+}
+
+fn releases_of(repository: &str) -> String {
+    format!("https://api.github.com/repos/{repository}/releases?per_page=10")
+}
+
+fn read_releases(repository: &str, text: &str) -> Result<Vec<Release>> {
+    let mut releases: Vec<Release> = serde_json::from_str(text)
+        .map_err(|e| Error::format(format!("Releases for {repository}: {e}")))?;
     releases.retain(|r| !r.draft);
     Ok(releases)
 }

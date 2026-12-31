@@ -149,7 +149,7 @@ pub fn folder(root: &Path) -> Folder {
 pub fn swap(cache: &Path, root: &Path, found: &Found, to: &Download) -> Result<()> {
     if !fits(found.kind, &to.version, found.version.as_deref()) {
         return Err(Error::refused(format!(
-            "This game's Streamline {} cannot be replaced by {}",
+            "Streamline {} for this game cannot be replaced with {}",
             found.version.as_deref().unwrap_or_default(),
             to.version
         )));
@@ -178,7 +178,7 @@ fn put(root: &Path, found: &Found, version: &str, dlls: &[archive::Entry]) -> Re
     }
     if files.is_empty() {
         return Err(Error::format(format!(
-            "The download has none of this game's {} files",
+            "The download contains none of the {} files for this game",
             found.kind.name()
         )));
     }

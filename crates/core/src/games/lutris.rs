@@ -1,13 +1,15 @@
+use super::proton::{NEWEST_GE, Runner};
 use super::{Found, Kind, Launcher, Played, Sandbox};
 use crate::base::dirs::Dirs;
 use crate::base::error::{Error, Result};
-use crate::base::{files, process};
+use crate::base::process;
+use crate::base::yaml::{self, key, list, pairs, written};
 use crate::install::launch;
 use rusqlite::{Connection, OpenFlags};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 use yaml_rust2::yaml::Hash;
-use yaml_rust2::{Yaml, YamlEmitter, YamlLoader};
+use yaml_rust2::{Yaml, YamlLoader};
 
 const FLATPAK: &str = "net.lutris.Lutris";
 
@@ -31,6 +33,11 @@ impl Place {
             data: data.join("lutris"),
             config: config.join("lutris"),
         }
+    }
+
+    /// Where it keeps the Wines and Protons it had itself.
+    pub fn runners(&self) -> PathBuf {
+        self.data.join("runners/wine")
     }
 
     fn rows(&self) -> Vec<Row> {
@@ -69,49 +76,17 @@ struct Kept {
     is_wine: bool,
 }
 
-fn yaml(path: &Path) -> Result<Hash> {
-    let failed = |what: String| Error::format(format!("{}: {what}", path.display()));
-    let mut read = YamlLoader::load_from_str(&files::read_text(path)?)
-        .map_err(|e| failed(e.to_string()))?
-        .into_iter();
-    match read.next() {
-        Some(Yaml::Hash(all)) if read.next().is_none() => Ok(all),
-        None => Ok(Hash::new()),
-        _ => Err(failed("not as Lutris writes it".into())),
-    }
-}
-
-fn key(name: &str) -> Yaml {
-    Yaml::String(name.into())
-}
-
-fn written(value: &Yaml) -> Option<String> {
-    match value {
-        Yaml::String(text) | Yaml::Real(text) => Some(text.clone()),
-        Yaml::Integer(number) => Some(number.to_string()),
-        Yaml::Boolean(is) => Some(is.to_string()),
-        Yaml::Null => Some(String::new()),
-        _ => None,
-    }
-}
-
-fn pairs(list: Option<&Yaml>) -> Option<Vec<(String, String)>> {
-    let list = list?.as_hash()?.iter();
-    let pair = |(name, value): (&Yaml, &Yaml)| Some((written(name)?, written(value)?));
-    Some(list.filter_map(pair).collect())
-}
-
 impl Kept {
     fn read(place: &Place, slug: &str) -> Result<Self> {
         let row = place.rows().into_iter().find(|row| row.slug == slug);
         let row = row.ok_or_else(|| Error::refused("Lutris no longer has this game"))?;
         let file = place.file(&format!("games/{}.yml", row.config));
-        let file = file.ok_or_else(|| Error::refused("Lutris has no settings of this game"))?;
-        let all = yaml(&file)?;
+        let file = file.ok_or_else(|| Error::refused("Lutris has no settings for this game"))?;
+        let all = yaml::read(&file)?;
         let of = |section: &str, name: &str| all.get(&key(section))?.as_hash()?.get(&key(name));
         // A game's own list stands in place of the one all of Wine's games have.
         let every = || {
-            let every = yaml(&place.file("runners/wine.yml")?).ok()?;
+            let every = yaml::read(&place.file("runners/wine.yml")?).ok()?;
             pairs(every.get(&key("wine"))?.as_hash()?.get(&key("overrides")))
         };
         Ok(Self {
@@ -162,18 +137,26 @@ impl Kept {
     }
 }
 
-fn list(pairs: impl IntoIterator<Item = (String, String)>) -> Yaml {
-    let pairs = pairs.into_iter();
-    Yaml::Hash(
-        pairs
-            .map(|(name, value)| (Yaml::String(name), Yaml::String(value)))
-            .collect(),
-    )
-}
-
 /// What Lutris starts a game with, as a line of launch options.
 pub fn launch_options(place: &Place, slug: &str) -> Result<String> {
     Ok(Kept::read(place, slug)?.line())
+}
+
+/// What Lutris runs a game of Wine's with: the game's own, else that of all, else the newest
+/// GE-Proton.
+pub fn runner(place: &Place, slug: &str) -> Option<Runner> {
+    let kept = Kept::read(place, slug).ok()?;
+    let of = |all: &Hash| {
+        let version = written(all.get(&key("wine"))?.as_hash()?.get(&key("version"))?)?;
+        Some(version).filter(|version| !version.is_empty())
+    };
+    let every = || of(&yaml::read(&place.file("runners/wine.yml")?).ok()?);
+    let version = of(&kept.all).or_else(every);
+    Some(match version.as_deref() {
+        None | Some("ge-proton") => Runner::Name(NEWEST_GE.into()),
+        Some("system" | "custom") => Runner::Wine("Wine".into()),
+        Some(version) => Runner::Name(version.into()),
+    })
 }
 
 /// Lutris writes a game's settings whole when they are changed there, so it must not run. The
@@ -181,7 +164,7 @@ pub fn launch_options(place: &Place, slug: &str) -> Result<String> {
 pub fn set_launch_options(place: &Place, slug: &str, line: &str) -> Result<()> {
     if process::named("lutris") {
         return Err(Error::refused(
-            "Close Lutris first: it would write its own settings over these",
+            "Close Lutris first. Otherwise, it will overwrite these settings with its own",
         ));
     }
     let mut kept = Kept::read(place, slug)?;
@@ -197,13 +180,7 @@ pub fn set_launch_options(place: &Place, slug: &str, line: &str) -> Result<()> {
     kept.set("system", "env", list(set));
     let arguments = launch::arguments(line).unwrap_or_default();
     kept.set("game", "args", Yaml::String(arguments));
-    let mut text = String::new();
-    YamlEmitter::new(&mut text)
-        .dump(&Yaml::Hash(kept.all))
-        .map_err(|e| Error::format(format!("{}: {e}", kept.file.display())))?;
-    let before = files::read(&kept.file)?;
-    files::write(&kept.file.with_extension("yml.parasol-backup"), &before)?;
-    files::write(&kept.file, format!("{text}\n").as_bytes())
+    yaml::write(&kept.file, kept.all)
 }
 
 struct Row {
@@ -273,6 +250,7 @@ fn read(place: &Place, sandbox: &Sandbox) -> Vec<Found> {
                     "linux" => Kind::Native,
                     _ => Kind::Windows,
                 }),
+                rom: None,
             })
         })
         .collect()
@@ -314,6 +292,8 @@ mod tests {
         let before = "A=1 WINEDLLOVERRIDES=x=b %command% -a";
         assert_eq!(launch_options(&place, "one").unwrap(), before);
         assert!(launch_options(&place, "two").is_err());
+        let is = |name: &str| Some(Runner::Name(name.into()));
+        assert_eq!(runner(&place, "one"), is("ge"));
         let line = "B=2 A=1 WINEDLLOVERRIDES='x=b;dxgi=n,b' %command%";
         if process::named("lutris") {
             assert!(set_launch_options(&place, "one", line).is_err());

@@ -1,11 +1,12 @@
 //! What can be put in a Windows game, and the DLSS files it has.
 
+use crate::extras::is_extra;
 use crate::lang::{l, l_of, lf};
-use crate::page::{columns, group, row, wrapping};
+use crate::page::{group, row, wrapping};
 use crate::panel::Section;
 use crate::theme::{Paint, Theme};
 use crate::view::{Main, Then};
-use crate::widgets::{Button, Switch, callout, card, dim, grid, heading, link, pill, segment};
+use crate::widgets::{Button, Switch, callout, card, dim, heading, link, pill, segment, tag};
 use gpui::{
     Context, Div, FontWeight, ParentElement, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder, px,
@@ -35,6 +36,55 @@ pub fn entry(t: &Theme, name: &str, version: Option<String>, about: &str) -> Div
     )
 }
 
+/// A shader pack or an add-on: who made it is told after its name, and what it is for below.
+pub fn listed(
+    t: &Theme,
+    id: &str,
+    (name, about): (&str, &str),
+    version: Option<String>,
+    tags: &[&'static str],
+    page: Option<String>,
+) -> Div {
+    let (name, by) = match name.split_once(" by ") {
+        Some((name, by)) => (name, Some(format!("by {by}"))),
+        None => (name, None),
+    };
+    let title = div()
+        .font_weight(FontWeight::MEDIUM)
+        .child(name.to_string());
+    let version = version.map(|text| div().text_size(px(12.)).text_color(t.good).child(text));
+    let small = |text| dim(t, text).text_size(px(12.));
+    let page = page.map(|page| {
+        let text = match page.contains("//github.com/") {
+            true => "GitHub",
+            false => l("Website"),
+        };
+        link(format!("page-{id}"), Some("link"), text, move |_, _, cx| {
+            cx.open_url(&page)
+        })
+    });
+    let tags = tags.iter().map(|one| tag(t, l(one)).py(px(0.)));
+    row().gap(px(12.)).child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .child(
+                wrapping()
+                    .child(title)
+                    .children(by.map(small))
+                    .children(version),
+            )
+            .child(dim(t, about.to_string()))
+            .child(
+                wrapping()
+                    .mt(px(5.))
+                    .gap(px(6.))
+                    .children(tags)
+                    .children(page),
+            ),
+    )
+}
+
 /// Core's words in the user's language.
 fn told(told: &Told) -> String {
     let holds: Vec<&dyn std::fmt::Display> = told.holds.iter().map(|one| one as _).collect();
@@ -53,6 +103,8 @@ fn project(component: &Component) -> Option<&'static str> {
         Component::Luma => "https://github.com/Filoppi/Luma-Framework/wiki/Mods-List",
         Component::OptiScaler => "https://github.com/optiscaler/OptiScaler/wiki/Compatibility-List",
         Component::ReFramework => "https://github.com/praydog/REFramework",
+        Component::Dxvk => "https://github.com/EndlesslyFlowering/dxvk",
+        Component::AsiLoader => "https://github.com/ThirteenAG/Ultimate-ASI-Loader",
         _ => return None,
     })
 }
@@ -104,7 +156,8 @@ pub fn foot() -> Div {
 fn what(component: &Component) -> &'static str {
     match component {
         Component::ReShade => "Injector",
-        Component::RenoDx | Component::Luma => "HDR mod",
+        Component::RenoDx | Component::Luma | Component::Dxvk => "HDR mod",
+        Component::AsiLoader => "Mod loader",
         Component::OptiScaler => "Upscaler",
         Component::ReFramework => "Mod framework",
         _ => "Mod",
@@ -146,7 +199,7 @@ impl Main {
         }
         let parts = status.parts.iter();
         let mut out: Vec<_> = parts
-            .filter(|part| part.component != Component::OptiScaler)
+            .filter(|part| !is_extra(&part.component))
             .map(|part| self.part(t, part, status, cx))
             .collect();
         let of = |role| status.addons.iter().filter(move |one| one.role == role);
@@ -222,28 +275,13 @@ impl Main {
         )
     }
 
-    /// What RHI keeps apart from what most games are given.
-    pub(crate) fn extras(
+    pub(crate) fn part(
         &self,
         t: &Theme,
+        part: &Part,
         status: &Status,
-        width: f32,
         cx: &mut Context<Self>,
     ) -> Div {
-        let parts = status.parts.iter();
-        let parts = parts.filter(|part| part.component == Component::OptiScaler);
-        let cards: Vec<_> = parts.map(|part| self.part(t, part, status, cx)).collect();
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(14.))
-            .child(grid(columns(width, 290., cards.len())).children(cards))
-            .when(!status.settings.is_empty(), |d| {
-                d.child(self.options(t, status, cx))
-            })
-    }
-
-    fn part(&self, t: &Theme, part: &Part, status: &Status, cx: &mut Context<Self>) -> Div {
         let has_notes = match part.component {
             Component::RenoDx => status.mod_notes.is_some() || status.notes.is_some(),
             _ => false,
@@ -425,7 +463,7 @@ impl Main {
         let pages = [
             ("info-own", l("Open its page"), own),
             ("info-more", l("More about this game"), more),
-            ("info-project", l("The project's own page"), project),
+            ("info-project", l("Project page"), project),
         ];
         let pages = pages.into_iter().filter_map(|(id, text, url)| {
             let url = url?;
@@ -492,10 +530,11 @@ impl Main {
                 )),
         );
         let mut out = Vec::new();
-        if *component == Component::OptiScaler && !status.settings.is_empty() {
-            out.push(self.options(t, status, cx));
+        if *component == Component::OptiScaler {
+            out.extend(self.optiscaler(t, status, cx));
         }
         if *component == Component::ReShade {
+            out.push(self.versions(t, status, component, cx));
             let to = [Section::Shaders, Section::Addons, Section::Presets];
             let to = to.map(|section| {
                 Button::new(section.name(), l(section.name())).on_click(cx.listener(
@@ -582,7 +621,23 @@ impl Main {
         );
     }
 
-    pub(crate) fn dlss(&self, t: &Theme, status: &Status, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn dlss(
+        &self,
+        t: &Theme,
+        game: &Game,
+        status: &Status,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let has_any = !status.dlss.is_empty() || !self.parasol.choice(&game.id).render.is_empty();
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .child(self.dlss_files(t, status, cx))
+            .when(has_any, |d| d.child(self.render_card(t, game, cx)))
+    }
+
+    fn dlss_files(&self, t: &Theme, status: &Status, cx: &mut Context<Self>) -> Div {
         const MOST: usize = 6;
         let idle = self.busy.is_none();
         let rows = status.dlss.iter().map(|one| {
@@ -590,9 +645,9 @@ impl Main {
             let component = Component::Dlss(kind);
             let now = one.version.as_deref();
             let about = match (one.is_swapped, one.versions.is_empty()) {
-                (true, _) => l("Swapped. The game's own is kept aside."),
-                (false, true) => l("The game's own. No other version fits it."),
-                (false, false) => l("The game's own."),
+                (true, _) => l("Replaced. Parasol saved the original game version."),
+                (false, true) => l("Original game version. No other version is compatible."),
+                (false, false) => l("Original game version."),
             };
             let versions = one.versions.iter().take(MOST).enumerate();
             let versions = versions.map(|(nth, download)| {
@@ -623,9 +678,13 @@ impl Main {
                     one.is_swapped,
                     |d| {
                         d.child(
-                            Button::new(("restore", kind as usize), l("Put the game's own back"))
-                                .enabled(idle)
-                                .on_click(restore),
+                            Button::new(
+                                ("restore", kind as usize),
+                                l("Restore the original game \
+                                                         version"),
+                            )
+                            .enabled(idle)
+                            .on_click(restore),
                         )
                     },
                 ))
@@ -642,11 +701,13 @@ impl Main {
                     .enabled(idle)
                     .on_click(cx.listener(|main, _, window, cx| main.quick_dlss(window, cx))),
             )
-            .child(dim(t, l("The newest of each that fits.")));
+            .child(dim(t, l("The latest compatible version of each file.")));
         card(t).gap(px(18.)).child(newest).children(rows).child(dim(
             t,
-            l("Newer files usually look better at the same setting. Online games may refuse a file \
-               that is not theirs."),
+            l(
+                "Newer files usually improve image quality at the same setting. Online games may \
+               reject replacement files.",
+            ),
         ))
     }
 }

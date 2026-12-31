@@ -30,7 +30,7 @@ pub fn news(cache: &Path, app: &str) -> Result<Vec<News>> {
          &count={MOST_NEWS}&feeds=steam_community_announcements"
     );
     let answer: Value = serde_json::from_str(&web::answer(cache, &url, NEWS_FRESH)?)
-        .map_err(|e| Error::format(format!("Steam's news about {app}: {e}")))?;
+        .map_err(|e| Error::format(format!("Steam news about {app}: {e}")))?;
     Ok(read_news(&answer))
 }
 
@@ -111,7 +111,7 @@ impl About {
     pub fn of_steam(cache: &Path, app: &str) -> Result<Option<Self>> {
         let url = format!("https://store.steampowered.com/api/appdetails?appids={app}&l=english");
         let answer: Value = serde_json::from_str(&web::answer(cache, &url, FRESH)?)
-            .map_err(|e| Error::format(format!("Steam's answer about {app}: {e}")))?;
+            .map_err(|e| Error::format(format!("Steam response about {app}: {e}")))?;
         Ok(Self::read(&answer[app]).map(|about| Self {
             store: Some((
                 "Steam page",

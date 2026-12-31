@@ -18,6 +18,7 @@ use gpui::{
 use parasol_core::options::backups;
 use parasol_core::parasol::Parasol;
 use parasol_core::settings::{Covers, Key, Options};
+use parasol_core::sources::grids;
 
 const NAV: f32 = 248.;
 const WIDEST: f32 = 1040.;
@@ -74,13 +75,16 @@ impl Page {
         match self {
             Self::Home => l("Most-used toggles and quick jumps across Parasol."),
             Self::General => l("Language and updates."),
-            Self::Appearance => l("Colour themes, covers and the cards of a game's page."),
+            Self::Appearance => l("Colour themes, covers and cards on the game page."),
             Self::Library => l("Custom game folders, store scanning and removed games."),
             Self::Launch => l("What Parasol does when a game starts."),
-            Self::Dlss => l("The newest DLSS and Streamline files for every game at once."),
+            Self::Dlss => l(
+                "Update DLSS and Streamline files to the latest versions for all \
+                             games at once.",
+            ),
             Self::ReShade => l("Keys, screenshots and brightness"),
-            Self::OptiScaler => l("The key that opens OptiScaler's menu."),
-            Self::Tune => l("One-click setups for the Tune button next to a game's name."),
+            Self::OptiScaler => l("The key that opens the OptiScaler menu."),
+            Self::Tune => l("One-click setups for the Tune button next to the game name."),
             Self::Accounts => {
                 l("Where Parasol gets its mod information, and the accounts it can use.")
             }
@@ -287,6 +291,26 @@ impl Main {
         self.keep_options(cx, |options| options.reshade.peak = peak);
     }
 
+    pub(crate) fn keep_grid_key(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let key = self.fields.grid_key.read(cx).text(cx);
+        self.fields
+            .grid_key
+            .update(cx, |field, cx| field.set("", window, cx));
+        if key.trim().is_empty() {
+            self.tell(l("Enter a key first."), true);
+            cx.notify();
+            return;
+        }
+        let done = l("Saved.").to_string();
+        self.run(
+            l("Working...").into(),
+            Then::Games,
+            window,
+            cx,
+            move |parasol| parasol.keep_grid_key(Some(&key)).map(|()| done),
+        );
+    }
+
     pub(crate) fn keep_token(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let token = self.fields.token.read(cx).text(cx);
         self.fields
@@ -348,7 +372,7 @@ impl Main {
             Page::ReShade => self.all_reshade(t, cx),
             Page::OptiScaler => self.all_optiscaler(t, cx),
             Page::Tune => vec![self.tuning(cx)],
-            Page::Accounts => vec![self.account(cx)],
+            Page::Accounts => vec![self.account(cx), self.grid_account(cx)],
             Page::Tools => self.tools_page(cx),
         }
     }
@@ -416,8 +440,8 @@ impl Main {
                 vec![Line::new(
                     l("Language"),
                     l(
-                        "The language of Parasol's own text. Some of it, and what others wrote \
-                       of their mods, stays in English.",
+                        "The language Parasol uses. Some interface text and mod descriptions by \
+                         their authors stay in English.",
                     ),
                     self.choices(t, "language", languages, cx),
                 )],
@@ -434,17 +458,17 @@ impl Main {
                     Line::new(
                         l("Background checks"),
                         l(
-                            "On: when Parasol starts, and every hour while it is open. Minimal: only \
-                           when you ask.",
+                            "On: Parasol checks at startup and every hour while open. Minimal: \
+                             Parasol checks only when you ask.",
                         ),
                         self.choices(t, "checks", checks, cx),
                     ),
                     Line::new(
                         l("Automatic updates"),
                         l(
-                            "New versions of what is installed are put in your games after each \
-                           check, but not in one that runs. Parasol itself is never updated \
-                           without asking.",
+                            "After each check, Parasol updates installed components in all games \
+                             except those currently running. It always asks before updating \
+                             Parasol itself.",
                         ),
                         self.update_switch(cx),
                     ),
@@ -597,8 +621,8 @@ impl Main {
         let mut own = vec![Line::new(
             l("Add folder"),
             l(
-                "Choose a folder that holds your games (one game per subfolder), or a single game's \
-               folder.",
+                "Choose a folder that holds your games (one game per subfolder), or the folder \
+                 for a single game.",
             ),
             buttons,
         )];
@@ -653,8 +677,8 @@ impl Main {
             gone.push(Line::told(
                 "",
                 l(
-                    "No games have been removed. Use Remove from Parasol on a game's Management \
-                   section to take it out of the list.",
+                    "No games have been removed. To remove a game from the list, select Remove \
+                     from Parasol in the Management section of the game page.",
                 ),
             ));
         }
@@ -679,10 +703,16 @@ impl Main {
     }
 
     fn launching(&self, t: &Theme, cx: &mut Context<Self>) -> Vec<Sheet> {
-        let about = l("Applied when you launch a game from Parasol, and undone when it closes.");
+        let about = l(
+            "Parasol applies these settings when you launch a game from Parasol and \
+                       restores the previous settings when the game closes.",
+        );
         let main = self.screens.iter().find(|screen| screen.is_main);
         let Some(main) = main else {
-            let text = l("Only Plasma lets Parasol change the screen, and it did not answer.");
+            let text = l(
+                "Parasol can only change display settings on Plasma. Plasma did not \
+                          respond.",
+            );
             return vec![sheet(
                 l("When a game starts"),
                 about,
@@ -694,7 +724,10 @@ impl Main {
             let hdr = self.options.screen_hdr;
             lines.push(Line::new(
                 l("HDR auto-toggle"),
-                l("The main screen is put in HDR while a game with HDR on launch runs."),
+                l(
+                    "Parasol turns on HDR on the main screen while a game with HDR on launch \
+                   enabled is running.",
+                ),
                 self.switch("screen-hdr", hdr, |o, on| o.screen_hdr = on, cx),
             ));
         }
@@ -733,8 +766,9 @@ impl Main {
             vec![Line::new(
                 l("Newest"),
                 l(
-                    "Every game's DLSS and Streamline files are swapped for the newest that fit. \
-                   The games' own are kept aside, and a game's page puts them back.",
+                    "Parasol replaces the DLSS and Streamline files in every game with the latest \
+                     compatible versions. It saves the originals so you can restore them from \
+                     each game page.",
                 ),
                 newest,
             )],
@@ -761,9 +795,11 @@ impl Main {
             });
         let where_to = match folder {
             Some(at) => at.display().to_string(),
-            None => {
-                l("Where ReShade saves screenshots. Until one is chosen, each game's own.").into()
-            }
+            None => l(
+                "Where ReShade saves screenshots. Until you choose a folder, each game has its \
+                 own screenshot folder.",
+            )
+            .into(),
         };
         let tabs = reshade.tabs;
         let styles = [
@@ -823,14 +859,14 @@ impl Main {
             ),
             Line::new(
                 l("Peak brightness (RenoDX)"),
-                l("Set this to your display's peak brightness in nits."),
+                l("Set this to the peak brightness of your display in nits."),
                 div().w(px(110.)).child(self.fields.peak.clone()),
             ),
             Line::new(
                 l("Write these to all games"),
                 l(
-                    "Games that get ReShade from now on have them from the start. What is not set \
-                   is left as it is.",
+                    "These settings apply when you install ReShade in a game. Anything you leave \
+                     unset stays unchanged.",
                 ),
                 write("write-reshade", cx),
             ),
@@ -860,7 +896,7 @@ impl Main {
                 vec![
                     Line::new(
                         l("Shader packs"),
-                        l("Every downloaded pack is brought up to date, in all games."),
+                        l("Updates all downloaded packs in every game."),
                         packs,
                     ),
                     Line::new(
@@ -947,17 +983,20 @@ impl Main {
             Line::new(l("Install OptiScaler"), "", optiscaler),
             Line::new(
                 l("Frame limiter"),
-                l("ReLimiter, where nothing else limits."),
+                l("ReLimiter, if nothing else limits the frame rate."),
                 limiter,
             ),
             Line::new(
                 l("DLSS and Streamline files"),
-                l("The newest that fit the game."),
+                l("The latest versions that work with the game."),
                 dlss,
             ),
             Line::new(l("HDR on launch"), "", hdr),
         ];
-        let about = l("What a click on Tune does. A game is left without what it cannot have.");
+        let about = l(
+            "Choose what happens when you click Tune. Parasol skips anything the game \
+                       does not support.",
+        );
         sheet(l("Tune presets"), about, lines)
     }
 
@@ -1008,6 +1047,58 @@ impl Main {
                     l("Create a token"),
                     l(
                         "Opens github.com/settings/tokens. No boxes to tick: generate it and paste it above.",
+                    ),
+                    make,
+                ),
+            ],
+        )
+    }
+
+    fn grid_account(&self, cx: &mut Context<Self>) -> Sheet {
+        let idle = self.busy.is_none();
+        let has = self.parasol.has_grid_key();
+        let state = if has { l("In use") } else { l("Not connected") };
+        let save = cx.listener(|main, _, window, cx| main.keep_grid_key(window, cx));
+        let remove = cx.listener(|main, _, window, cx| {
+            let done = l("The key is removed.").to_string();
+            main.run(
+                l("Working...").into(),
+                Then::Status,
+                window,
+                cx,
+                move |parasol| parasol.keep_grid_key(None).map(|()| done),
+            );
+        });
+        let buttons = row()
+            .child(div().w(px(260.)).child(self.fields.grid_key.clone()))
+            .child(
+                Button::new("save-grid-key", l("Save"))
+                    .primary()
+                    .enabled(idle)
+                    .on_click(save),
+            )
+            .when(has, |d| {
+                d.child(
+                    Button::new("remove-grid-key", l("Remove"))
+                        .enabled(idle)
+                        .on_click(remove),
+                )
+            });
+        let make = Button::new("make-grid-key", l("Get a key"))
+            .on_click(|_, _, cx| cx.open_url(grids::KEY_PAGE));
+        sheet(
+            "SteamGridDB",
+            l(
+                "With a key, Parasol adds artwork to games that have none. You can also browse \
+                 covers and banners from the game menu.",
+            ),
+            vec![
+                Line::new(l("Key"), state, buttons),
+                Line::new(
+                    l("Get a key"),
+                    l(
+                        "Opens your SteamGridDB preferences. SteamGridDB is free, but you need an \
+                         account.",
                     ),
                     make,
                 ),
@@ -1108,9 +1199,9 @@ impl Main {
                     Line::new(
                         l("Restore from a backup"),
                         l(
-                            "Your settings and each game's are replaced by those in the backup; the \
-                           ones until now are kept in Parasol's data folder. Not included: your \
-                           GitHub token, and the mods themselves.",
+                            "Restoring replaces your settings and all game settings with those in \
+                             the backup. Parasol keeps the previous settings in its data folder. \
+                             The backup does not include your GitHub token or the mods themselves.",
                         ),
                         Button::new("restore", l("Restore from a backup..."))
                             .enabled(idle)
@@ -1140,8 +1231,8 @@ impl Main {
                     Line::new(
                         l("Purge staging files"),
                         l(
-                            "Deletes what Parasol downloaded and can again. What is installed in your \
-                           games stays.",
+                            "Deletes files that Parasol can download again. Everything installed \
+                             in your games stays in place.",
                         ),
                         purge,
                     ),

@@ -16,8 +16,9 @@ macro_rules! icons {
 }
 
 icons![
-    "check", "close", "down", "folder", "funnel", "gear", "info", "left", "link", "pad", "picture",
-    "play", "plus", "refresh", "right", "sliders", "star", "star-on", "trash", "warning",
+    "check", "close", "covers", "down", "folder", "funnel", "gear", "info", "left", "lines",
+    "link", "pad", "picture", "play", "plus", "refresh", "right", "sliders", "star", "star-on",
+    "trash", "warning",
 ];
 
 impl AssetSource for Assets {

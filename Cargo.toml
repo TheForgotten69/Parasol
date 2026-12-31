@@ -4,7 +4,7 @@ members = ["crates/core", "crates/app"]
 
 [workspace.package]
 edition = "2024"
-rust-version = "1.98"
+rust-version = "1.100"
 license = "GPL-3.0-or-later"
 version = "0.1.0"
 repository = "https://github.com/TheForgotten69/Parasol"

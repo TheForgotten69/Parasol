@@ -44,7 +44,14 @@ pub struct Folder {
 }
 
 /// One change at a time, also between two Parasols; released when dropped.
-struct Held(#[expect(dead_code, reason = "holds the lock")] File);
+struct Held(File);
+
+impl Drop for Held {
+    /// Closing it is not enough: a program that is just being started holds a copy of it.
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
 
 impl Folder {
     /// A game's, with its records beside its files, so they move with the game.
@@ -119,10 +126,11 @@ impl Folder {
         std::fs::create_dir_all(&self.records).map_err(failed)?;
         let lock = File::create(self.records.join("lock")).map_err(failed)?;
         if lock.try_lock().is_err() {
-            return Err(Error::refused("Another change to this game is under way"));
+            return Err(Error::refused("Another change to this game is in progress"));
         }
+        let held = Held(lock);
         self.recover()?;
-        Ok(Held(lock))
+        Ok(held)
     }
 
     fn recover(&self) -> Result<()> {
@@ -226,7 +234,7 @@ impl Folder {
                 .find(|f| files::resolve(&self.root, &f.path).is_ok_and(|p| p == at));
             if let Some(own) = own.filter(|own| own.component != *component) {
                 return Err(Error::refused(format!(
-                    "{} belongs to {}; remove that first",
+                    "{} belongs to {}. Remove that component first",
                     file.path,
                     own.component.name()
                 )));
@@ -339,7 +347,7 @@ impl Folder {
             let changed = std::fs::read(&at).is_ok_and(|now| files::sha256(&now) != file.sha256);
             if changed {
                 return Err(Error::refused(format!(
-                    "{} was changed by something other than Parasol; move it away first",
+                    "Something other than Parasol changed {}. Move the file somewhere else first",
                     at.display()
                 )));
             }
@@ -414,10 +422,12 @@ impl Folder {
                 f.component == *component
                     && files::resolve(&self.root, &f.path).is_ok_and(|at| at == old)
             })
-            .ok_or_else(|| Error::refused(format!("{from} is not {}'s", component.name())))?;
+            .ok_or_else(|| {
+                Error::refused(format!("{from} does not belong to {}", component.name()))
+            })?;
         if state.files[nth].backup.is_some() {
             return Err(Error::refused(format!(
-                "{from} stands in for the game's own file, so it cannot make way"
+                "{from} replaces an original game file, so it cannot be moved aside"
             )));
         }
         if new.exists() {

@@ -23,6 +23,8 @@ pub enum Section {
     Components,
     /// OptiScaler, and what else is not for every game.
     Extras,
+    /// What runs a game of Steam's.
+    Proton,
     Dlss,
     Shaders,
     Addons,
@@ -32,6 +34,8 @@ pub enum Section {
     Management,
     Game,
     Screenshots,
+    /// Covers or banners to choose from.
+    Artwork,
     /// Of every game.
     Collections,
     /// The user's own.
@@ -43,9 +47,10 @@ pub enum Section {
 
 impl Section {
     /// Those of a game, one after the other.
-    pub const ALL: [Section; 9] = [
+    pub const ALL: [Section; 10] = [
         Section::Components,
         Section::Extras,
+        Section::Proton,
         Section::Dlss,
         Section::Shaders,
         Section::Addons,
@@ -63,12 +68,14 @@ impl Section {
             Section::Addons => "Addons",
             Section::Presets => "Presets",
             Section::Extras => "Extras",
+            Section::Proton => "Proton",
             Section::Management => "Management",
             Section::Collections => "Manage collections",
             Section::Dlss => "DLSS / Streamline",
             Section::Profile => "Profile name",
             Section::Game => "Game settings",
             Section::Screenshots => "Screenshots",
+            Section::Artwork => "Artwork",
             Section::Notes => "Your notes for this game",
             Section::Settings => "Settings",
             Section::Mods => "Available Mods",
@@ -84,7 +91,7 @@ impl Section {
     pub fn of(game: &Game) -> Vec<Self> {
         let is_windows = game.kind == Kind::Windows;
         let has = |section: &Self| match section {
-            Section::Extras | Section::Dlss => is_windows,
+            Section::Extras | Section::Dlss | Section::Proton => is_windows,
             Section::Profile => !is_windows,
             _ => true,
         };
@@ -106,9 +113,10 @@ impl Main {
             Section::Shaders => self.shaders(t, status, cx),
             Section::Addons => self.addons(t, game, status, cx),
             Section::Presets => self.presets(t, status, cx),
-            Section::Extras => self.extras(t, status, width, cx),
+            Section::Extras => self.extras(t, game, status, width, cx),
             Section::Management => self.setup_management(t, game, cx),
-            Section::Dlss => self.dlss(t, status, cx),
+            Section::Proton => self.proton(t, cx),
+            Section::Dlss => self.dlss(t, game, status, cx),
             Section::Profile => self.profile_card(t, cx),
             Section::Game => stacks(self.setup(t, game, status, cx), 1, BETWEEN),
             _ => {
@@ -138,10 +146,11 @@ impl Main {
             Section::Screenshots => match self.beside.screenshots.len() {
                 0 => dim(
                     t,
-                    l("No screenshots of this game yet. Steam takes one with F12."),
+                    l("No screenshots of this game yet. Press F12 to take one in Steam."),
                 ),
                 _ => self.shots(t, usize::MAX, wide - 2. * PADDING),
             },
+            Section::Artwork => self.artwork(t, wide - 2. * PADDING, cx),
             Section::Notes => {
                 of_game?;
                 div()

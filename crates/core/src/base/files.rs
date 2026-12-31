@@ -1,5 +1,6 @@
 use super::error::{Error, Result};
 use serde::{Serialize, de::DeserializeOwned};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -50,6 +51,16 @@ pub fn write_json(path: &Path, value: &impl Serialize) -> Result<()> {
     let text = serde_json::to_vec_pretty(value)
         .map_err(|e| Error::format(format!("{}: {e}", path.display())))?;
     write(path, &text)
+}
+
+/// Changes a launcher's settings, and keeps the file as it was beside it.
+pub fn change_json(path: &Path, change: impl FnOnce(&mut Value) -> Result<()>) -> Result<()> {
+    let before = read(path)?;
+    let mut all = serde_json::from_slice(&before)
+        .map_err(|e| Error::format(format!("{}: {e}", path.display())))?;
+    change(&mut all)?;
+    write(&path.with_extension("json.parasol-backup"), &before)?;
+    write_json(path, &all)
 }
 
 /// Nothing when there is no such file.
@@ -112,7 +123,7 @@ pub fn resolve(root: &Path, relative: &str) -> Result<PathBuf> {
         );
         if !plain || part.contains(':') {
             return Err(Error::refused(format!(
-                "Not a path inside a game: {relative}"
+                "Path is not inside a game folder: {relative}"
             )));
         }
         at = existing(&at, part)?.unwrap_or_else(|| at.join(part));
@@ -123,7 +134,7 @@ pub fn resolve(root: &Path, relative: &str) -> Result<PathBuf> {
         && !found.starts_with(&root)
     {
         return Err(Error::refused(format!(
-            "{relative} leads out of {}",
+            "{relative} points outside {}",
             root.display()
         )));
     }
@@ -140,7 +151,7 @@ fn existing(folder: &Path, name: &str) -> Result<Option<PathBuf>> {
         .map(|e| e.path());
     match (same.next(), same.next()) {
         (Some(a), Some(b)) => Err(Error::refused(format!(
-            "{} and {} differ only in case; remove one",
+            "{} and {} differ only in uppercase and lowercase letters. Remove one",
             a.display(),
             b.display()
         ))),

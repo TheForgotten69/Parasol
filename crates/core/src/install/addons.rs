@@ -33,15 +33,13 @@ fn check(name: &str, contents: &[u8], wanted: (Platform, Arch)) -> Result<()> {
     match platform(contents) {
         Some(found) if found == wanted => Ok(()),
         Some((Platform::Windows, _)) if wanted.0 == Platform::Native => Err(Error::refused(
-            format!("{name} is a Windows add-on. This game is native, so it needs a Linux one"),
+            format!("{name} is a Windows add-on. This native game needs a Linux add-on"),
         )),
-        Some((Platform::Native, _)) if wanted.0 == Platform::Windows => {
-            Err(Error::refused(format!(
-                "{name} is a Linux add-on. This game is a Windows one, so it needs a Windows one"
-            )))
-        }
+        Some((Platform::Native, _)) if wanted.0 == Platform::Windows => Err(Error::refused(
+            format!("{name} is a Linux add-on. This Windows game needs a Windows add-on"),
+        )),
         Some((_, arch)) => Err(Error::refused(format!(
-            "{name} is for {}-bit games, and this one is {}-bit",
+            "{name} is for {}-bit games, but this game is {}-bit",
             bits(arch),
             bits(wanted.1)
         ))),
@@ -134,7 +132,7 @@ fn unpacked(addon: &Addon, bytes: &[u8], arch: Arch) -> Result<Vec<Payload>> {
     match out.iter().any(|file| is_addon(&file.path)) {
         true => Ok(out),
         false => Err(Error::refused(format!(
-            "{} has no add-on for this game in its download",
+            "The download from {} has no add-on for this game",
             addon.name
         ))),
     }
@@ -216,7 +214,7 @@ impl Profile<'_> {
             Some(path) if Self::is_own(&path) => return Ok(()),
             Some(path) => {
                 return Err(Error::refused(format!(
-                    "This profile already takes its add-ons from {path}. Put them there, or clear \
+                    "This profile already loads add-ons from {path}. Put them there or clear \
                      AddonPath in {}",
                     self.setup.folder().join("ReShade.ini").display()
                 )));
@@ -288,7 +286,7 @@ impl Profile<'_> {
 
     pub fn switch_shared(&self, name: &str, on: bool) -> Result<()> {
         if !self.shared().iter().any(|(known, _)| known == name) {
-            return Err(Error::refused(format!("{name} is not there any more")));
+            return Err(Error::refused(format!("{name} is no longer there")));
         }
         self.separate()?;
         let at = self.at().join(name);
@@ -297,7 +295,7 @@ impl Profile<'_> {
             false if at.is_symlink() => files::remove(&at)?,
             false => {
                 return Err(Error::refused(format!(
-                    "{} is a file, not Parasol's link: move it away yourself",
+                    "{} is a file, not a link created by Parasol. Move the file manually",
                     at.display()
                 )));
             }

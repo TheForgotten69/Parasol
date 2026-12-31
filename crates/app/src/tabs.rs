@@ -1,16 +1,18 @@
 //! RHI's Tabs layout: the games by their names, and a page with a tab for each section.
 
+use crate::art::small;
 use crate::cards::stacks;
 use crate::lang::{l, lf};
-use crate::menus::Menu;
+
 use crate::page::{columns, titled};
 use crate::panel::Section;
 use crate::theme::{Paint, Theme};
 use crate::view::Main;
-use crate::widgets::{Button, ghost, grid, icon, menu_item, tab};
+use crate::widgets::{Button, colour, cover, ghost, grid, icon, picture, tab};
 use gpui::{
-    AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement, Role,
-    Stateful, StatefulInteractiveElement, Styled, Window, div, img, prelude::FluentBuilder, px,
+    AnyElement, Context, Div, FontWeight, Hsla, InteractiveElement, IntoElement, ObjectFit,
+    ParentElement, Role, Stateful, StatefulInteractiveElement, Styled, StyledImage, Window, div,
+    img, linear_color_stop, linear_gradient, prelude::FluentBuilder, px,
 };
 use parasol_core::games::Game;
 use parasol_core::parasol::Status;
@@ -42,6 +44,26 @@ pub fn list_width(chosen: Option<u16>, width: f32) -> f32 {
     const LEAST: f32 = 240.;
     let most = (width - PAGE).clamp(LEAST, 900.);
     chosen.map_or(300., f32::from).clamp(LEAST, most)
+}
+
+/// From one side to another in two shades of a colour: up at 0 degrees, right at 90.
+fn fade(ink: Hsla, angle: f32, from: (f32, f32), to: (f32, f32)) -> gpui::Background {
+    let stop = |(at, share): (f32, f32)| linear_color_stop(ink.opacity(share), at);
+    linear_gradient(angle, stop(from), stop(to))
+}
+
+/// The game's wide picture behind what is said of it, going over into the page.
+fn backdrop(t: &Theme, game: &Game) -> Div {
+    let art = game.art.hero.as_ref().or(game.art.cover.as_ref());
+    let over = || div().absolute().inset_0();
+    let wide = match art {
+        Some(_) => picture(t, art, "", 0.),
+        None => div().bg(colour(&game.name)),
+    };
+    over()
+        .child(wide.absolute().inset_0().size_full())
+        .child(over().bg(fade(t.page, 90., (0.1, 0.92), (0.85, 0.1))))
+        .child(over().bg(fade(t.page, 180., (0.45, 0.), (1., 1.))))
 }
 
 fn title_of(section: Section) -> &'static str {
@@ -91,24 +113,48 @@ impl Main {
         }
     }
 
-    pub(crate) fn layout_menu(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
-        let now = self.look.layout;
-        let name = LAYOUTS.iter().find(|(layout, ..)| *layout == now);
-        let tips = LAYOUTS.map(|(_, name, about)| format!("{name}: {}", l(about)));
-        let button = Button::new("layout", name.map_or("", |(_, name, _)| *name))
-            .in_bar()
-            .ending("down")
-            .tip(tips.join("\n"))
-            .on_click(cx.listener(|main, _, _, cx| main.toggle_menu(Menu::Layout, cx)));
-        let lines = |cx: &mut Context<Self>| {
-            let line = |(layout, name, _)| {
-                let choose =
-                    cx.listener(move |main, _, window, cx| main.lay_out(layout, window, cx));
-                menu_item(t, name, now == layout, choose).into_any_element()
-            };
-            LAYOUTS.map(line).into()
+    /// Opens every emulator in the list without keeping it, for a picture.
+    pub fn show_unfolded(&mut self, cx: &mut Context<Self>) {
+        self.look.unfolded = self.games.iter().map(|game| game.id.clone()).collect();
+        cx.notify();
+    }
+
+    /// Both layouts by their names; their icons go first where there is little room.
+    pub(crate) fn layout_switch(&self, t: &Theme, is_roomy: bool, cx: &mut Context<Self>) -> Div {
+        let bare = Paint {
+            ground: gpui::transparent_black(),
+            line: gpui::transparent_black(),
+            ..t.plain
         };
-        self.with_menu(t, Menu::Layout, true, button, lines, cx)
+        let choices = LAYOUTS.map(|(layout, name, about)| {
+            let picture = match layout {
+                Layout::Tabs => "lines",
+                Layout::Spotlight => "covers",
+            };
+            let button = Button::new(name, name)
+                .paint(bare)
+                .chosen(self.look.layout == layout)
+                .sized(27., 13.)
+                .light()
+                .tip(l(about))
+                .on_click(cx.listener(move |main, _, window, cx| main.lay_out(layout, window, cx)));
+            match is_roomy {
+                true => button.with_icon(picture),
+                false => button,
+            }
+        });
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(2.))
+            .h(px(35.))
+            .px(px(3.))
+            .rounded(px(8.))
+            .bg(t.card)
+            .border_1()
+            .border_color(t.plain.line)
+            .children(choices)
     }
 
     /// The chosen game in `page`, which is `width` wide.
@@ -120,13 +166,33 @@ impl Main {
         width: f32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        /// The least a page is that has room for the cover too.
+        const ROOMY: f32 = 860.;
+        const COVER: f32 = 112.;
         let width = width.min(WIDEST) - 2. * SIDES;
+        let has_one = game.art.cover.is_some() || game.art.icon.is_some();
+        let cover = (has_one && width >= ROOMY).then(|| {
+            cover(t, game, 8.)
+                .w(px(COVER))
+                .h(px(COVER * 1.5))
+                .shadow_lg()
+        });
         let head = div()
+            .relative()
             .flex()
             .items_start()
             .gap(px(20.))
+            .w(px(width))
+            .mx_auto()
+            .children(cover)
             .child(self.title(t, game, 32., cx))
             .child(self.start_column(t, game, 260., cx));
+        let head = div()
+            .relative()
+            .pt(px(16.))
+            .pb(px(10.))
+            .child(backdrop(t, game))
+            .child(head);
         let now = self.tab_of(game);
         let tabs = Section::of(game).into_iter().filter(|one| one.is_tab());
         let tabs = tabs.map(|one| {
@@ -161,6 +227,7 @@ impl Main {
         };
         page.overflow_y_scroll()
             .track_scroll(&self.scroll)
+            .child(head)
             .child(
                 div()
                     .flex()
@@ -168,9 +235,7 @@ impl Main {
                     .gap(px(20.))
                     .w(px(width))
                     .mx_auto()
-                    .pt(px(24.))
                     .pb(px(SIDES))
-                    .child(head)
                     .children(settings)
                     .children(banners.into_iter().flatten())
                     .child(tabs)
@@ -255,31 +320,22 @@ impl Main {
             .child(stacks(parts, number, APART))
     }
 
-    /// A game in the list by its name.
+    /// A game in the list: its name on its wide picture, beside its cover.
     pub(crate) fn line(&self, t: &Theme, game: &Arc<Game>, cx: &mut Context<Self>) -> AnyElement {
-        const HIGH: f32 = 40.;
+        const HIGH: f32 = 38.;
+        const ROUND: f32 = 6.;
+        const COVER: (f32, f32) = (24., 36.);
         let is_chosen = self.chosen.as_ref().is_some_and(|one| one.id == game.id);
         let is_modded = self.modded.contains(&game.id);
-        let clear = Paint {
-            ground: gpui::transparent_black(),
-            hover: t.card_hover,
-            line: gpui::transparent_black(),
-            ink: match is_modded {
-                true => t.plain.ink,
-                false => t.dim.opacity(0.6),
-            },
+        let edge = match (is_chosen, self.running) {
+            (true, Running::No) => t.accent,
+            (true, _) => t.good,
+            _ => t.line,
         };
-        let paint = match (is_chosen, self.running) {
-            (true, Running::No) => Paint {
-                ink: t.ink,
-                ground: t.action.hover,
-                ..t.action
-            },
-            (true, _) => Paint {
-                ink: t.ink,
-                ..t.add
-            },
-            _ => clear,
+        let ink = if is_chosen || is_modded {
+            t.ink
+        } else {
+            t.text
         };
         let is_outdated = self.is_outdated(game);
         let mut tip = match is_outdated {
@@ -287,59 +343,102 @@ impl Main {
             false => game.name.clone(),
         };
         if !is_modded {
-            tip = format!("{tip}\n{}", l("ReShade isn't installed for this game."));
+            tip = format!("{tip}\n{}", l("ReShade is not installed for this game."));
         }
         let store = match crate::assets::store(game.source()) {
             Some(picture) => img(picture).size(px(14.)).into_any_element(),
-            None => icon("pad", paint.ink, 14.).into_any_element(),
+            None => icon("pad", ink, 14.).into_any_element(),
         };
+        // Twice as fine as they are shown, for a screen that is drawn at twice the size.
+        let cover = match (&game.art.cover, &game.art.icon) {
+            (Some(file), _) => Some(
+                small(file, (COVER.0 as u32 * 2, COVER.1 as u32 * 2))
+                    .w(px(COVER.0))
+                    .h(px(COVER.1))
+                    .flex_none()
+                    .rounded_l(px(ROUND)),
+            ),
+            (None, Some(file)) => Some(small(file, (48, 48)).size(px(24.)).flex_none().ml(px(8.))),
+            _ => None,
+        };
+        let wide = game.art.hero.as_ref().or(game.art.cover.as_ref());
+        let wide = match wide {
+            Some(file) => small(file, (640, 100))
+                .absolute()
+                .inset_0()
+                .size_full()
+                .rounded(px(ROUND))
+                .object_fit(ObjectFit::Cover)
+                .into_any_element(),
+            None => {
+                let plain = div().absolute().inset_0().rounded(px(ROUND));
+                plain.bg(colour(&game.name)).into_any_element()
+            }
+        };
+        let light = if is_chosen { 0.3 } else { 0.4 };
+        let shade = |light| fade(t.side, 90., (0.3, 0.92), (1., light));
+        let over = div().absolute().inset_0().rounded(px(ROUND));
+        let over = over
+            .bg(shade(light))
+            .group_hover("line", move |s| s.bg(shade(0.3)));
         let element = div()
             .id(gpui::SharedString::from(game.id.clone()))
             .role(Role::Button)
             .aria_label(format!("{}, {}", game.name, game.kind_name()))
             .aria_selected(is_chosen);
-        let hover = paint.hover;
+        let frame = div().absolute().inset_0().rounded(px(ROUND));
+        let frame = match is_chosen {
+            true => frame.border_2(),
+            false => frame.border_1(),
+        };
+        let fold = self.fold_button(game, cx);
+        // Under its emulator, but for a list that has not got that.
+        let is_searched = !self.search.read(cx).text(cx).trim().is_empty();
+        let is_inside = !is_searched
+            && game
+                .emulator()
+                .is_some_and(|id| self.look.unfolded.contains(id));
         let line = self
             .answering(element, t, game, tip, cx)
+            .group("line")
             .relative()
             .flex()
             .items_center()
-            .h(px(HIGH - 4.))
-            .rounded(px(4.))
-            .px(px(12.))
-            .when(is_chosen, |d| {
-                let mark = div().absolute().left_0().top(px(10.)).w(px(3.)).h(px(16.));
-                d.bg(paint.ground.opacity(0.6))
-                    .child(mark.rounded(px(2.)).bg(t.accent))
+            .gap(px(8.))
+            .h(px(COVER.1))
+            .rounded(px(ROUND))
+            .pr(px(10.))
+            .when(cover.is_none(), |d| d.pl(px(10.)))
+            .text_color(ink)
+            .text_size(px(13.))
+            .line_height(px(17.))
+            .when(is_chosen || is_modded, |d| {
+                d.font_weight(FontWeight::SEMIBOLD)
             })
-            .when(!is_chosen, |d| d.hover(move |s| s.bg(hover)))
+            .child(wide)
+            .child(over)
+            .children(cover)
             .child(
                 div()
-                    .flex()
+                    .relative()
                     .flex_1()
                     .min_w_0()
-                    .items_center()
-                    .gap(px(6.))
-                    .px(px(8.))
-                    .py(px(5.))
-                    .rounded(px(6.))
-                    .bg(paint.ground)
-                    .border_1()
-                    .border_color(paint.line)
-                    .text_color(paint.ink)
-                    .text_size(px(12.))
-                    .line_height(px(16.))
-                    .child(div().flex_none().w(px(16.)).child(store))
-                    .child(div().flex_1().min_w_0().truncate().child(game.name.clone()))
-                    .children(
-                        is_outdated
-                            .then(|| div().flex_none().size(px(8.)).rounded_full().bg(t.good)),
-                    ),
-            );
+                    .truncate()
+                    .child(game.name.clone()),
+            )
+            .children(is_outdated.then(|| {
+                let dot = div().relative().flex_none().size(px(8.));
+                dot.rounded_full().bg(t.good)
+            }))
+            .children(is_modded.then(|| icon("check", t.good, 13.)))
+            .children(fold)
+            .child(div().relative().flex_none().w(px(14.)).child(store))
+            .child(frame.border_color(edge));
         div()
             .h(px(HIGH))
-            .px(px(4.))
-            .py(px(2.))
+            .pl(px(if is_inside { 36. } else { 16. }))
+            .pr(px(14.))
+            .py(px((HIGH - COVER.1) / 2.))
             .child(line)
             .into_any_element()
     }

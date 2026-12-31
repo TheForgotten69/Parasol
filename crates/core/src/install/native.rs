@@ -5,7 +5,7 @@ use super::folder::Folder;
 use super::{Component, Package, Payload, Rule};
 use crate::base::dirs::Dirs;
 use crate::base::error::{Error, Result};
-use crate::base::{archive, web};
+use crate::base::{archive, files, web};
 use crate::games::Sandbox;
 use std::path::{Path, PathBuf};
 
@@ -22,7 +22,8 @@ pub enum Status {
     Missing,
     Installed(String),
     Damaged,
-    /// Installed by the user or a package, and left alone.
+    /// Put there by something else, such as a build or a package, and left alone unless the user
+    /// says otherwise.
     Theirs(PathBuf),
 }
 
@@ -69,8 +70,8 @@ impl Runtime {
         }
     }
 
-    /// Another program's layer of the same name, or the library alone.
-    fn theirs(&self) -> Option<PathBuf> {
+    /// Other programs' layers of the same name, or the library alone.
+    fn theirs(&self) -> Vec<PathBuf> {
         let named = |path: &Path| {
             let layer: serde_json::Value =
                 serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
@@ -83,19 +84,24 @@ impl Runtime {
             .into_iter()
             .chain(&self.others)
             .map(|at| at.join("vulkan/implicit_layer.d"));
-        let layer = layers
+        let mut found: Vec<_> = layers
             .filter_map(|at| std::fs::read_dir(at).ok())
             .flat_map(|entries| entries.flatten())
             .map(|entry| entry.path())
-            .find(|path| named(path).is_some());
-        let library = self.user_data.parent().map(|p| p.join(LIBRARY));
-        layer.or_else(|| library.filter(|at| at.is_file()))
+            .filter(|path| named(path).is_some())
+            .collect();
+        if found.is_empty() {
+            let library = self.user_data.parent().map(|p| p.join(LIBRARY));
+            found.extend(library.filter(|at| at.is_file()));
+        }
+        found
     }
 
     pub fn status(&self) -> Result<Status> {
         let installed = self.folder.installed()?;
         let Some(version) = installed.get(&Component::NativeReShade) else {
-            return Ok(self.theirs().map_or(Status::Missing, Status::Theirs));
+            let theirs = self.theirs().into_iter().next();
+            return Ok(theirs.map_or(Status::Missing, Status::Theirs));
         };
         Ok(match self.folder.is_whole(&Component::NativeReShade)? {
             true => Status::Installed(version.clone()),
@@ -103,12 +109,28 @@ impl Runtime {
         })
     }
 
-    pub fn install(&self, package: &Package) -> Result<()> {
-        if let Status::Theirs(at) = self.status()? {
-            return Err(Error::refused(format!(
-                "A ReShade that Parasol did not install is already there and works as it is: {}",
-                at.display()
-            )));
+    /// With `replace`, one that is not Parasol's is kept aside, and is back once this is removed.
+    pub fn install(&self, package: &Package, replace: bool) -> Result<()> {
+        if let Status::Theirs(_) = self.status()? {
+            let prefix = self.user_data.parent().unwrap_or(&self.user_data);
+            let own = [LIBRARY, LAYER].map(|path| prefix.join(self.place(path)));
+            let mut theirs = self.theirs();
+            // One elsewhere would load beside Parasol's, and a link is somebody's working copy.
+            let stays = |at: &PathBuf| !own.contains(at) || at.is_symlink();
+            if let Some(at) = theirs
+                .iter()
+                .chain(&own)
+                .find(|at| at.exists() && stays(at))
+            {
+                return Err(Error::refused(format!(
+                    "A working copy of ReShade is already installed outside Parasol: {}",
+                    at.display()
+                )));
+            }
+            if !replace {
+                theirs.truncate(1);
+                return Err(Error::Occupied(theirs));
+            }
         }
         let package = Package {
             version: package.version.clone(),
@@ -168,12 +190,28 @@ fn first_part(path: &Path) -> Option<String> {
 
 /// Betas count: there is no other release yet.
 pub fn latest(cache: &Path) -> Result<(String, web::Asset)> {
-    newest(web::releases(cache, REPOSITORY)?)
-        .ok_or_else(|| Error::format("The native ReShade has no release to download"))
+    find(cache, None)
 }
 
-fn newest(releases: Vec<web::Release>) -> Option<(String, web::Asset)> {
-    releases.into_iter().find_map(|release| {
+fn find(cache: &Path, version: Option<&str>) -> Result<(String, web::Asset)> {
+    let mut all = usable(web::releases(cache, REPOSITORY)?);
+    all.find(|(tag, _)| version.is_none_or(|version| tag == version))
+        .ok_or_else(|| match version {
+            Some(version) => {
+                Error::format(format!("Native ReShade {version} is no longer available"))
+            }
+            None => Error::format("No native ReShade release is available to download"),
+        })
+}
+
+/// Those there are, the newest first, as last heard of.
+pub fn versions(cache: &Path) -> Vec<String> {
+    let kept = usable(web::kept_releases(cache, REPOSITORY));
+    kept.map(|(tag, _)| tag).collect()
+}
+
+fn usable(releases: Vec<web::Release>) -> impl Iterator<Item = (String, web::Asset)> {
+    releases.into_iter().filter_map(|release| {
         let asset = release.assets.into_iter().find(|asset| {
             asset.name.starts_with("reshade-linux-vulkan-")
                 && asset.name.ends_with("-x86_64.tar.xz")
@@ -182,17 +220,21 @@ fn newest(releases: Vec<web::Release>) -> Option<(String, web::Asset)> {
     })
 }
 
-fn archive(cache: &Path) -> Result<(String, Vec<archive::Entry>)> {
-    let (version, asset) = latest(cache)?;
+fn archive(cache: &Path, version: Option<&str>) -> Result<(String, Vec<archive::Entry>)> {
+    let (version, asset) = find(cache, version)?;
     let sum = asset.sha256().ok_or_else(|| {
-        Error::format("GitHub gives no checksum for the native ReShade, so it was not used")
+        Error::format(
+            "GitHub did not provide a checksum for native ReShade, so Parasol did not \
+                       use it",
+        )
     })?;
     let bytes = web::kept(cache, &asset.browser_download_url, Some(sum))?;
     Ok((version, archive::tar_xz(&bytes)?))
 }
 
-pub fn fetch(cache: &Path) -> Result<Package> {
-    let (version, found) = archive(cache)?;
+/// `version` is the one wanted over the newest.
+pub fn fetch(cache: &Path, version: Option<&str>) -> Result<Package> {
+    let (version, found) = archive(cache, version)?;
     Ok(Package {
         version,
         files: chosen(found)?,
@@ -201,12 +243,10 @@ pub fn fetch(cache: &Path) -> Result<Package> {
 
 /// One file of the download, with the version it is of.
 pub fn file(cache: &Path, name: &str) -> Result<(String, Vec<u8>)> {
-    let (version, found) = archive(cache)?;
+    let (version, found) = archive(cache, None)?;
     let file = found.into_iter().find(|(path, _)| path == name);
     let (_, bytes) = file.ok_or_else(|| {
-        Error::format(format!(
-            "The native ReShade {version} does not come with {name}"
-        ))
+        Error::format(format!("Native ReShade {version} does not include {name}"))
     })?;
     Ok((version, bytes))
 }
@@ -241,6 +281,87 @@ fn plain(name: &str) -> String {
     out
 }
 
+/// What a program calls itself to Vulkan, which ReShade names its profile after.
+pub fn known_as(program: &str) -> &str {
+    match program {
+        "Dolphin" => "Dolphin Emulator",
+        other => other,
+    }
+}
+
+/// The name ReShade itself gives the profile of a game an emulator is started with, so that one
+/// started from elsewhere has the same (`append_suffix`, `emulator_content_name`).
+pub fn emulated(emulator: &str, file: &Path) -> String {
+    let stem = |at: &Path| {
+        at.file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    };
+    let mut game = stem(file);
+    if game.eq_ignore_ascii_case("eboot") {
+        let inside = |at: &&Path| {
+            let name = at.file_name().unwrap_or_default().to_ascii_lowercase();
+            name != "usrdir" && name != "ps3_game"
+        };
+        let folder = file.ancestors().skip(1).find(inside);
+        let folder = folder.and_then(Path::file_name);
+        game = folder.map_or(game, |name| name.to_string_lossy().into_owned());
+    }
+    let game = plain(&game);
+    if game.len() >= LONGEST_NAME - 1 {
+        return game;
+    }
+    let mut emulator = plain(known_as(emulator));
+    cut(&mut emulator, LONGEST_NAME - game.len() - 1);
+    format!("{emulator}-{game}")
+}
+
+/// Gives a profile that is not there yet what another has: settings, presets and add-ons.
+pub fn copy_profile(from: &Path, to: &Path) -> Result<()> {
+    const SETTINGS: &str = "ReShade.ini";
+    copy_inside(from, to)?;
+    // Last, as a profile without it is taken for a new one.
+    let at = from.join(SETTINGS);
+    let bytes = std::fs::read(&at).map_err(|e| Error::file(&at, e))?;
+    // One that is not Unicode is left as it is.
+    let bytes =
+        String::from_utf8(bytes).map_or_else(std::string::FromUtf8Error::into_bytes, |text| {
+            let text = text.replace(&*from.to_string_lossy(), &to.to_string_lossy());
+            text.into_bytes()
+        });
+    files::write(&to.join(SETTINGS), &bytes)
+}
+
+fn copy_inside(from: &Path, to: &Path) -> Result<()> {
+    let problem = |at: &Path| {
+        let at = at.to_path_buf();
+        move |e| Error::file(&at, e)
+    };
+    std::fs::create_dir_all(to).map_err(problem(to))?;
+    for entry in std::fs::read_dir(from).map_err(problem(from))?.flatten() {
+        let (at, new) = (entry.path(), to.join(entry.file_name()));
+        let kind = entry.file_type().map_err(problem(&at))?;
+        let ending = at.extension().unwrap_or_default().to_ascii_lowercase();
+        // Pictures of the other games are kept here too.
+        let is_left = ["png", "jpg", "bmp", "exr", "log"]
+            .iter()
+            .any(|one| ending == *one)
+            || at.ends_with("ReShade.ini");
+        if kind.is_dir() {
+            copy_inside(&at, &new)?;
+        } else if kind.is_symlink() {
+            if std::fs::symlink_metadata(&new).is_err() {
+                let to = std::fs::read_link(&at).map_err(problem(&at))?;
+                std::os::unix::fs::symlink(to, &new).map_err(problem(&new))?;
+            }
+        } else if !is_left && !new.exists() {
+            std::fs::copy(&at, &new).map_err(problem(&new))?;
+        }
+    }
+    Ok(())
+}
+
 /// The folder of a game's settings: the profile's, or the one ReShade gives a Steam game.
 pub fn profile_folder(user_data: &Path, profile: Option<&str>, root: &Path, app: &str) -> PathBuf {
     let name = match profile {
@@ -273,7 +394,7 @@ fn chosen(found: Vec<archive::Entry>) -> Result<Vec<Payload>> {
     for needed in [LIBRARY, LAYER] {
         if !files.iter().any(|f| f.path == needed) {
             return Err(Error::format(format!(
-                "{needed} is missing from the native ReShade's download"
+                "{needed} is missing from the native ReShade download"
             )));
         }
     }
@@ -290,7 +411,7 @@ fn check_layer(contents: &[u8]) -> Result<()> {
     match expected {
         true => Ok(()),
         false => Err(Error::format(
-            "The native ReShade's layer is not the one Parasol knows, so it was not installed",
+            "Parasol did not recognize the native ReShade layer, so it did not install it",
         )),
     }
 }
@@ -326,6 +447,40 @@ mod tests {
     }
 
     #[test]
+    fn a_game_in_an_emulator_has_the_profile_reshade_gives_it() {
+        let of = |by, file: &str| emulated(by, Path::new(file));
+        let souls = of("RPCS3", "/a/Demon's Souls (USA).iso");
+        assert_eq!(souls, "RPCS3-Demon_s_Souls_USA");
+        let inside = "/a/dev_hdd0/game/NPUA80480/USRDIR/EBOOT.BIN";
+        assert_eq!(of("RPCS3", inside), "RPCS3-NPUA80480");
+        let disc = "/a/Some Game/PS3_GAME/USRDIR/EBOOT.BIN";
+        assert_eq!(of("RPCS3", disc), "RPCS3-Some_Game");
+        assert_eq!(of("Dolphin", "/a/Kart.rvz"), "Dolphin_Emulator-Kart");
+        let long = of("PCSX2", &format!("/a/{}.iso", "b".repeat(92)));
+        assert_eq!((long.len(), &long[..5]), (96, "PCS-b"));
+        let longer = of("PCSX2", &format!("/a/{}.iso", "b".repeat(200)));
+        assert_eq!(longer, "b".repeat(96));
+    }
+
+    #[test]
+    fn a_new_profile_starts_as_a_copy_of_another() {
+        let home = tempfile::tempdir().unwrap();
+        let (from, to) = (home.path().join("Eden"), home.path().join("Eden-Kart"));
+        std::fs::create_dir_all(from.join("addons")).unwrap();
+        let ini = format!("[GENERAL]\nPresetPath={}/a.ini\n", from.display());
+        std::fs::write(from.join("ReShade.ini"), ini).unwrap();
+        std::fs::write(from.join("a.ini"), "Techniques=x").unwrap();
+        std::fs::write(from.join("Eden 2026.png"), "").unwrap();
+        std::os::unix::fs::symlink("/shared/b.addon64", from.join("addons/b.addon64")).unwrap();
+        copy_profile(&from, &to).unwrap();
+        let ini = std::fs::read_to_string(to.join("ReShade.ini")).unwrap();
+        assert!(ini.contains(&format!("PresetPath={}/a.ini", to.display())));
+        assert!(to.join("a.ini").is_file() && !to.join("Eden 2026.png").exists());
+        let link = std::fs::read_link(to.join("addons/b.addon64")).unwrap();
+        assert_eq!(link, Path::new("/shared/b.addon64"));
+    }
+
+    #[test]
     fn it_is_installed_where_each_launcher_looks() {
         for (sandbox, data) in [
             (Sandbox::None, ".local/share"),
@@ -342,13 +497,13 @@ mod tests {
             let home = tempfile::tempdir().unwrap();
             let runtime = runtime(home.path(), &sandbox);
             assert_eq!(runtime.status().unwrap(), Status::Missing);
-            runtime.install(&package("v1")).unwrap();
+            runtime.install(&package("v1"), false).unwrap();
             assert_eq!(runtime.status().unwrap(), Status::Installed("v1".into()));
             let layer = home.path().join(data).join("vulkan/implicit_layer.d");
             assert!(layer.join("ReShade64.json").is_file());
             assert!(layer.join(LIBRARY_FROM_LAYER).is_file(), "{sandbox:?}");
 
-            runtime.install(&package("v2")).unwrap();
+            runtime.install(&package("v2"), false).unwrap();
             assert_eq!(runtime.status().unwrap(), Status::Installed("v2".into()));
             runtime.remove().unwrap();
             assert_eq!(runtime.status().unwrap(), Status::Missing);
@@ -365,8 +520,37 @@ mod tests {
         let layer = home.path().join(".local").join(LAYER);
         put(layer.clone(), GOOD);
         assert_eq!(runtime.status().unwrap(), Status::Theirs(layer));
-        assert!(runtime.install(&package("v1")).is_err());
-        assert_eq!(std::fs::read_to_string(library).unwrap(), "theirs");
+        let refused = runtime.install(&package("v1"), false);
+        assert!(matches!(refused, Err(Error::Occupied(_))));
+        let read = || std::fs::read_to_string(&library).unwrap();
+        assert_eq!(read(), "theirs");
+
+        // Unless the user says so, and then it comes back.
+        runtime.install(&package("v1"), true).unwrap();
+        assert_eq!(runtime.status().unwrap(), Status::Installed("v1".into()));
+        assert_eq!(read(), "v1");
+        runtime.install(&package("v2"), false).unwrap();
+        runtime.remove().unwrap();
+        assert_eq!(read(), "theirs");
+        assert!(matches!(runtime.status().unwrap(), Status::Theirs(_)));
+
+        // A second one, or a link, is not Parasol's to move.
+        let other = home
+            .path()
+            .join(".local/share/vulkan/implicit_layer.d/other.json");
+        put(other.clone(), GOOD);
+        assert!(matches!(
+            runtime.install(&package("v1"), true),
+            Err(Error::Refused(_))
+        ));
+        std::fs::remove_file(other).unwrap();
+        std::fs::rename(&library, home.path().join("build.so")).unwrap();
+        std::os::unix::fs::symlink(home.path().join("build.so"), &library).unwrap();
+        assert!(matches!(
+            runtime.install(&package("v1"), true),
+            Err(Error::Refused(_))
+        ));
+        assert_eq!(read(), "theirs");
     }
 
     #[test]
@@ -393,10 +577,10 @@ mod tests {
     fn a_damaged_copy_is_repaired() {
         let home = tempfile::tempdir().unwrap();
         let runtime = runtime(home.path(), &Sandbox::None);
-        runtime.install(&package("v1")).unwrap();
+        runtime.install(&package("v1"), false).unwrap();
         std::fs::remove_file(home.path().join(".local").join(LIBRARY)).unwrap();
         assert_eq!(runtime.status().unwrap(), Status::Damaged);
-        runtime.install(&package("v1")).unwrap();
+        runtime.install(&package("v1"), false).unwrap();
         assert_eq!(runtime.status().unwrap(), Status::Installed("v1".into()));
     }
 

@@ -1,6 +1,8 @@
 mod addons;
+mod art;
 mod assets;
 mod cards;
+mod extras;
 mod field;
 mod groups;
 mod lang;
@@ -9,6 +11,7 @@ mod mods;
 mod native;
 mod page;
 mod panel;
+mod proton;
 mod settings;
 mod setup;
 mod shaders;

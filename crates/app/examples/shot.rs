@@ -49,6 +49,9 @@ fn main() {
             if tab == "Edit" {
                 main.edit();
             }
+            if tab == "Unfold" {
+                main.show_unfolded(cx);
+            }
             if !theme.is_empty() {
                 main.dress(&theme, &language, cx);
             }
