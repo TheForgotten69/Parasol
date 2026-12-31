@@ -237,14 +237,17 @@ pub fn own(path: &Path, name: Option<&str>, arch: Arch) -> Result<(Component, Pa
 }
 
 /// Of all here, the DLLs Wine must take from the game's folder over its own, without `.dll`.
-pub fn dlls(folder: &Folder) -> Result<Vec<String>> {
+pub fn dlls<'a>(
+    folder: &Folder,
+    installed: impl Iterator<Item = &'a Component>,
+) -> Result<Vec<String>> {
     let mut out = Vec::new();
-    for component in folder.installed()?.into_keys() {
+    for component in installed {
         if matches!(
             component,
             Component::Dxvk | Component::AsiLoader | Component::Dll(_)
         ) {
-            let files = folder.files_of(&component)?;
+            let files = folder.files_of(component)?;
             // Those behind ReShade are asked for by their path.
             let files = files.iter().filter(|file| !file.starts_with("dxvk_"));
             out.extend(
@@ -316,7 +319,10 @@ mod tests {
         let ini = read("ReShade.ini");
         let set = ini::get(&ini, "PROXY", "ProxyLibrary");
         assert_eq!(set.as_deref(), Some("dxvk_dxgi.dll"));
-        assert_eq!(dlls(&folder).unwrap(), ["d3d11"]);
+        assert_eq!(
+            dlls(&folder, folder.installed().unwrap().keys()).unwrap(),
+            ["d3d11"]
+        );
 
         // An update leaves the settings, and another level writes them.
         std::fs::write(dir.path().join("dxvk.conf"), "mine").unwrap();
@@ -366,7 +372,10 @@ mod tests {
         folder.install(&mod_of, &package, false, None).unwrap();
         assert!(at("game/scripts/fix.asi").is_file());
         assert_eq!(free_name(&folder).unwrap(), "winmm.dll");
-        assert_eq!(dlls(&folder).unwrap(), ["dxgi"]);
+        assert_eq!(
+            dlls(&folder, folder.installed().unwrap().keys()).unwrap(),
+            ["dxgi"]
+        );
         folder.remove(&component).unwrap();
         folder.remove(&mod_of).unwrap();
         assert!(!at("game/scripts").exists());

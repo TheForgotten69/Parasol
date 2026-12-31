@@ -19,7 +19,6 @@ const WAYLAND: &str = "PROTON_ENABLE_WAYLAND";
 pub enum Native {
     /// Windows' ReShade is installed: both must never load.
     Never,
-    Leave,
     Off,
     On(Option<String>),
 }
@@ -255,7 +254,7 @@ pub fn apply(line: &str, added: &[String], wanted: &Wanted) -> Result<(String, V
         let joined = entries.join(";");
         out = set(&out, OVERRIDES, (!joined.is_empty()).then_some(&joined))?;
     }
-    out = with_native(out, &wanted.native)?;
+    out = with_native(out, &wanted.native, &wanted.dlls)?;
     let is_wayland_ours = ours(WAYLAND);
     match wanted.hdr {
         Some(true) => {
@@ -302,10 +301,9 @@ pub fn apply(line: &str, added: &[String], wanted: &Wanted) -> Result<(String, V
     Ok((out, now_added))
 }
 
-fn with_native(line: String, native: &Native) -> Result<String> {
+fn with_native(line: String, native: &Native, ours: &[String]) -> Result<String> {
     let on = value(&line, ENABLE)?.is_some_and(|v| v == "1");
     match native {
-        Native::Leave => Ok(line),
         Native::Never if on => Err(Error::refused(
             "The launch options enable native ReShade (RESHADE_ENABLE=1). Remove this setting \
              first. Native ReShade and Windows ReShade must not load together",
@@ -318,9 +316,12 @@ fn with_native(line: String, native: &Native) -> Result<String> {
         Native::On(profile) => {
             let loads = overrides(&value(&line, OVERRIDES)?.unwrap_or_default());
             let windows = ["dxgi", "d3d9", "opengl32"];
+            // OptiScaler can go by such a name, and is not ReShade.
+            let is_ours = |name: &str| ours.iter().any(|dll| dll.eq_ignore_ascii_case(name));
+            let is_reshade = |name: &str| windows.contains(&name) && !is_ours(name);
             if loads
                 .iter()
-                .any(|(name, how)| how.starts_with('n') && windows.contains(&bare(name)))
+                .any(|(name, how)| how.starts_with('n') && is_reshade(bare(name)))
             {
                 return Err(Error::refused(
                     "The launch options load Windows ReShade (WINEDLLOVERRIDES). Windows ReShade \
@@ -466,7 +467,7 @@ mod tests {
                 variables: variables
                     .map(|(n, v)| (format!("{}{n}", nvapi::PREFIX), v.to_string()))
                     .collect(),
-                ..wanted(&[], Native::Leave)
+                ..wanted(&[], Native::Off)
             };
             apply(line, added, &wanted).unwrap()
         };
@@ -507,7 +508,7 @@ mod tests {
         let with = |line: &str, arguments: &str| {
             let wanted = Wanted {
                 arguments: Some(arguments.into()),
-                ..wanted(&[], Native::Leave)
+                ..wanted(&[], Native::Off)
             };
             apply(line, &[], &wanted).unwrap().0
         };
@@ -526,7 +527,7 @@ mod tests {
         assert!(split("$X").is_err());
         let open = Wanted {
             arguments: Some("'".into()),
-            ..wanted(&[], Native::Leave)
+            ..wanted(&[], Native::Off)
         };
         assert!(apply("", &[], &open).is_err());
     }
@@ -536,7 +537,7 @@ mod tests {
         let turn = |line: &str, added: &[String], on| {
             let wanted = Wanted {
                 hdr: on,
-                ..wanted(&[], Native::Leave)
+                ..wanted(&[], Native::Off)
             };
             apply(line, added, &wanted).unwrap()
         };
@@ -592,13 +593,10 @@ mod tests {
         let line = "WINEDLLOVERRIDES=winmm=n,b %command%";
         let (on, added) = apply(line, &[], &wanted(&["dxgi", "winmm"], Native::Never)).unwrap();
         assert_eq!(added, ["dxgi"]);
-        let off = apply(&on, &added, &wanted(&[], Native::Leave)).unwrap();
+        let off = apply(&on, &added, &wanted(&[], Native::Off)).unwrap();
         assert_eq!(off, (line.to_string(), vec![]));
         let (on, added) = apply("", &[], &wanted(&["dxgi"], Native::Never)).unwrap();
-        assert_eq!(
-            apply(&on, &added, &wanted(&[], Native::Leave)).unwrap().0,
-            ""
-        );
+        assert_eq!(apply(&on, &added, &wanted(&[], Native::Off)).unwrap().0, "");
     }
 
     #[test]
@@ -625,9 +623,11 @@ mod tests {
     fn both_reshades_are_never_on_together() {
         let native = "RESHADE_ENABLE=1 %command%";
         assert!(apply(native, &[], &wanted(&["dxgi"], Native::Never)).is_err());
-        assert!(apply(native, &[], &wanted(&["dxgi"], Native::Leave)).is_ok());
+        assert!(apply(native, &[], &wanted(&["dxgi"], Native::Off)).is_ok());
         let windows = "WINEDLLOVERRIDES=dxgi=n,b %command%";
         assert!(apply(windows, &[], &wanted(&[], Native::On(None))).is_err());
+        // OptiScaler's own, which Parasol put there.
+        assert!(apply(windows, &[], &wanted(&["dxgi"], Native::On(None))).is_ok());
         let off = "DISABLE_RESHADE=1 %command%";
         assert!(apply(off, &[], &wanted(&[], Native::On(None))).is_err());
     }
@@ -659,6 +659,6 @@ mod tests {
             variables(&want).unwrap(),
             [(OVERRIDES.into(), "dxgi=n,b;d3dcompiler_47=n,b".into())]
         );
-        assert!(variables(&wanted(&[], Native::Leave)).unwrap().is_empty());
+        assert!(variables(&wanted(&[], Native::Off)).unwrap().is_empty());
     }
 }

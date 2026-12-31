@@ -26,7 +26,7 @@ struct Backup {
 }
 
 /// `ReShade.ini` with what the user wants in every game.
-fn with_reshade(text: &str, wanted: &ReShade, game: &Game) -> String {
+fn with_reshade(text: &str, wanted: &ReShade, game: &Game, in_wine: bool) -> String {
     let mut out = text.to_string();
     let mut set = |section: &str, key: &str, value: Option<String>| {
         if let Some(value) = value {
@@ -52,14 +52,14 @@ fn with_reshade(text: &str, wanted: &ReShade, game: &Game) -> String {
         };
         let folder = folder.display().to_string();
         // Wine has all of the computer's files under Z:.
-        match game.kind == Kind::Windows {
+        match in_wine {
             true => format!("Z:{}", folder.replace('/', "\\")),
             false => folder,
         }
     });
     set("SCREENSHOT", "SavePath", folder);
     match wanted.peak {
-        Some(peak) if game.kind == Kind::Windows => with_peak(&out, peak),
+        Some(peak) if in_wine => with_peak(&out, peak),
         _ => out,
     }
 }
@@ -162,7 +162,7 @@ impl Parasol {
             return Ok(false);
         };
         let before = setup.ini();
-        let after = with_reshade(&before, &wanted, game);
+        let after = with_reshade(&before, &wanted, game, !self.uses_native(game));
         if after != before {
             setup.write(&after)?;
         }

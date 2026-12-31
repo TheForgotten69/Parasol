@@ -177,6 +177,14 @@ impl Game {
         }
     }
 
+    /// The folder Steam makes for a game that runs with Proton, `compatdata/<app>`: the prefix is
+    /// inside it.
+    pub fn compat_folder(&self) -> Option<&Path> {
+        self.steam_app()?;
+        let prefix = self.prefix.as_deref()?;
+        prefix.ends_with("pfx").then(|| prefix.parent())?
+    }
+
     /// Beside the executable, where Windows looks for a program's DLLs first.
     pub fn folder(&self) -> Option<&Path> {
         self.executable.as_deref()?.parent()

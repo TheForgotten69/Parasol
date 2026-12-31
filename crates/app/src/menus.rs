@@ -69,7 +69,11 @@ impl Main {
         if self.is_tabs() {
             // These are on the page and in the list there.
             self.shows_filters = name == "Filter";
-            self.cog = (name == "Info").then_some((Component::ReShade, Cog::Info));
+            self.cog = match name {
+                "Info" => Some((Component::ReShade, Cog::Info)),
+                "Native" => Some((Component::NativeReShade, Cog::Settings)),
+                _ => None,
+            };
             if self.shows_filters {
                 return cx.notify();
             }

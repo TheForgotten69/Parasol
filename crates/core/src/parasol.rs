@@ -162,8 +162,22 @@ pub enum Launch {
     Unclear(String),
 }
 
+/// The ReShade a game has. Two at once would draw one over the other.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Which {
+    Off,
+    /// The one for Windows, by itself or as Luma's.
+    Windows,
+    Native,
+}
+
 #[derive(Clone, Debug)]
 pub struct Status {
+    pub reshade: Which,
+    /// What goes with the Windows ReShade when that goes, itself included.
+    pub on_windows: Vec<Component>,
+    /// Why the Windows one cannot be installed, whatever the game has now.
+    pub windows_blocked: Option<String>,
     /// Of a Windows game.
     pub parts: Vec<Part>,
     /// What RHI's list says about the RenoDX mod.
@@ -188,8 +202,9 @@ pub struct Status {
     pub ready: Vec<optiscaler::Ready>,
     /// The versions wanted over the newest.
     pub builds: BTreeMap<Component, String>,
-    /// The versions of ReShade to choose from, the newest first.
+    /// The versions of the Windows ReShade to choose from, the newest first.
     pub reshades: Vec<String>,
+    pub native_versions: Vec<String>,
     /// The user's own, with their versions.
     pub dlls: Vec<(Component, String)>,
     /// Of `wrappers::LEVELS`, once Lilium's DXVK is installed.
@@ -197,8 +212,10 @@ pub struct Status {
     pub warnings: Vec<String>,
     pub notes: Option<String>,
     pub launch: Launch,
-    /// Of the launcher this game is in; none for a Windows game.
-    pub native: Option<native::Status>,
+    /// Of the launcher this game is in.
+    pub native: native::Status,
+    /// Why the native ReShade cannot be switched on for it, whatever the game has now.
+    pub native_blocked: Option<String>,
     pub native_on: bool,
     /// The native ReShade's profile, when it is not the one it gives the game itself.
     pub profile: Option<String>,
@@ -253,13 +270,6 @@ const NO_HDR: &str = "HDR on launch does not work with the Proton version this g
 const BOTH_HDR: &str = "RenoDX and DXVK HDR both convert the image to HDR. Remove the other one \
                         first";
 const NO_RENODX: &str = "No RenoDX mod available for this game";
-
-fn platform(game: &Game) -> Platform {
-    match game.kind {
-        Kind::Windows => Platform::Windows,
-        Kind::Native | Kind::Emulator => Platform::Native,
-    }
-}
 
 impl Parasol {
     pub fn new(dirs: Dirs) -> Result<Self> {
@@ -781,14 +791,44 @@ impl Parasol {
     /// Whether anything is installed for a game, without reading all of its `status`.
     pub fn is_modded(&self, game: &Game) -> bool {
         match (game.kind, &game.launcher) {
-            (Kind::Windows, _) => game.folder().is_some_and(|folder| {
-                Folder::of_game(folder)
-                    .installed()
-                    .is_ok_and(|installed| !installed.is_empty())
-            }),
+            (Kind::Windows, _) if Self::has_files(game) => true,
             (_, Launcher::Own(_)) => self.is_switched_on(game),
             _ => self.has_native(game),
         }
+    }
+
+    fn has_files(game: &Game) -> bool {
+        let installed = |folder| Folder::of_game(folder).installed();
+        let installed = game.folder().map(installed);
+        installed.is_some_and(|all| all.is_ok_and(|all| !all.is_empty()))
+    }
+
+    /// Whether a game's ReShade is the native one: always but for a Windows game, where Proton
+    /// draws with Vulkan and either works.
+    pub(crate) fn uses_native(&self, game: &Game) -> bool {
+        match (game.kind, &game.launcher) {
+            (Kind::Native | Kind::Emulator, _) => true,
+            (Kind::Windows, Launcher::Own(_)) => self.is_switched_on(game),
+            (Kind::Windows, _) => self.has_native(game),
+        }
+    }
+
+    fn platform(&self, game: &Game) -> Platform {
+        match self.uses_native(game) {
+            true => Platform::Native,
+            false => Platform::Windows,
+        }
+    }
+
+    /// Whether the native ReShade can load in a game.
+    fn check_native(game: &Game) -> Result<()> {
+        let why = match () {
+            () if game.kind != Kind::Windows => return Ok(()),
+            () if game.arch != Some(Arch::X64) => "Native ReShade only supports 64-bit games",
+            () if game.api == Some(Api::OpenGl) => "Native ReShade does not load in OpenGL games",
+            () => return Ok(()),
+        };
+        Err(Error::refused(why))
     }
 
     /// Whether Parasol starts a game with the native ReShade: as it is set, or as its emulator is.
@@ -843,6 +883,9 @@ impl Parasol {
             }
             _ => &[],
         };
+        if *component == Component::NativeReShade {
+            return self.native_files(game);
+        }
         let Some(folder) = game.folder() else {
             return Vec::new();
         };
@@ -851,6 +894,21 @@ impl Parasol {
             at.is_file().then(|| (name.to_string(), at))
         };
         names.iter().filter_map(there).collect()
+    }
+
+    fn native_files(&self, game: &Game) -> Vec<(String, PathBuf)> {
+        let Ok(Some(setup)) = self.setup(game) else {
+            return Vec::new();
+        };
+        let folder = setup.folder();
+        let named = |name: &str| (name.to_string(), folder.join(name));
+        let runtime = native::Runtime::of(&game.sandbox, &self.dirs);
+        let log = folder.file_name().zip(game.executable.as_deref());
+        let log = log.map(|(profile, program)| runtime.log_of(profile, program));
+        let mut all = vec![named("ReShade.ini"), named("ReShadePreset.ini")];
+        all.extend(log.map(|at| ("ReShade.log".to_string(), at)));
+        all.retain(|(_, at)| at.is_file());
+        all
     }
 
     /// Installs the newer version of each. One that fails does not stop the others.
@@ -942,13 +1000,18 @@ impl Parasol {
     }
 
     fn own_setup(&self, game: &Game) -> Result<Option<Setup>> {
-        if game.kind == Kind::Windows {
+        if !self.uses_native(game) {
             let Some(folder) = game.folder() else {
                 return Ok(None);
             };
             let installed = Folder::of_game(folder).installed()?;
             return Ok(windows::has_reshade(&installed).then(|| Setup::windows(folder)));
         }
+        Ok(Some(self.native_setup(game)))
+    }
+
+    /// The profile a game has, or would have, in the native ReShade.
+    fn native_setup(&self, game: &Game) -> Setup {
         let data = game.sandbox.user_data(&self.dirs);
         let app = match &game.launcher {
             Launcher::Steam { app, .. } => app.as_str(),
@@ -957,7 +1020,7 @@ impl Parasol {
         let profile = self.profile(game);
         let folder = native::profile_folder(&data, profile.as_deref(), &game.root, app);
         let cache = game.sandbox.user_cache(&self.dirs);
-        Ok(Some(Setup::native(&folder, &data, &cache)))
+        Setup::native(&folder, &data, &cache)
     }
 
     /// To be changed: a game that had its emulator's settings so far gets its own.
@@ -975,9 +1038,10 @@ impl Parasol {
     }
 
     /// The packs for a game: the native ReShade comes with crosire's.
-    fn packs_for(game: &Game, lists: &Lists) -> Vec<Pack> {
+    fn packs_for(&self, game: &Game, lists: &Lists) -> Vec<Pack> {
         let mut packs = lists.packs.all(&lists.data.manifest);
-        packs.retain(|pack| game.kind == Kind::Windows || pack.id != HEADERS);
+        let is_native = self.uses_native(game);
+        packs.retain(|pack| !is_native || pack.id != HEADERS);
         packs
     }
 
@@ -990,10 +1054,9 @@ impl Parasol {
             None => BTreeMap::new(),
         };
         let runtime = native::Runtime::of(&game.sandbox, &self.dirs);
-        let native = match is_windows {
-            true => None,
-            false => Some(runtime.status()?),
-        };
+        let native = runtime.status()?;
+        let uses_native = self.uses_native(game);
+        let on_windows = windows::on_reshade(&installed);
         let mut warnings = self.warnings(game);
         let proton = self.proton_of(game);
         if self.hdr(game) == Some(true) && proton.as_ref().is_some_and(Proton::has_no_hdr) {
@@ -1035,17 +1098,37 @@ impl Parasol {
 
         let setup = self.setup(game)?;
         let store = Store::of(&game.sandbox, &self.dirs);
-        let packs = Self::packs_for(game, &lists);
+        let packs = self.packs_for(game, &lists);
         let on = setup.as_ref().map(Setup::packs).unwrap_or_default();
         let presets = setup.as_ref().map(|s| presets::all(s, &store, &packs));
-        let (own, shared) = match (&setup, is_windows) {
-            (Some(setup), false) => {
+        let (own, shared) = match (&setup, uses_native) {
+            (Some(setup), true) => {
                 let profile = self.addon_profile(game, setup);
                 (profile.installed()?.into_iter().collect(), profile.shared())
             }
             _ => (installed.clone(), Vec::new()),
         };
+        let native_on = match &launch {
+            _ if is_windows => uses_native,
+            Launch::Options { now, .. } => launch::has_native(now),
+            _ => self.is_switched_on(game),
+        };
+        let unclear = match &launch {
+            Launch::Unclear(why) => Some(why.clone()),
+            _ => None,
+        };
         Ok(Status {
+            reshade: match (on_windows.is_empty(), native_on) {
+                (false, _) => Which::Windows,
+                (true, true) => Which::Native,
+                (true, false) => Which::Off,
+            },
+            on_windows,
+            windows_blocked: match is_windows {
+                true => self.check_windows(game, &installed).err(),
+                false => None,
+            }
+            .map(|e| e.to_string()),
             parts: match is_windows {
                 true => self.parts(game, &installed, renodx.as_ref(), &lists),
                 false => Vec::new(),
@@ -1110,10 +1193,8 @@ impl Parasol {
                 .filter(|_| is_windows)
                 .filter_map(|one| Some((one.clone(), self.build_of(game, &one, &lists.data)?)))
                 .collect(),
-            reshades: match is_windows {
-                true => manifest.reshades.clone(),
-                false => native::versions(&self.dirs.cache),
-            },
+            reshades: manifest.reshades.clone(),
+            native_versions: native::versions(&self.dirs.cache),
             dlls: installed
                 .iter()
                 .filter(|(one, _)| matches!(one, Component::Dll(_)))
@@ -1125,20 +1206,33 @@ impl Parasol {
             switched,
             warnings,
             notes,
-            native_on: match &launch {
-                _ if is_windows => false,
-                Launch::Options { now, .. } => launch::has_native(now),
-                _ => self.is_switched_on(game),
-            },
+            native_on,
             launch,
-            profile: self.profile(game).filter(|_| !is_windows),
-            has_loaded: !is_windows
-                && game
-                    .executable
-                    .as_deref()
-                    .is_some_and(|exe| runtime.has_loaded_in(exe)),
+            profile: self.profile(game).filter(|_| uses_native),
+            has_loaded: match (is_windows, game.executable.as_deref()) {
+                (false, Some(program)) => runtime.has_loaded_in(program),
+                (true, Some(program)) if uses_native => setup
+                    .as_ref()
+                    .and_then(|setup| setup.folder().file_name())
+                    .is_some_and(|profile| runtime.has_log_of(profile, program)),
+                _ => false,
+            },
             native,
+            native_blocked: Self::check_native(game)
+                .err()
+                .map(|e| e.to_string())
+                .or(unclear),
         })
+    }
+
+    /// Whether the Windows ReShade can load in a game.
+    fn check_windows(&self, game: &Game, installed: &BTreeMap<Component, String>) -> Result<()> {
+        let other = Component::OptiScaler;
+        if game.api == Some(Api::Vulkan) && installed.contains_key(&other) {
+            return Err(Error::refused(not_with(&other)));
+        }
+        Self::folder(game)?;
+        self.proxy(game).map(|_| ())
     }
 
     /// What this game can have. A mod no list has for it is left out, unless it is installed.
@@ -1180,27 +1274,12 @@ impl Parasol {
         };
         let said = |refused: Result<_>| refused.err().map(|e: Error| e.to_string());
         let luma_there = has(Component::Luma);
-        // Not seen to work together as a layer yet, so not offered.
         let is_vulkan = game.api == Some(Api::Vulkan);
-        let not_with = |other: Component| {
-            (is_vulkan && has(other.clone())).then(|| {
-                format!(
-                    "{} is installed. You cannot use both together in a Vulkan game",
-                    other.name()
-                )
-            })
-        };
-        let native_there = self.has_native(game);
+        let native_there = self.uses_native(game);
         // Wine's Vulkan loads the native one too, and then both would draw.
         let with_native = || {
-            native_there.then(|| {
-                format!(
-                    "The launch options in {} enable native ReShade for this game \
-                     (RESHADE_ENABLE=1). Remove RESHADE_ENABLE=1 first. The two must not load \
-                     together",
-                    game.launcher_name()
-                )
-            })
+            native_there
+                .then(|| "Native ReShade is on for this game. Turn it off first".to_string())
         };
         let with_luma = |what: &str| luma_there.then(|| format!("Luma is installed, and {what}"));
         let mut out = vec![part(
@@ -1208,8 +1287,7 @@ impl Parasol {
             "Effects applied to the game image and add-ons that other mods use".into(),
             with_luma("it includes its own copy of ReShade")
                 .or_else(with_native)
-                .or_else(|| not_with(Component::OptiScaler))
-                .or_else(|| said(self.proxy(game).map(|_| ()))),
+                .or_else(|| said(self.check_windows(game, installed))),
         )];
 
         let mut one = part(
@@ -1284,7 +1362,10 @@ impl Parasol {
             "Replaces the built-in upscaler with DLSS, FSR or XeSS and adds frame generation"
                 .into(),
             with_luma("the same file loads both mods")
-                .or_else(|| not_with(Component::ReShade))
+                .or_else(|| {
+                    let both = is_vulkan && has(Component::ReShade);
+                    both.then(|| not_with(&Component::ReShade))
+                })
                 .or_else(|| {
                     let behind = "The same file loads DXVK HDR. Remove DXVK HDR first";
                     has(Component::Dxvk).then(|| behind.to_string())
@@ -1375,7 +1456,7 @@ impl Parasol {
         }
         let fits = listed
             .into_iter()
-            .filter(|addon| addon.runs_in(platform(game), game.arch));
+            .filter(|addon| addon.runs_in(self.platform(game), game.arch));
         out.extend(fits.map(|addon| {
             let component = Component::Addon(addon.id.clone());
             let version = installed.get(&component).cloned();
@@ -1491,9 +1572,10 @@ impl Parasol {
                 gone.map(|(name, _)| name).collect()
             },
             dlls: windows::dlls(&folder)?,
-            native: match windows::has_reshade(&folder.installed()?) {
-                true => Native::Never,
-                false => Native::Leave,
+            native: match (windows::has_reshade(&folder.installed()?), native_on) {
+                (true, true) => Native::Never,
+                (false, true) => Native::On(self.profile(game)),
+                (_, false) => Native::Off,
             },
         })
     }
@@ -1663,7 +1745,7 @@ impl Parasol {
     fn install_addon(&self, game: &Game, id: &str, replace: bool) -> Result<()> {
         let lists = self.lists();
         let all = lists.addons.all(&lists.data.manifest);
-        let fits = |addon: &&Addon| addon.runs_in(platform(game), game.arch);
+        let fits = |addon: &&Addon| addon.runs_in(self.platform(game), game.arch);
         let addon = all
             .iter()
             .filter(fits)
@@ -1689,7 +1771,7 @@ impl Parasol {
     pub(crate) fn addons_in(&self, game: &Game) -> Result<BTreeMap<Component, String>> {
         match self.setup(game)? {
             None => Ok(BTreeMap::new()),
-            Some(_) if game.kind == Kind::Windows => Self::folder(game)?.installed(),
+            Some(_) if !self.uses_native(game) => Self::folder(game)?.installed(),
             Some(setup) => {
                 let installed = self.addon_profile(game, &setup).installed()?;
                 Ok(installed.into_iter().collect())
@@ -1705,7 +1787,7 @@ impl Parasol {
         replace: bool,
     ) -> Result<()> {
         Self::check_closed(game)?;
-        if game.kind != Kind::Windows {
+        if self.uses_native(game) {
             let setup = self.some_setup(game)?;
             let profile = self.addon_profile(game, &setup);
             return profile.install(component, package, replace);
@@ -1719,7 +1801,7 @@ impl Parasol {
 
     /// An add-on from the user's own file. The file itself says which ReShade it is for.
     pub fn add_addon(&self, game: &Game, path: &Path) -> Result<()> {
-        let (component, package) = addons::own(path, (platform(game), Self::arch(game)?))?;
+        let (component, package) = addons::own(path, (self.platform(game), Self::arch(game)?))?;
         self.place_addon(game, &component, &package, false)
     }
 
@@ -1802,7 +1884,7 @@ impl Parasol {
         }
         match component {
             Component::Dlss(_) => dlss::folder(&game.root).remove(component),
-            Component::Addon(_) if game.kind != Kind::Windows => {
+            Component::Addon(_) if self.uses_native(game) => {
                 let setup = self.some_setup(game)?;
                 self.addon_profile(game, &setup).remove(component)
             }
@@ -1867,7 +1949,7 @@ impl Parasol {
     fn link_packs(&self, game: &Game, chosen: &BTreeSet<String>) -> Result<()> {
         let setup = self.some_setup(game)?;
         let store = Store::of(&game.sandbox, &self.dirs);
-        let packs = Self::packs_for(game, &self.lists());
+        let packs = self.packs_for(game, &self.lists());
         let mut problem = None;
         let mut ids = with_required(chosen, &packs);
         // A pack that left the lists still works.
@@ -1905,7 +1987,7 @@ impl Parasol {
                 if chosen.iter().all(|id| id == HEADERS) && !ids.contains(&HEADERS.to_string()) {
                     chosen.clear();
                 }
-                let packs = Self::packs_for(game, &self.lists());
+                let packs = self.packs_for(game, &self.lists());
                 let needed = with_required(&chosen, &packs);
                 if let Some(id) = ids.iter().find(|id| needed.contains(id)) {
                     let name = |id: &String| {
@@ -1965,27 +2047,160 @@ impl Parasol {
         native::Runtime::of(sandbox, &self.dirs).remove()
     }
 
-    /// Switches the native ReShade on or off for one game, installing it first if needed.
-    pub fn set_native(&self, game: &Game, on: bool) -> Result<()> {
-        if game.kind == Kind::Windows {
-            return Err(Error::refused(
-                "Windows games use the Windows version of ReShade",
-            ));
+    /// Gives a game this ReShade in place of the one it has, with the same shader packs and
+    /// presets. What needs the Windows one goes with it (`Status::on_windows`). Nothing is taken
+    /// out before the other is known to be possible, and here.
+    pub fn switch_reshade(&self, game: &Game, to: Which, replace: bool) -> Result<()> {
+        Self::check_closed(game)?;
+        if game.kind != Kind::Windows {
+            return match to {
+                Which::Windows => Err(Error::refused("ReShade is for Windows games only")),
+                Which::Native => self.set_native(game, true),
+                Which::Off => self.set_native(game, false),
+            };
         }
+        let had_native = self.uses_native(game);
+        if had_native || to == Which::Native {
+            self.check_options(game)?;
+        }
+        let there = windows::on_reshade(&Self::folder(game)?.installed()?);
+        if to == Which::Native {
+            Self::check_native(game)?;
+        }
+        if to != Which::Windows && !there.is_empty() {
+            self.own_overrides(game, to, &there)?;
+        }
+        let from = self.setup(game)?;
+        let from = from.map(|from| (from.packs(), presets::chosen(&from), from));
+        let next = match to {
+            Which::Off => None,
+            Which::Windows => game.folder().map(Setup::windows),
+            Which::Native => Some(self.native_setup(game)),
+        };
+        // Its own settings from an earlier time stay.
+        let was_new = next.as_ref().is_some_and(Setup::is_new);
+        match to {
+            Which::Windows => {
+                if had_native {
+                    self.set_native(game, false)?;
+                }
+                if there.is_empty()
+                    && let Err(problem) = self.install(game, &Component::ReShade, replace)
+                {
+                    let installed = Self::folder(game)?.installed()?;
+                    if had_native && !windows::has_reshade(&installed) {
+                        self.set_native(game, true)?;
+                    }
+                    return Err(problem);
+                }
+            }
+            Which::Native => {
+                self.have_native(game)?;
+                self.remove_all(game, &there)?;
+                self.set_native(game, true)?;
+            }
+            Which::Off => {
+                self.remove_all(game, &there)?;
+                if had_native {
+                    self.set_native(game, false)?;
+                }
+            }
+        }
+        self.follow(game)?;
+        let is_other = had_native != (to == Which::Native);
+        match (from, next) {
+            (Some((packs, chosen, from)), Some(next)) if is_other => {
+                presets::carry(&from, &chosen, &next)?;
+                self.carry_packs(game, packs, was_new)
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether a game's launcher can be told other options now.
+    fn check_options(&self, game: &Game) -> Result<()> {
+        self.launch(game)?;
+        match &game.launcher {
+            _ if !self.is_launcher_open(game) => Ok(()),
+            Launcher::Steam { .. } => Err(Error::SteamOpen),
+            _ => Err(Error::refused(format!(
+                "Close {} first",
+                game.launcher_name()
+            ))),
+        }
+    }
+
+    /// The DLL overrides of what is to go are Parasol's to take out, though the user may have
+    /// pasted them. Tells before that what the launch options have against the native one.
+    fn own_overrides(&self, game: &Game, to: Which, gone: &[Component]) -> Result<()> {
+        let Some(now) = self.options_of(game) else {
+            return Ok(());
+        };
+        let folder = Self::folder(game)?;
+        let left = windows::dlls_without(&folder, gone)?;
+        let mut added = self.choice(&game.id).added_dlls;
+        let its = windows::dlls(&folder)?.into_iter();
+        let its = its.filter(|dll| !left.contains(dll) && !added.contains(dll));
+        added.extend(its.collect::<Vec<_>>());
+        if to == Which::Native {
+            let wanted = Wanted {
+                dlls: left,
+                native: Native::On(self.profile(game)),
+                ..self.wanted(game, true)?
+            };
+            launch::apply(&now?, &added, &wanted)?;
+        }
+        self.change(|s| s.change(&game.id, |c| c.added_dlls = added))
+    }
+
+    fn remove_all(&self, game: &Game, all: &[Component]) -> Result<()> {
+        // It would stop only the last of them.
+        if let Some(prefix) = game.prefix.as_deref().filter(|_| Self::is_layer(game)) {
+            registry::check_unused(prefix)?;
+        }
+        all.iter().try_for_each(|one| self.remove(game, one))
+    }
+
+    /// The packs of the ReShade a game had, beside those the one it has now had before.
+    fn carry_packs(&self, game: &Game, packs: Vec<String>, was_new: bool) -> Result<()> {
+        let mut packs: BTreeSet<String> = packs.into_iter().collect();
+        if self.uses_native(game) {
+            // It has these itself.
+            packs.remove(HEADERS);
+        }
+        if packs.is_empty() {
+            return Ok(());
+        }
+        if !was_new {
+            packs.extend(self.some_setup(game)?.packs());
+        }
+        self.link_packs(game, &packs)
+    }
+
+    fn have_native(&self, game: &Game) -> Result<()> {
+        let runtime = native::Runtime::of(&game.sandbox, &self.dirs);
+        match runtime.status()?.is_usable() {
+            true => Ok(()),
+            false => self.install_native(&game.sandbox),
+        }
+    }
+
+    /// Switches the native ReShade on or off for one game, installing it first if needed.
+    fn set_native(&self, game: &Game, on: bool) -> Result<()> {
         if on {
-            let runtime = native::Runtime::of(&game.sandbox, &self.dirs);
-            if !runtime.status()?.is_usable() {
-                self.install_native(&game.sandbox)?;
-            }
-            if self.some_setup(game)?.is_new() {
-                self.first_packs(game)?;
-            }
+            Self::check_native(game)?;
+            self.have_native(game)?;
         }
         match &game.launcher {
             Launcher::Own(_) => {
-                self.change(|s| s.change(&game.id, |c| c.native_reshade = Some(on)))
+                self.change(|s| s.change(&game.id, |c| c.native_reshade = Some(on)))?;
             }
-            _ => self.write_options(game, Some(on)),
+            _ => self.write_options(game, Some(on))?,
+        }
+        // Until it is on, a Windows game has no profile to put them in.
+        match on && self.some_setup(game)?.is_new() {
+            true => self.first_packs(game),
+            false => Ok(()),
         }
     }
 
@@ -1993,7 +2208,7 @@ impl Parasol {
     fn own_start(&self, game: &Game, command: &[String]) -> Result<Command> {
         let choice = self.choice(&game.id);
         let is_on = self.is_switched_on(game);
-        if is_on && game.kind != Kind::Windows {
+        if is_on {
             self.begin_profile(game)?;
         }
         let mut variables = launch::variables(&self.wanted(game, is_on)?)?;
@@ -2103,6 +2318,14 @@ impl Parasol {
         let mut added = known.settings.added.iter();
         added.any(|a| scan::added_id(&a.executable) == game.id)
     }
+}
+
+/// Not seen to work together as a layer yet, so not offered.
+fn not_with(other: &Component) -> String {
+    format!(
+        "{} is installed. You cannot use both together in a Vulkan game",
+        other.name()
+    )
 }
 
 /// The folder a game is in names it better than its program does (`Some Game/bin/x64/sg.exe`),
@@ -2331,7 +2554,7 @@ pub(crate) mod tests {
         };
         assert_eq!(status.launch, none);
         assert!(status.warnings[0].contains("BattlEye"));
-        assert_eq!(status.native, None);
+        assert_eq!(status.native, native::Status::Missing);
 
         put_reshade(&root);
         let status = parasol.status(&game).unwrap();
@@ -2440,6 +2663,9 @@ pub(crate) mod tests {
             parasol.status(&game).unwrap().parts[0].blocked.clone()
         };
         assert!(blocked("RESHADE_ENABLE=1 %command%").is_some());
+        // Typed there beside the Windows one: refused, but it can be switched off.
+        assert!(parasol.wanted(&game, true).unwrap().native == Native::Never);
+        assert!(parasol.wanted(&game, false).unwrap().native == Native::Off);
         assert_eq!(blocked("mangohud %command%"), None);
         assert_eq!(
             wanted,
@@ -2582,6 +2808,187 @@ pub(crate) mod tests {
         parasol.remove(&other, &Component::ReShade).unwrap();
         assert!(!second.join("reshade-shaders").exists());
         assert!(Store::of(&Sandbox::None, &parasol.dirs).has("Azen"));
+    }
+
+    #[test]
+    fn a_windows_game_has_one_reshade_or_the_other() {
+        let (home, parasol, root) = setup();
+        let data = home.path().join(".local");
+        std::fs::create_dir_all(data.join("lib/reshade")).unwrap();
+        std::fs::write(data.join("lib/reshade/ReShade64.so"), "").unwrap();
+        put_pack(&parasol, "SweetFX");
+        parasol
+            .change(|s| s.packs = Some(vec!["SweetFX".into()]))
+            .unwrap();
+        let mut game = game(&root, Kind::Windows, Launcher::Own(vec!["x.exe".into()]));
+        game.name = "Kid: A".into();
+        (game.arch, game.api) = (Some(Arch::X64), Some(Api::Dx12));
+        let status = || parasol.status(&game).unwrap();
+        assert!(status().native_blocked.is_none() && !status().native_on);
+        assert!(!status().has_reshade && !parasol.is_modded(&game));
+
+        parasol.set_native(&game, true).unwrap();
+        let at = data.join("share/reshade/configurations/Kid_A");
+        let packs = at.join("reshade-shaders/Packs");
+        assert!(packs.join("SweetFX/Shaders/a.fx").is_file());
+        assert!(!packs.join(HEADERS).exists());
+        let on = status();
+        assert!(on.native_on && on.has_reshade && parasol.is_modded(&game));
+        assert_eq!(on.profile.as_deref(), Some("Kid: A"));
+        // Those of the native ReShade, as RenoDX and its like cannot load in it.
+        assert_eq!(on.addons.len(), 10);
+        let part = |status: &Status, component| {
+            let mut parts = status.parts.iter();
+            parts.find(|p| p.component == component).unwrap().clone()
+        };
+        for component in [Component::ReShade, Component::Dxvk] {
+            let blocked = part(&on, component).blocked.unwrap();
+            assert!(blocked.contains("Native ReShade is on"), "{blocked}");
+        }
+        assert_eq!(on.reshade, Which::Native);
+        assert!(on.windows_blocked.is_none() && on.on_windows.is_empty());
+        assert!(part(&on, Component::OptiScaler).blocked.is_none());
+        let wanted = parasol.wanted(&game, true).unwrap();
+        assert_eq!(wanted.native, Native::On(Some("Kid: A".into())));
+        assert!(parasol.play(&game, true).is_err());
+
+        assert!(!on.has_loaded);
+        let logs = data.join("share/reshade/logs/Kid_A");
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::write(logs.join("ReShade-explorer.log"), "").unwrap();
+        assert!(!status().has_loaded);
+        std::fs::write(logs.join("ReShade-game.log"), "").unwrap();
+        assert!(status().has_loaded);
+
+        parasol.set_native(&game, false).unwrap();
+        assert!(!status().native_on && !parasol.is_modded(&game));
+        assert_eq!(status().reshade, Which::Off);
+        let small = Game {
+            arch: Some(Arch::X86),
+            executable: Some(home.path().join("other/game.exe")),
+            ..game.clone()
+        };
+        let why = parasol.status(&small).unwrap().native_blocked.unwrap();
+        assert!(why.contains("64-bit"), "{why}");
+    }
+
+    #[test]
+    fn a_game_keeps_its_look_when_it_changes_its_reshade() {
+        let (home, parasol, root) = setup();
+        let data = home.path().join(".local");
+        std::fs::create_dir_all(data.join("lib/reshade")).unwrap();
+        std::fs::write(data.join("lib/reshade/ReShade64.so"), "").unwrap();
+        for id in [HEADERS, "SweetFX", "Azen", "SmolbbsoopShaders"] {
+            put_pack(&parasol, id);
+        }
+        let mut game = game(&root, Kind::Windows, Launcher::Own(vec!["x.exe".into()]));
+        game.name = "Kid: A".into();
+        let folder = Folder::of_game(&root);
+        put_reshade(&root);
+        for component in [Component::RenoDx, Component::Addon("relimiter".into())] {
+            let name = format!("{}.addon64", component.name());
+            let package = Package {
+                version: "1".into(),
+                files: vec![Payload::new(&name, "x", Rule::Owned)],
+            };
+            folder.install(&component, &package, false, None).unwrap();
+        }
+        parasol.set_packs(&game, &["SweetFX".into()], true).unwrap();
+        let mine = home.path().join("Mine.ini");
+        std::fs::write(&mine, "Techniques=A@a.fx\n").unwrap();
+        parasol.add_preset(&game, &mine).unwrap();
+        std::fs::write(root.join("Empty.ini"), "Techniques=\n").unwrap();
+        let status = || parasol.status(&game).unwrap();
+        let before = status();
+        assert_eq!(before.reshade, Which::Windows);
+        assert_eq!(before.on_windows.len(), 3);
+        assert_eq!(before.on_windows.last(), Some(&Component::ReShade));
+        assert!(before.native_blocked.is_none());
+
+        // An earlier look of the same name is not lost.
+        let at = data.join("share/reshade/configurations/Kid_A");
+        std::fs::create_dir_all(&at).unwrap();
+        std::fs::write(at.join("Mine.ini"), "Techniques=B@b.fx\n").unwrap();
+        let old = std::time::SystemTime::UNIX_EPOCH;
+        let file = std::fs::File::options()
+            .write(true)
+            .open(at.join("Mine.ini"))
+            .unwrap();
+        file.set_modified(old).unwrap();
+
+        parasol.switch_reshade(&game, Which::Native, false).unwrap();
+        let after = status();
+        assert_eq!(after.reshade, Which::Native);
+        assert!(folder.installed().unwrap().is_empty() && !root.join("dxgi.dll").exists());
+        let on = after.packs.iter().filter(|pack| pack.is_on);
+        let on: Vec<_> = on.map(|pack| pack.pack.id.as_str()).collect();
+        assert_eq!(on, ["SweetFX"]);
+        let presets: Vec<_> = after.presets.iter().map(|p| p.file.as_str()).collect();
+        assert_eq!(presets, ["Mine (1).ini", "Mine.ini"]);
+        assert!(after.presets[1].is_chosen);
+        let text = |name: &str| std::fs::read_to_string(at.join(name)).unwrap();
+        assert!(text("Mine.ini").contains("a.fx") && text("Mine (1).ini").contains("b.fx"));
+
+        parasol.switch_reshade(&game, Which::Off, false).unwrap();
+        assert_eq!(status().reshade, Which::Off);
+        assert!(at.join("Mine.ini").is_file() && root.join("Mine.ini").is_file());
+    }
+
+    #[test]
+    fn the_launch_options_are_tried_before_a_reshade_is_taken_out() {
+        let (home, parasol, root) = setup();
+        let library = home.path().join(".local/lib/reshade/ReShade64.so");
+        crate::base::files::write(&library, b"").unwrap();
+        let game = game(&root, Kind::Windows, Launcher::Heroic);
+        let config = heroic::config(&parasol.dirs, &game.sandbox);
+        if heroic::running(&config) {
+            return;
+        }
+        let write = |variables: &[(&str, &str)]| {
+            let set = variables.iter();
+            let set = set.map(|(key, value)| serde_json::json!({ "key": key, "value": value }));
+            let set: Vec<_> = set.collect();
+            let text = serde_json::json!({ "test": { "enviromentOptions": set } }).to_string();
+            let at = config.join("GamesConfig/test.json");
+            crate::base::files::write(&at, text.as_bytes()).unwrap();
+        };
+        put_reshade(&root);
+        let which = || parasol.status(&game).unwrap().reshade;
+        // Another program's own; and one that keeps the native ReShade out.
+        for other in [
+            ("WINEDLLOVERRIDES", "opengl32=n,b"),
+            ("DISABLE_RESHADE", "1"),
+        ] {
+            write(&[other]);
+            assert!(parasol.switch_reshade(&game, Which::Native, false).is_err());
+            assert_eq!(which(), Which::Windows);
+        }
+        // As Parasol gives it to be pasted.
+        write(&[("WINEDLLOVERRIDES", "dxgi=n,b;d3dcompiler_47=n,b;x=b")]);
+        parasol.switch_reshade(&game, Which::Native, false).unwrap();
+        assert_eq!(which(), Which::Native);
+        let line = heroic::launch_options(&config, "test");
+        assert!(line.contains("RESHADE_ENABLE=1") && line.contains("x=b"));
+        assert!(!line.contains("dxgi"), "{line}");
+    }
+
+    #[test]
+    fn nothing_is_taken_out_when_the_other_reshade_cannot_load() {
+        let (_home, parasol, root) = setup();
+        let mut game = game(&root, Kind::Windows, Launcher::Own(vec!["x.exe".into()]));
+        game.api = Some(Api::OpenGl);
+        put_reshade(&root);
+        assert!(parasol.switch_reshade(&game, Which::Native, false).is_err());
+        assert_eq!(parasol.status(&game).unwrap().reshade, Which::Windows);
+        let native = Game {
+            kind: Kind::Native,
+            ..game
+        };
+        assert!(
+            parasol
+                .switch_reshade(&native, Which::Windows, false)
+                .is_err()
+        );
     }
 
     #[test]
@@ -2974,7 +3381,7 @@ pub(crate) mod tests {
         let (_home, parasol, _, mut game) = real_game("Prey", Api::Dx11);
         game.kind = Kind::Native;
         parasol.install_native(&Sandbox::None).unwrap();
-        let versions = parasol.status(&game).unwrap().reshades;
+        let versions = parasol.status(&game).unwrap().native_versions;
         assert!(versions.len() > 1, "{versions:?}");
         let oldest = versions.last().unwrap();
         parasol
@@ -3082,12 +3489,40 @@ pub(crate) mod tests {
         assert!(!library.exists());
     }
 
+    #[test]
+    #[ignore = "downloads from the projects' own servers"]
+    fn real_downloads_when_a_game_changes_its_reshade() {
+        let (_home, parasol, root, game) = real_game("Prey", Api::Dx11);
+        let status = || parasol.status(&game).unwrap();
+        let on = || {
+            let packs = status().packs.into_iter().filter(|pack| pack.is_on);
+            let mut on: Vec<_> = packs.map(|pack| pack.pack.id).collect();
+            on.retain(|id| id != HEADERS);
+            on
+        };
+        parasol.switch_reshade(&game, Which::Native, false).unwrap();
+        assert_eq!(status().reshade, Which::Native);
+        let packs = on();
+        assert!(!packs.is_empty());
+        parasol
+            .switch_reshade(&game, Which::Windows, false)
+            .unwrap();
+        assert_eq!((status().reshade, on()), (Which::Windows, packs.clone()));
+        assert!(root.join("dxgi.dll").is_file());
+        let limiter = Component::Addon("relimiter".into());
+        parasol.install(&game, &limiter, false).unwrap();
+        assert_eq!(status().on_windows, [limiter, Component::ReShade]);
+        parasol.switch_reshade(&game, Which::Native, false).unwrap();
+        assert_eq!((status().reshade, on()), (Which::Native, packs));
+        assert!(!root.join("dxgi.dll").exists());
+    }
+
     /// Third parties move and take down their packs: which ones are gone is told, not failed.
     #[test]
     #[ignore = "downloads from the projects' own servers"]
     fn real_downloads_of_every_shader_pack() {
         let (_home, parasol, _, game) = real_game("Prey", Api::Dx11);
-        let packs = Parasol::packs_for(&game, &parasol.lists());
+        let packs = parasol.packs_for(&game, &parasol.lists());
         let store = Store::of(&Sandbox::None, &parasol.dirs);
         let failed = Mutex::new(Vec::new());
         std::thread::scope(|scope| {

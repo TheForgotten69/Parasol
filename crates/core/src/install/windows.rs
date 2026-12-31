@@ -437,12 +437,28 @@ pub fn has_reshade(installed: &BTreeMap<Component, String>) -> bool {
     installed.contains_key(&Component::ReShade) || installed.contains_key(&Component::Luma)
 }
 
+/// ReShade, or Luma with its own, and what needs it: in the order they can be removed in.
+pub fn on_reshade(installed: &BTreeMap<Component, String>) -> Vec<Component> {
+    if !has_reshade(installed) {
+        return Vec::new();
+    }
+    let is_it = |one: &&Component| matches!(one, Component::ReShade | Component::Luma);
+    let its = installed.keys().filter(is_it);
+    let all = installed.keys().filter(|one| needs_reshade(one)).chain(its);
+    all.cloned().collect()
+}
+
+fn needs_reshade(component: &Component) -> bool {
+    matches!(
+        component,
+        Component::RenoDx | Component::Dxvk | Component::Addon(_)
+    )
+}
+
 pub fn remove(folder: &Folder, component: &Component) -> Result<()> {
     let installed = folder.installed()?;
     if matches!(component, Component::ReShade | Component::Luma) {
-        let addons = installed
-            .keys()
-            .filter(|c| matches!(c, Component::RenoDx | Component::Dxvk | Component::Addon(_)));
+        let addons = installed.keys().filter(|one| needs_reshade(one));
         let addons: Vec<_> = addons.map(Component::name).collect();
         if !addons.is_empty() {
             return Err(Error::refused(format!(
@@ -500,7 +516,13 @@ fn move_reshade(folder: &Folder, to: &str) -> Result<bool> {
 
 /// The DLLs Wine must take from the game's folder over its own, without `.dll`.
 pub fn dlls(folder: &Folder) -> Result<Vec<String>> {
-    let installed = folder.installed()?;
+    dlls_without(folder, &[])
+}
+
+/// Those that are still needed once these are gone.
+pub fn dlls_without(folder: &Folder, gone: &[Component]) -> Result<Vec<String>> {
+    let mut installed = folder.installed()?;
+    installed.retain(|one, _| !gone.contains(one));
     let mut out: Vec<String> = Vec::new();
     if installed.contains_key(&Component::OptiScaler) {
         let files = folder.files_of(&Component::OptiScaler)?;
@@ -532,7 +554,7 @@ pub fn dlls(folder: &Folder) -> Result<Vec<String>> {
     if installed.contains_key(&Component::ReFramework) {
         out.push("dinput8".into());
     }
-    for dll in wrappers::dlls(folder)? {
+    for dll in wrappers::dlls(folder, installed.keys())? {
         if !out.contains(&dll) {
             out.push(dll);
         }

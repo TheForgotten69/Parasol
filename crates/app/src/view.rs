@@ -29,7 +29,7 @@ use parasol_core::base::screen::{self, Screen};
 use parasol_core::games::art::Art;
 use parasol_core::games::{Game, Kind, proton};
 use parasol_core::install::Component;
-use parasol_core::parasol::{Listed, Outdated, Parasol, Status};
+use parasol_core::parasol::{Listed, Outdated, Parasol, Status, Which};
 use parasol_core::play::Running;
 use parasol_core::settings::{Choice, Layout, Look, Options};
 use parasol_core::update::{self, Update};
@@ -52,10 +52,35 @@ pub struct Notice {
     pub is_problem: bool,
     /// Offered when other programs' files are in the way.
     pub replace: Option<Offer>,
-    /// Installed once the user has read what it may cost.
-    pub asks: Option<Component>,
+    /// Done once the user has read what it may cost.
+    pub asks: Option<Asks>,
     /// Done once the user lets Parasol close Steam for it.
     pub waits: Option<Waits>,
+}
+
+/// The ReShade a game is given in place of the one it has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Switched {
+    pub which: Which,
+    /// Other programs' files in the way are backed up.
+    pub replace: bool,
+}
+
+impl Switched {
+    pub fn to(which: Which) -> Self {
+        let replace = false;
+        Self { which, replace }
+    }
+}
+
+/// What the user is asked before it is done.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Asks {
+    /// In a game with an anti-cheat, these two.
+    Install(Component),
+    Switch(Switched),
+    /// It takes other mods out.
+    Remove(Switched),
 }
 
 /// What Steam has to be closed for.
@@ -63,8 +88,7 @@ pub struct Notice {
 pub enum Waits {
     /// The launch options what is installed needs.
     Launch,
-    /// The native ReShade on or off.
-    Native(bool),
+    ReShade(Switched),
 }
 
 /// What the user is offered when work is stopped by what can be put out of its way.
@@ -73,6 +97,7 @@ pub enum Offer {
     Replace(Component),
     /// A version of the native ReShade over the one there; none is the newest.
     ReplaceNative(Option<String>),
+    Switch(Switched),
     CloseSteam(Waits),
 }
 
@@ -1369,6 +1394,16 @@ impl Main {
                                     Error::Occupied(_),
                                     Some(offer @ (Offer::Replace(_) | Offer::ReplaceNative(_))),
                                 ) => notice.replace = Some(offer),
+                                (
+                                    Error::Occupied(_),
+                                    Some(Offer::CloseSteam(Waits::ReShade(to))),
+                                ) => {
+                                    let to = Switched {
+                                        replace: true,
+                                        ..to
+                                    };
+                                    notice.replace = Some(Offer::Switch(to));
+                                }
                                 (Error::SteamOpen, Some(Offer::CloseSteam(waits))) => {
                                     // It is asked, and nothing went wrong.
                                     (notice.waits, notice.is_problem) = (Some(waits), false);
@@ -1394,6 +1429,33 @@ impl Main {
         .detach();
     }
 
+    /// Whether the chosen game has an anti-cheat that the user was not told of yet.
+    pub(crate) fn is_guarded(&self) -> bool {
+        self.chosen.as_ref().is_some_and(|game| {
+            !game.anticheat.is_empty() && !self.parasol.choice(&game.id).knows_guard
+        })
+    }
+
+    pub(crate) fn ask_first(&mut self, text: String, asks: Asks) {
+        self.tell(text, false);
+        if let Some(notice) = &mut self.notice {
+            notice.asks = Some(asks);
+        }
+    }
+
+    pub(crate) fn ask_guard(&mut self, asks: Asks, cx: &mut Context<Self>) {
+        let Some(game) = &self.chosen else {
+            return;
+        };
+        let names = game.anticheat.join(", ");
+        let text = "{0} comes with {1}. Mods can get you banned if you play online.";
+        self.tell(lf(text, &[&game.name, &names]), true);
+        if let Some(notice) = &mut self.notice {
+            notice.asks = Some(asks);
+        }
+        cx.notify();
+    }
+
     pub(crate) fn install(
         &mut self,
         component: Component,
@@ -1401,17 +1463,8 @@ impl Main {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let guarded = self.chosen.as_ref().filter(|game| {
-            !game.anticheat.is_empty() && !self.parasol.choice(&game.id).knows_guard
-        });
-        if let Some(game) = guarded {
-            let names = game.anticheat.join(", ");
-            let text = "{0} comes with {1}. Mods can get you banned if you play online.";
-            self.tell(lf(text, &[&game.name, &names]), true);
-            if let Some(notice) = &mut self.notice {
-                notice.asks = Some(component);
-            }
-            cx.notify();
+        if self.is_guarded() {
+            self.ask_guard(Asks::Install(component), cx);
             return;
         }
         let name = component.name().to_string();
@@ -1437,8 +1490,12 @@ impl Main {
         let launcher = self.chosen.as_ref().map_or("", |game| game.launcher_name());
         let done = match waits {
             Waits::Launch => lf("Launch options for {0} are set.", &[&launcher]),
-            Waits::Native(true) => l("Native ReShade is on for this game.").into(),
-            Waits::Native(false) => l("Native ReShade is off for this game.").into(),
+            Waits::ReShade(to) => match (to.which, self.status.as_ref().map(|s| s.reshade)) {
+                (Which::Native, _) => l("Native ReShade is on for this game.").into(),
+                (Which::Windows, _) => lf("{0} is installed", &[&l("Windows ReShade")]),
+                (Which::Off, Some(Which::Windows)) => lf("{0} removed", &[&l("Windows ReShade")]),
+                (Which::Off, _) => l("Native ReShade is off for this game.").into(),
+            },
         };
         let doing = match closes_steam {
             true => l("Restarting Steam…"),
@@ -1446,7 +1503,7 @@ impl Main {
         };
         let work = move |parasol: &Parasol, game: &Game| match waits {
             Waits::Launch => parasol.apply_launch(game),
-            Waits::Native(on) => parasol.set_native(game, on),
+            Waits::ReShade(to) => parasol.switch_reshade(game, to.which, to.replace),
         };
         self.work_replacing(
             Some(Offer::CloseSteam(waits)),
@@ -1463,13 +1520,20 @@ impl Main {
     }
 
     /// The user goes on in a game with an anti-cheat, and is not asked again for it.
-    fn know_guard(&mut self, component: Component, window: &mut Window, cx: &mut Context<Self>) {
+    fn go_on(&mut self, asked: Asks, window: &mut Window, cx: &mut Context<Self>) {
         let Some(game) = self.chosen.clone() else {
             return;
         };
-        match self.parasol.choose(&game, |c| c.knows_guard = true) {
-            Ok(()) => self.install(component, false, window, cx),
-            Err(problem) => self.tell(problem.to_string(), true),
+        self.notice = None;
+        if let Asks::Remove(to) = asked {
+            return self.choose_reshade(to, true, window, cx);
+        }
+        match (self.parasol.choose(&game, |c| c.knows_guard = true), asked) {
+            (Ok(()), Asks::Install(component)) => self.install(component, false, window, cx),
+            (Ok(()), Asks::Switch(to) | Asks::Remove(to)) => {
+                self.choose_reshade(to, false, window, cx);
+            }
+            (Err(problem), _) => self.tell(problem.to_string(), true),
         }
         cx.notify();
     }
@@ -1612,7 +1676,7 @@ impl Main {
         let (text, ground, ink) = match (&self.busy, &self.notice) {
             (Some(busy), _) => (busy.clone(), t.action.ground, t.action.ink),
             (None, Some(notice)) if notice.is_problem => (notice.text.clone(), t.bad_ground, t.bad),
-            (None, Some(notice)) if notice.waits.is_some() => {
+            (None, Some(notice)) if notice.waits.is_some() || notice.asks.is_some() => {
                 (notice.text.clone(), t.action.ground, t.ink)
             }
             (None, Some(notice)) => (notice.text.clone(), t.card_hover, t.good),
@@ -1642,15 +1706,18 @@ impl Main {
                                 Offer::ReplaceNative(version) => {
                                     main.choose_native(version, true, window, cx);
                                 }
+                                Offer::Switch(to) => {
+                                    main.choose_reshade(to, true, window, cx);
+                                }
                                 Offer::CloseSteam(_) => {}
                             },
                         )),
                     )
                 })
-                .when_some(asks, |d, component| {
+                .when_some(asks, |d, asks| {
                     d.child(Button::new("go-on", l("Continue")).on_click(cx.listener(
                         move |main, _, window, cx| {
-                            main.know_guard(component.clone(), window, cx);
+                            main.go_on(asks.clone(), window, cx);
                         },
                     )))
                 })
@@ -1908,6 +1975,7 @@ mod tests {
                 Component::RenoDx,
                 Component::OptiScaler,
                 Component::Dxvk,
+                Component::NativeReShade,
             ] {
                 for cog in [Cog::Info, Cog::Settings] {
                     window
@@ -2529,6 +2597,45 @@ mod tests {
         assert!(kept.collections[0].games.contains(&id));
 
         assert!(kept.closed_cards.contains("News"));
+    }
+
+    #[gpui::test]
+    fn a_reshade_is_changed_once_the_user_knows_what_goes_with_it(cx: &mut TestAppContext) {
+        let home = tempfile::tempdir().unwrap();
+        let library = home.path().join(".local/lib/reshade/ReShade64.so");
+        std::fs::create_dir_all(library.parent().unwrap()).unwrap();
+        std::fs::write(library, "").unwrap();
+        let window = window(cx, home.path());
+        let to = Switched::to(Which::Native);
+        let choose = |cx: &mut TestAppContext, is_sure| {
+            window
+                .update(cx, |main, window, cx| {
+                    // No program has a header here, so the core says no when it is asked.
+                    let status = main.status.as_mut().unwrap();
+                    status.on_windows = vec![Component::RenoDx, Component::ReShade];
+                    main.choose_reshade(to, is_sure, window, cx);
+                    let asks = main.notice.as_ref().and_then(|notice| notice.asks.clone());
+                    (main.busy.is_some(), asks)
+                })
+                .unwrap()
+        };
+        assert_eq!(choose(cx, false), (false, Some(Asks::Remove(to))));
+        window
+            .update(cx, |main, window, cx| {
+                let text = &main.notice.as_ref().unwrap().text;
+                assert!(text.contains("RenoDX, ReShade"), "{text}");
+                main.go_on(Asks::Remove(to), window, cx);
+                assert!(main.busy.is_some());
+            })
+            .unwrap();
+        cx.run_until_parked();
+        window
+            .read_with(cx, |main, _| {
+                let notice = main.notice.as_ref().unwrap();
+                assert!(notice.is_problem && notice.text.contains("64-bit"));
+                assert_eq!(main.status.as_ref().unwrap().reshade, Which::Off);
+            })
+            .unwrap();
     }
 
     #[gpui::test]

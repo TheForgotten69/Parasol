@@ -501,6 +501,19 @@ mod tests {
 
         let native = game(&root, Kind::Native, Launcher::Heroic);
         assert_eq!(parasol.proton(&native).unwrap(), None);
+
+        // Only Steam has a folder around the prefix.
+        let made = root.join("compatdata/7");
+        let steam = Launcher::Steam {
+            root: root.clone(),
+            app: "7".into(),
+        };
+        let mut steams = game(&root, Kind::Windows, steam);
+        assert_eq!(steams.compat_folder(), None);
+        steams.prefix = Some(made.join("pfx"));
+        assert_eq!(steams.compat_folder(), Some(made.as_path()));
+        steams.launcher = Launcher::Heroic;
+        assert_eq!(steams.compat_folder(), None);
     }
 
     #[test]

@@ -158,6 +158,9 @@ impl Parasol {
         };
         if is_safe {
             Self::check_closed(game)?;
+            if self.uses_native(game) {
+                return Err(not_beside_it());
+            }
             one.aside = mod_files(game)?;
         }
         let wanted = self.screens_for(game);
@@ -239,13 +242,16 @@ fn programs_of(game: &Game) -> Vec<u32> {
     ids
 }
 
+fn not_beside_it() -> Error {
+    Error::refused(
+        "Only Windows games store mod files alongside the game. Turn off native ReShade instead",
+    )
+}
+
 /// The files of what is installed that a game or ReShade loads by itself.
 fn mod_files(game: &Game) -> Result<Vec<PathBuf>> {
     if game.kind != Kind::Windows {
-        return Err(Error::refused(
-            "Only Windows games store mod files alongside the game. Turn off native ReShade \
-             instead",
-        ));
+        return Err(not_beside_it());
     }
     let root = game
         .folder()

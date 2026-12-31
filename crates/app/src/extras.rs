@@ -426,7 +426,7 @@ impl Main {
         titled(l(name), l(about), t).child(wrapping().children(buttons))
     }
 
-    /// The versions of the native ReShade; one is for all games of a launcher.
+    /// The versions of the native ReShade to choose from.
     pub(crate) fn native_versions(
         &self,
         t: &Theme,
@@ -436,8 +436,8 @@ impl Main {
         const MOST: usize = 6;
         let idle = self.busy.is_none();
         let now = self.options.native_reshade.clone();
-        let is_theirs = matches!(status.native, Some(native::Status::Theirs(_)));
-        let numbers = status.reshades.iter().take(MOST);
+        let is_theirs = matches!(status.native, native::Status::Theirs(_));
+        let numbers = status.native_versions.iter().take(MOST);
         let mut all = vec![(l("Newest").to_string(), None)];
         all.extend(numbers.map(|one| (one.clone(), Some(one.clone()))));
         // One kept to stays shown when there are newer ones.
@@ -461,8 +461,11 @@ impl Main {
             false => l("Applies to all games from this launcher. Newest uses the latest release."),
         };
         let buttons: Vec<_> = buttons.collect();
-        card(t)
-            .child(titled(lf("{0} version", &[&"Native ReShade"]), about, t))
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(dim(t, about))
             .child(wrapping().children(buttons))
     }
 

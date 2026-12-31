@@ -75,6 +75,20 @@ impl Main {
             .when(is_empty, |d| d.child(dim(t, l("Nothing matches."))))
     }
 
+    /// Opens it on the chosen game, or where to get it while it is not installed.
+    pub(crate) fn open_tool(&mut self, tool: Tool, cx: &mut Context<Self>) {
+        if !self.parasol.has_tool(tool) {
+            return cx.open_url(&tool.page());
+        }
+        let Some(game) = self.chosen.clone() else {
+            return;
+        };
+        if let Err(problem) = self.parasol.open_tool(tool, &game) {
+            self.tell(problem.to_string(), true);
+            cx.notify();
+        }
+    }
+
     fn proton_head(&self, t: &Theme, told: &Told, cx: &mut Context<Self>) -> Div {
         let version = told.proton.version.clone();
         let about = match (told.proton.is_proton, told.is_read) {
@@ -109,18 +123,7 @@ impl Main {
             .filter(|(tool, _)| *tool != Tool::Tricks || is_steams);
         let tools = tools.map(|(tool, about)| {
             let has = self.parasol.has_tool(tool);
-            let open = cx.listener(move |main, _, _, cx| {
-                if !has {
-                    return cx.open_url(&tool.page());
-                }
-                let Some(game) = main.chosen.clone() else {
-                    return;
-                };
-                if let Err(problem) = main.parasol.open_tool(tool, &game) {
-                    main.tell(problem.to_string(), true);
-                    cx.notify();
-                }
-            });
+            let open = cx.listener(move |main, _, _, cx| main.open_tool(tool, cx));
             let text = if has { "Open {0}" } else { "Get {0}" };
             row()
                 .child(Button::new(tool.name(), lf(text, &[&tool.name()])).on_click(open))

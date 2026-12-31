@@ -47,7 +47,7 @@ impl Main {
             (!rows.is_empty()).then(|| card(t).child(group(t, l(name))).children(rows))
         };
         let (on, off) = (list("Installed", on), list("Not installed", off));
-        let about = match (is_windows, status.has_reshade) {
+        let about = match (is_windows && !status.native_on, status.has_reshade) {
             (true, true) => l(
                 "For the Windows version of ReShade. Linux addons do not load in \
                                this game.",
@@ -62,6 +62,7 @@ impl Main {
             .flex()
             .flex_col()
             .gap(px(12.))
+            .children(self.needs_reshade(t, status, cx))
             .child(
                 row().child(div().flex_1().child(self.find.clone())).child(
                     Button::new("add-addon", l("Choose..."))

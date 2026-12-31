@@ -11,7 +11,7 @@ use gpui::{
     Context, Div, FontWeight, ParentElement, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder, px,
 };
-use parasol_core::games::{Game, Kind};
+use parasol_core::games::Game;
 use parasol_core::install::Component;
 use parasol_core::parasol::{AddonState, Part, Role, Status, Told};
 
@@ -155,7 +155,6 @@ pub fn foot() -> Div {
 
 fn what(component: &Component) -> &'static str {
     match component {
-        Component::ReShade => "Injector",
         Component::RenoDx | Component::Luma | Component::Dxvk => "HDR mod",
         Component::AsiLoader => "Mod loader",
         Component::OptiScaler => "Upscaler",
@@ -187,19 +186,20 @@ struct Shown {
 }
 
 impl Main {
+    /// The mods most games are given, beside their ReShade.
     pub(crate) fn components(
         &self,
         t: &Theme,
-        game: &Game,
         status: &Status,
         cx: &mut Context<Self>,
     ) -> Vec<Div> {
-        if game.kind != Kind::Windows {
-            return self.native(t, game, status, cx);
+        if status.parts.is_empty() {
+            return Vec::new();
         }
+        let is_shown = |one: &Component| *one != Component::ReShade && !is_extra(one);
         let parts = status.parts.iter();
         let mut out: Vec<_> = parts
-            .filter(|part| !is_extra(&part.component))
+            .filter(|part| is_shown(&part.component))
             .map(|part| self.part(t, part, status, cx))
             .collect();
         let of = |role| status.addons.iter().filter(move |one| one.role == role);
@@ -236,6 +236,9 @@ impl Main {
     fn limiters(&self, t: &Theme, all: &[&AddonState], cx: &mut Context<Self>) -> Option<Div> {
         if let Some(there) = all.iter().find(|one| one.version.is_some()) {
             return Some(self.helper(t, "Frame limiter", there, cx));
+        }
+        if let [only] = all {
+            return Some(self.helper(t, "Frame limiter", only, cx));
         }
         let chosen = all.get(self.limiter).or(all.first())?;
         let choices = all.iter().enumerate().map(|(nth, one)| {
@@ -303,6 +306,26 @@ impl Main {
         self.shown(t, shown, cx)
     }
 
+    pub(crate) fn turn_cog(
+        &mut self,
+        component: Component,
+        cog: Cog,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let one = Some((component, cog));
+        if self.is_tabs() {
+            self.cog = if self.cog == one { None } else { one };
+        } else {
+            // It is the same view from the page itself, where the buttons may be too.
+            if self.open.is_none() {
+                self.open_section(Some(Section::Components), window, cx);
+            }
+            self.cog = one;
+        }
+        cx.notify();
+    }
+
     fn shown(&self, t: &Theme, one: Shown, cx: &mut Context<Self>) -> Div {
         let idle = self.busy.is_none();
         let (component, name, is_old) = (one.component, one.name, one.is_old);
@@ -321,18 +344,7 @@ impl Main {
         let turn = |cog: Cog, cx: &mut Context<Self>| -> Click {
             let component = component.clone();
             Box::new(cx.listener(move |main, _, window, cx| {
-                if main.is_tabs() {
-                    let one = Some((component.clone(), cog));
-                    main.cog = if main.cog == one { None } else { one };
-                    cx.notify();
-                    return;
-                }
-                // It is the same view from the page itself, where the buttons may be too.
-                if main.open.is_none() {
-                    main.open_section(Some(Section::Components), window, cx);
-                }
-                main.cog = Some((component.clone(), cog));
-                cx.notify();
+                main.turn_cog(component.clone(), cog, window, cx);
             }))
         };
         let info_text = match one.has_notes {
@@ -483,6 +495,11 @@ impl Main {
         component: &Component,
         cx: &mut Context<Self>,
     ) -> Vec<Div> {
+        if *component == Component::NativeReShade {
+            let mut out = self.native_settings(t, game, status, cx);
+            out.extend(self.files_card(t, game, component, cx));
+            return out;
+        }
         let name = Self::cog_name(status, component);
         let is_alone = self.parasol.choice(&game.id).left_alone.contains(component);
         let turn = {
@@ -548,35 +565,46 @@ impl Main {
             );
         }
         out.push(updates);
-        let files = self.parasol.files_of(game, component);
-        if !files.is_empty() {
-            let buttons = files.into_iter().flat_map(|(name, at)| {
-                let copied = at.clone();
-                let copy = name.ends_with(".log").then(|| {
-                    Button::new(format!("copy-{name}"), lf("Copy {0}", &[&name])).on_click(
-                        cx.listener(move |main, _, _, cx| {
-                            match std::fs::read(&copied) {
-                                Ok(text) => {
-                                    main.copy(String::from_utf8_lossy(&text).into_owned(), cx);
-                                }
-                                Err(problem) => main.tell(problem.to_string(), true),
-                            }
-                            cx.notify();
-                        }),
-                    )
-                });
-                let open = Button::new(format!("open-{name}"), lf("Open {0}", &[&name]))
-                    .on_click(move |_, _, cx| cx.open_with_system(&at));
-                std::iter::once(open).chain(copy)
-            });
-            let buttons: Vec<_> = buttons.collect();
-            out.push(
-                card(t)
-                    .child(group(t, l("Files")))
-                    .child(wrapping().children(buttons)),
-            );
-        }
+        out.extend(self.files_card(t, game, component, cx));
         out
+    }
+
+    fn files_card(
+        &self,
+        t: &Theme,
+        game: &Game,
+        component: &Component,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
+        let files = self.parasol.files_of(game, component);
+        if files.is_empty() {
+            return None;
+        }
+        let buttons = files.into_iter().flat_map(|(name, at)| {
+            let copied = at.clone();
+            let copy = name.ends_with(".log").then(|| {
+                Button::new(format!("copy-{name}"), lf("Copy {0}", &[&name])).on_click(cx.listener(
+                    move |main, _, _, cx| {
+                        match std::fs::read(&copied) {
+                            Ok(text) => {
+                                main.copy(String::from_utf8_lossy(&text).into_owned(), cx);
+                            }
+                            Err(problem) => main.tell(problem.to_string(), true),
+                        }
+                        cx.notify();
+                    },
+                ))
+            });
+            let open = Button::new(format!("open-{name}"), lf("Open {0}", &[&name]))
+                .on_click(move |_, _, cx| cx.open_with_system(&at));
+            std::iter::once(open).chain(copy)
+        });
+        let buttons: Vec<_> = buttons.collect();
+        Some(
+            card(t)
+                .child(group(t, l("Files")))
+                .child(wrapping().children(buttons)),
+        )
     }
 
     pub(crate) fn options(&self, t: &Theme, status: &Status, cx: &mut Context<Self>) -> Div {

@@ -19,9 +19,10 @@ use gpui::{
 };
 use parasol_core::base::pe::Arch;
 use parasol_core::base::web::encoded;
+use parasol_core::games::proton::Tool;
 use parasol_core::games::{Game, Kind, Vulkan};
 use parasol_core::install::{Component, native};
-use parasol_core::parasol::{self, Launch, Status, to_paste};
+use parasol_core::parasol::{self, Launch, Part, Status, Which, to_paste};
 use parasol_core::play::Running;
 use std::sync::Arc;
 
@@ -498,9 +499,30 @@ impl Main {
             };
             self.with_menu(t, Menu::Tune, false, button, lines, cx)
         });
+        let small = |button: Button| button.sized(26., 12.).light().paint(t.chip);
+        // There is none until the game was started once.
+        let folder = match game.compat_folder() {
+            Some(at) => Some((l("Open Proton folder"), at)),
+            None => game.prefix.as_deref().map(|at| (l("Open Wine folder"), at)),
+        };
+        let folder = folder.map(|(text, at)| {
+            let at = at.to_path_buf();
+            small(Button::new("open-prefix", text).with_icon("folder"))
+                .on_click(move |_, _, cx| cx.open_with_system(&at))
+        });
+        let tricks = game.compat_folder().map(|_| {
+            let name = Tool::Tricks.name();
+            let text = match self.parasol.has_tool(Tool::Tricks) {
+                true => lf("Open {0}", &[&name]),
+                false => lf("Get {0}", &[&name]),
+            };
+            small(Button::new("open-tricks", text))
+                .on_click(cx.listener(|main, _, _, cx| main.open_tool(Tool::Tricks, cx)))
+        });
         if self.is_tabs() {
             // The others have a tab, or are shown in Spotlight only.
-            return tune.map(|tune| wrapping().child(tune));
+            let all = wrapping().gap(px(6.)).children(tune);
+            return Some(all.children(folder).children(tricks));
         }
         let shots = Button::new("shots", l("Screenshots"))
             .sized(26., 12.)
@@ -526,7 +548,12 @@ impl Main {
                 }))
         });
         let all = wrapping().gap(px(6.)).children(tune).child(components);
-        Some(all.children(proton).child(shots))
+        Some(
+            all.children(proton)
+                .child(shots)
+                .children(folder)
+                .children(tricks),
+        )
     }
 
     fn tune_game(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -692,14 +719,6 @@ impl Main {
             link(name, None, l(name), move |_, _, cx| cx.open_url(&url)).into_any_element()
         });
         let mut pages: Vec<_> = pages.collect();
-        let prefix = game.prefix.clone().map(|at| {
-            link(
-                "open-prefix",
-                Some("folder"),
-                l("Open Wine folder"),
-                move |_, _, cx| cx.open_with_system(&at),
-            )
-        });
         let folders = wrapping()
             .gap_x(px(16.))
             .gap_y(px(4.))
@@ -709,7 +728,6 @@ impl Main {
                 l("Open game folder"),
                 move |_, _, cx| cx.open_with_system(&root),
             ))
-            .children(prefix)
             // On one line there, for the page to start higher.
             .children(
                 self.is_tabs()
@@ -774,9 +792,6 @@ impl Main {
             Running::Yes => (l("Running"), false),
             Running::Suspended => (l("Resume"), true),
         };
-        let native = self.status.as_ref().filter(|status| {
-            game.kind != Kind::Windows && !matches!(status.launch, Launch::Unclear(_))
-        });
         let toggle = |id: &'static str, text: &'static str, on: bool| {
             Button::new(id, text)
                 .sized(36., 12.)
@@ -785,14 +800,6 @@ impl Main {
                 .when(!on, Button::light)
                 .enabled(idle)
         };
-        let native = native.map(|status| {
-            let on = status.native_on;
-            toggle("native-toggle", l("ReShade on launch"), on).on_click(cx.listener(
-                move |main, _, window, cx| {
-                    main.switch_native(!on, window, cx);
-                },
-            ))
-        });
         let hdr = self.status.as_ref().and_then(|status| status.hdr);
         let hdr = hdr.map(|on| {
             toggle("hdr-toggle", l("HDR on launch"), on).on_click(cx.listener(
@@ -846,7 +853,7 @@ impl Main {
             .gap(px(10.))
             .w(px(width))
             .child(launch)
-            .child(div().flex().gap(px(8.)).children(hdr).children(native))
+            .children(hdr.map(|one| div().flex().child(one)))
     }
 
     fn launch_menu(
@@ -938,8 +945,7 @@ impl Main {
             .child(section(t, l("What is installed")).flex_1())
             .child(turn);
         let body = if shows_buttons {
-            let cards = self.components(t, game, status, cx);
-            grid(columns(width, 290., cards.len())).children(cards)
+            self.reshade_and_mods(t, game, status, (width, 290., 10.), cx)
         } else {
             let found = self.found(game, status);
             let number = columns(width, 200., found.len());
@@ -981,6 +987,40 @@ impl Main {
         div().flex().flex_col().gap(px(10.)).child(head).child(body)
     }
 
+    fn reshade_found(&self, game: &Game, status: &Status) -> Installed {
+        let mut parts = status.parts.iter();
+        let part = parts.find(|part| part.component == Component::ReShade);
+        let newer = |now: &String| format!("{} · {now}", l("Update available"));
+        let (state, is_old) = match (status.reshade, &status.native) {
+            (Which::Off, _) if game.kind == Kind::Windows => (l("Not installed").into(), false),
+            (Which::Off, _) => (l("Off").into(), false),
+            (Which::Windows, _) => match part.and_then(|part| part.version.as_ref()) {
+                Some(now) if part.is_some_and(Part::is_outdated) => (newer(now), true),
+                Some(now) => (now.clone(), false),
+                None => (Component::Luma.name().into(), false),
+            },
+            (Which::Native, native::Status::Installed(now)) => {
+                match self.parasol.native_latest().is_some_and(|new| new != *now) {
+                    true => (newer(now), true),
+                    false => (now.clone(), false),
+                }
+            }
+            (Which::Native, native::Status::Theirs(_)) => (l("On").into(), false),
+            (Which::Native, _) => (l("Needs repair").into(), true),
+        };
+        let name = match status.reshade {
+            Which::Native => l("Native ReShade"),
+            Which::Windows | Which::Off => "ReShade",
+        };
+        Installed {
+            name: name.into(),
+            state,
+            is_there: status.reshade != Which::Off,
+            is_old,
+            opens: Section::Components,
+        }
+    }
+
     fn found(&self, game: &Game, status: &Status) -> Vec<Installed> {
         let one = |name: &str, state: String, is_there, is_old, opens| Installed {
             name: name.to_string(),
@@ -998,38 +1038,13 @@ impl Main {
             one(name, state, version.is_some(), new.is_some(), opens)
         };
         let mut out = Vec::new();
-        if game.kind != Kind::Windows {
-            let state = l(if status.native_on { "On" } else { "Off" });
-            let here = Section::Components;
-            out.push(one(
-                l("ReShade in this game"),
-                state.into(),
-                status.native_on,
-                false,
-                here,
-            ));
-            let latest = self.parasol.native_latest();
-            out.extend(status.native.as_ref().map(|native| match native {
-                native::Status::Installed(now) => {
-                    let new = latest.as_ref().filter(|new| *new != now);
-                    versioned("Native ReShade", Some(now), new, here)
-                }
-                native::Status::Theirs(_) => {
-                    one("Native ReShade", l("In use").into(), true, false, here)
-                }
-                native::Status::Damaged => one(
-                    "Native ReShade",
-                    l("Needs repair").into(),
-                    false,
-                    true,
-                    here,
-                ),
-                native::Status::Missing => versioned("Native ReShade", None, None, here),
-            }));
-        }
+        out.push(self.reshade_found(game, status));
         let parts = status.parts.iter();
         // One that can be had is told of in its own section.
-        let parts = parts.filter(|part| !is_extra(&part.component) || part.version.is_some());
+        let parts = parts.filter(|part| match part.component {
+            Component::ReShade => false,
+            ref one => !is_extra(one) || part.version.is_some(),
+        });
         out.extend(parts.map(|part| {
             let new = part.update.as_ref().filter(|_| part.is_outdated());
             let opens = match part.component {
@@ -1044,8 +1059,8 @@ impl Main {
                 .iter()
                 .map(|(one, version)| versioned(one.name(), Some(version), None, Section::Extras)),
         );
-        let is_windows = game.kind == Kind::Windows;
-        if is_windows {
+        let takes_windows = game.kind == Kind::Windows && !status.native_on;
+        if takes_windows {
             let of = |role| status.addons.iter().filter(move |one| one.role == role);
             out.extend(of(parasol::Role::Recommended).map(|one| {
                 let (version, new) = (one.version.as_ref(), one.update.as_ref());
@@ -1067,7 +1082,7 @@ impl Main {
             });
         }
         let addons = status.addons.iter().filter(|one| one.version.is_some());
-        let addons = addons.filter(|one| !is_windows || one.role == parasol::Role::Other);
+        let addons = addons.filter(|one| !takes_windows || one.role == parasol::Role::Other);
         out.extend(addons.map(|addon| {
             let (version, new) = (addon.version.as_ref(), addon.update.as_ref());
             versioned(&addon.name, version, new, Section::Addons)
@@ -1276,10 +1291,6 @@ fn holds(section: Section, status: &Status) -> Words {
                 vec![(one.kind.name().to_string(), false), (version, true)]
             });
             between(found.collect())
-        }
-        Section::Profile => {
-            let name = status.profile.as_deref().into_iter();
-            held(name, "Separate profile for this game", "{0}")
         }
         Section::Game => text("Detected settings you can correct"),
     }

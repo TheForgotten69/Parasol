@@ -3,15 +3,11 @@
 use crate::lang::{l, lf};
 use crate::mods::{entry, listed};
 use crate::page::{group, row, wrapping};
-use crate::panel::Section;
 use crate::theme::Theme;
 use crate::view::{Main, Then};
 use crate::widgets::{Button, Switch, card, dim};
 use gpui::{Context, Div, ParentElement, Styled, Window, div, prelude::FluentBuilder, px};
-use parasol_core::games::{Game, Kind};
-use parasol_core::install::Component;
 use parasol_core::parasol::{PackState, Status};
-use std::sync::Arc;
 
 impl Main {
     pub(crate) fn sought(&self, texts: &[&str], cx: &Context<Self>) -> bool {
@@ -29,34 +25,6 @@ impl Main {
             cx,
             |parasol, game| parasol.update_packs(&game.sandbox).map(|_| ()),
         );
-    }
-
-    /// What a tab shows of a game until ReShade is there.
-    fn needs_reshade(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
-        let is_windows = |game: &Arc<Game>| game.kind == Kind::Windows;
-        let is_windows = self.chosen.as_ref().is_some_and(is_windows);
-        let text = match is_windows {
-            true => l("Install ReShade"),
-            false => l("Components"),
-        };
-        let install = cx.listener(move |main, _, window, cx| match is_windows {
-            true => main.install(Component::ReShade, false, window, cx),
-            // The native one serves every game, and is told of there.
-            false => main.open_section(Some(Section::Components), window, cx),
-        });
-        card(t).child(
-            row()
-                .child(div().flex_1().min_w_0().child(dim(
-                    t,
-                    l("This requires ReShade, which is not installed for this game yet."),
-                )))
-                .child(
-                    Button::new("needs-reshade", text)
-                        .primary()
-                        .enabled(self.busy.is_none())
-                        .on_click(install),
-                ),
-        )
     }
 
     /// The tags there are, the most used first; one at a time leaves only those that have it.
@@ -95,7 +63,7 @@ impl Main {
 
     pub(crate) fn shaders(&self, t: &Theme, status: &Status, cx: &mut Context<Self>) -> Div {
         // They can be looked through all the same.
-        let needs = (!status.has_reshade).then(|| self.needs_reshade(t, cx));
+        let needs = self.needs_reshade(t, status, cx);
         let idle = self.busy.is_none() && status.has_reshade;
         let shown = |pack: &&PackState| {
             self.has_tag(&pack.tags) && self.sought(&[&pack.pack.name, &pack.pack.about], cx)
@@ -196,8 +164,9 @@ impl Main {
     }
 
     pub(crate) fn presets(&self, t: &Theme, status: &Status, cx: &mut Context<Self>) -> Div {
+        let needs = self.needs_reshade(t, status, cx);
         if !status.has_reshade {
-            return self.needs_reshade(t, cx);
+            return div().children(needs);
         }
         let idle = self.busy.is_none();
         let add = cx.listener(|_, _, window, cx| {
@@ -268,7 +237,7 @@ impl Main {
                     )
                 })
         });
-        card(t)
+        let all = card(t)
             .children(rows)
             .when(status.presets.is_empty(), |d| {
                 d.child(dim(
@@ -285,6 +254,12 @@ impl Main {
                         .enabled(idle)
                         .on_click(add),
                 ),
-            )
+            );
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .children(needs)
+            .child(all)
     }
 }

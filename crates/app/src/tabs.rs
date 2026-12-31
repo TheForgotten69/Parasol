@@ -263,8 +263,7 @@ impl Main {
             let holds = self.section(t, now, game, status, width, cx);
             return std::iter::once(holds).chain(cog).collect();
         }
-        let cards = self.components(t, game, status, cx);
-        let cards = grid(fits(260., cards.len())).gap(px(GAP)).children(cards);
+        let cards = self.reshade_and_mods(t, game, status, (width, 260., GAP), cx);
         let others = Section::of(game).into_iter();
         let others = others.filter(|one| one.is_tab() && *one != Section::Components);
         let tiles = others.map(|one| self.tune(t, one, status, false, cx));

@@ -2,10 +2,10 @@
 
 use crate::cards::stacks;
 use crate::lang::{l, lf};
-use crate::page::{columns, row};
+use crate::page::row;
 use crate::theme::Theme;
 use crate::view::Main;
-use crate::widgets::{Button, dim, grid};
+use crate::widgets::{Button, dim};
 use gpui::{
     Animation, AnimationExt, Context, Div, FontWeight, InteractiveElement, ParentElement,
     StatefulInteractiveElement, Styled, div, ease_out_quint, px,
@@ -29,8 +29,6 @@ pub enum Section {
     Shaders,
     Addons,
     Presets,
-    /// Of the native ReShade.
-    Profile,
     Management,
     Game,
     Screenshots,
@@ -47,7 +45,7 @@ pub enum Section {
 
 impl Section {
     /// Those of a game, one after the other.
-    pub const ALL: [Section; 10] = [
+    pub const ALL: [Section; 9] = [
         Section::Components,
         Section::Extras,
         Section::Proton,
@@ -55,7 +53,6 @@ impl Section {
         Section::Shaders,
         Section::Addons,
         Section::Presets,
-        Section::Profile,
         Section::Management,
         Section::Game,
     ];
@@ -72,7 +69,6 @@ impl Section {
             Section::Management => "Management",
             Section::Collections => "Manage collections",
             Section::Dlss => "DLSS / Streamline",
-            Section::Profile => "Profile name",
             Section::Game => "Game settings",
             Section::Screenshots => "Screenshots",
             Section::Artwork => "Artwork",
@@ -88,11 +84,10 @@ impl Section {
     }
 
     /// Those that have something for this game.
-    pub fn of(game: &Game) -> Vec<Self> {
+    pub(crate) fn of(game: &Game) -> Vec<Self> {
         let is_windows = game.kind == Kind::Windows;
         let has = |section: &Self| match section {
             Section::Extras | Section::Dlss | Section::Proton => is_windows,
-            Section::Profile => !is_windows,
             _ => true,
         };
         Self::ALL.into_iter().filter(has).collect()
@@ -117,12 +112,8 @@ impl Main {
             Section::Management => self.setup_management(t, game, cx),
             Section::Proton => self.proton(t, cx),
             Section::Dlss => self.dlss(t, game, status, cx),
-            Section::Profile => self.profile_card(t, cx),
             Section::Game => stacks(self.setup(t, game, status, cx), 1, BETWEEN),
-            _ => {
-                let cards = self.components(t, game, status, cx);
-                grid(columns(width, 290., cards.len())).children(cards)
-            }
+            _ => self.reshade_and_mods(t, game, status, (width, 290., 10.), cx),
         }
     }
 

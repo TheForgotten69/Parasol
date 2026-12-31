@@ -42,17 +42,29 @@ fn file_name(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
-pub fn all(setup: &Setup, store: &Store, packs: &[Pack]) -> Vec<Preset> {
-    let chosen = ini::get(&setup.ini(), KEY.0, KEY.1).unwrap_or_default();
-    let on = setup.packs();
+/// The file name of the preset a game uses, whether it is there or not.
+pub fn chosen(setup: &Setup) -> String {
+    let path = ini::get(&setup.ini(), KEY.0, KEY.1).unwrap_or_default();
+    file_name(&path).to_string()
+}
+
+/// The presets in a folder, each with the effects it switches on.
+fn found(setup: &Setup) -> impl Iterator<Item = (String, BTreeSet<String>)> {
     let entries = std::fs::read_dir(setup.folder()).into_iter().flatten();
-    let mut out: Vec<Preset> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let file = entry.file_name().into_string().ok()?;
-            let is_preset = file.to_ascii_lowercase().ends_with(".ini")
-                && !file.eq_ignore_ascii_case("ReShade.ini");
-            let effects = is_preset.then(|| read(&entry.path())).flatten()?;
+    entries.flatten().filter_map(|entry| {
+        let file = entry.file_name().into_string().ok()?;
+        let is_preset = file.to_ascii_lowercase().ends_with(".ini")
+            && !file.eq_ignore_ascii_case("ReShade.ini");
+        let effects = is_preset.then(|| read(&entry.path())).flatten()?;
+        Some((file, effects))
+    })
+}
+
+pub fn all(setup: &Setup, store: &Store, packs: &[Pack]) -> Vec<Preset> {
+    let chosen = chosen(setup);
+    let on = setup.packs();
+    let mut out: Vec<Preset> = found(setup)
+        .map(|(file, effects)| {
             let missing: Vec<String> = effects
                 .into_iter()
                 .filter(|fx| !setup.has_own_effect(fx))
@@ -70,12 +82,12 @@ pub fn all(setup: &Setup, store: &Store, packs: &[Pack]) -> Vec<Preset> {
                     wanted.push(pack.id.clone());
                 }
             }
-            Some(Preset {
-                is_chosen: file_name(&chosen).eq_ignore_ascii_case(&file),
+            Preset {
+                is_chosen: chosen.eq_ignore_ascii_case(&file),
                 file,
                 missing,
                 packs: wanted,
-            })
+            }
         })
         .collect();
     out.sort_by_cached_key(|p| p.file.to_lowercase());
@@ -110,6 +122,48 @@ pub fn choose(setup: &Setup, file: &str) -> Result<()> {
     // ReShade reads either slash, and `./` for the folder with its settings.
     let path = format!("./{file}");
     setup.write(&ini::set(&setup.ini(), KEY.0, KEY.1, Some(&path)))
+}
+
+/// Copies the presets of a game's one ReShade to its other, and has it use the same, `chosen`.
+/// One with no effect on is left. Of two with one name the later changed is used, and an older
+/// one there is kept under another.
+pub fn carry(from: &Setup, chosen: &str, to: &Setup) -> Result<()> {
+    for (file, effects) in found(from) {
+        if effects.is_empty() {
+            continue;
+        }
+        let mine = from.folder().join(&file);
+        let at = files::resolve(to.folder(), &file)?;
+        let contents = files::read(&mine)?;
+        if at.is_file() {
+            let changed = |path: &Path| std::fs::metadata(path).and_then(|m| m.modified()).ok();
+            let is_used = read(&at).is_some_and(|effects| !effects.is_empty());
+            if files::read(&at)? == contents || is_used && changed(&at) > changed(&mine) {
+                continue;
+            }
+            if is_used {
+                let beside = kept_as(&at);
+                std::fs::rename(&at, &beside).map_err(|e| Error::file(&at, e))?;
+            }
+        }
+        files::write(&at, &contents)?;
+    }
+    let is_there = |(file, effects): &(String, BTreeSet<String>)| {
+        file.eq_ignore_ascii_case(chosen) && !effects.is_empty()
+    };
+    match found(to).find(is_there) {
+        Some((file, _)) => choose(to, &file),
+        None => Ok(()),
+    }
+}
+
+/// `Nice.ini` as `Nice (1).ini`, or the next number that is free.
+fn kept_as(at: &Path) -> std::path::PathBuf {
+    let stem = at.file_stem().unwrap_or_default().to_string_lossy();
+    let mut names = (1_u32..).map(|nth| at.with_file_name(format!("{stem} ({nth}).ini")));
+    names
+        .find(|path| !path.exists())
+        .unwrap_or_else(|| at.to_path_buf())
 }
 
 #[cfg(test)]

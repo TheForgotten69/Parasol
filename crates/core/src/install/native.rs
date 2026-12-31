@@ -166,6 +166,17 @@ impl Runtime {
         self.folder.remove(&Component::NativeReShade)
     }
 
+    /// Whether it started in this Windows program: its log names Wine as the one it is in, and has
+    /// the program in its own name.
+    pub fn has_log_of(&self, profile: &std::ffi::OsStr, program: &Path) -> bool {
+        self.log_of(profile, program).is_file()
+    }
+
+    pub fn log_of(&self, profile: &std::ffi::OsStr, program: &Path) -> PathBuf {
+        let logs = self.user_data.join("reshade/logs").join(profile);
+        logs.join(log_of(program))
+    }
+
     /// Whether ReShade's own log says it started in this program.
     pub fn has_loaded_in(&self, executable: &Path) -> bool {
         let into = format!("into '{}'", executable.display());
@@ -175,6 +186,12 @@ impl Runtime {
             .filter(|log| log.path().extension().is_some_and(|e| e == "log"))
             .any(|log| first_part(&log.path()).is_some_and(|text| text.contains(&into)))
     }
+}
+
+/// The program's part of a log's name.
+fn log_of(program: &Path) -> String {
+    let stem = program.file_stem().unwrap_or_default().to_string_lossy();
+    format!("ReShade-{}.log", plain(&stem))
 }
 
 fn first_part(path: &Path) -> Option<String> {

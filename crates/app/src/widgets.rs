@@ -558,7 +558,7 @@ pub fn segment(
         .role(Role::Button)
         .aria_label(text.clone())
         .aria_selected(chosen);
-    focusable(element, t, ground)
+    focusable(placed(element, &text), t, ground)
         .flex_1()
         .flex()
         .justify_center()
