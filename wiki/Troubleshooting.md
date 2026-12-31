@@ -23,7 +23,7 @@ Follow the [component choices](Mods-for-Windows-Games) and review any dependent 
 
 > **Steam must be closed first. Parasol can close Steam, set the launch options and reopen Steam.**
 
-Exit running Steam games. Choose **Close Steam and apply**. If that fails, follow the message below or [copy the options yourself](Launch-Options).
+Exit running Steam games. Choose **Close Steam and apply**. If Steam stays open, close it yourself or [copy the options yourself](Launch-Options).
 
 > **Steam is still open, so nothing changed. Close Steam manually and try again**
 
@@ -45,7 +45,7 @@ Check that you pasted the GitHub token into the correct field.
 
 > **GitHub no longer accepts your token. Checks still work without it, but you may reach the GitHub limit sooner. Add a new token in Settings › Accounts & Data.**
 
-Remove the rejected token or replace it. Checks without a token have a lower limit.
+Remove the rejected token or replace it.
 
 ## The AppImage will not update
 
@@ -67,6 +67,6 @@ If you see an anti-cheat warning, stop and check the game's rules. Safe mode giv
 
 Select the game and open **Game settings** → **Copy Report**. Paste the report into a text editor before posting it.
 
-It includes the Parasol version, Linux distribution, game, source and game type. Where available, it adds the executable filename, graphics API, bitness, engine, component, add-on and DLSS file versions, enabled shader packs, current launch options and warnings.
+It includes the Parasol version, Linux distribution, game, source and game type. It can also show the executable filename, graphics API, engine and whether the game is 32-bit or 64-bit. Check the listed versions, shader packs, launch options and warnings.
 
 Parasol replaces your home path with `~`. Review the launch options for private values and remove them. In a [GitHub issue](https://github.com/TheForgotten69/Parasol/issues), include the report, exact error, steps to reproduce, what you expected, what happened and whether the game worked without mods.

@@ -1,4 +1,4 @@
-name: A game or launcher is missing or detected wrongly
+name: Parasol misses or misidentifies a game or launcher
 description: Help us find your game, launcher or emulator.
 labels: ["bug"]
 body:

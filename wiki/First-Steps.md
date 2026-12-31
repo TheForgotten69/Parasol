@@ -1,11 +1,13 @@
 Start with one Windows game you play offline. Check the [anti-cheat warning](Mods-for-Windows-Games#before-you-install). For a Linux game or emulator, follow [the native guide](Native-Games-and-Emulators).
 
-1. Open Parasol. Wait for **Looking for games…** to finish. Press **Ctrl+F** and type the game name. If it is missing, [add it by hand](Your-Games).
-2. Close the game. Select it and open **Game settings**. Check **Launch executable** and **Graphics API**. Choose the program that draws the game, since Parasol installs mods beside it.
-3. If your keyboard has no **Home** key, choose another key under **Settings** → **ReShade** → **Overlay key** before you install ReShade. Open **Components** (**Overview** in the **Tabs** layout). Choose **Windows ReShade**. Leave other mods out until you know ReShade loads.
-4. If you see **One step left: set the launch options in Steam**, choose **Apply to Steam**. For another launcher, use its matching button. You can also [copy the options](Launch-Options).
-5. Return to the game and choose **Launch**. Once the game is on screen, press **Home** or the key you chose. You should see the ReShade overlay. If it stays hidden, [check the key and launch options](Troubleshooting).
-6. Tick an effect in the overlay. Parasol installs a first set of shader packs with ReShade. If the picture changes, ReShade works.
+1. Close the game. Open Parasol and wait for **Looking for games…** to finish.
+2. Press **Ctrl+F** and search for the game. If it is missing, [add it by hand](Your-Games).
+3. Select the game and open **Game settings**. Check **Graphics API**. For **Launch executable**, choose the program that draws the game. Parasol installs mods beside it.
+4. The overlay is ReShade's in-game menu. If you have no **Home** key, choose another key now under **Settings** → **ReShade** → **Overlay key**.
+5. Open **Components** (**Overview** in **Tabs**). Choose **Windows ReShade** alone for now.
+6. If you see **One step left: set the launch options in Steam**, choose **Apply to Steam**. For other launchers, use the matching button or [copy the options](Launch-Options).
+7. Choose **Launch**. In the game, press **Home** or your chosen key. If the overlay stays hidden, [check the key and launch options](Troubleshooting).
+8. Tick an effect in the overlay. If the picture changes, ReShade works.
 
 [Add more shader packs and presets](Shaders-Add-ons-and-Presets).
 

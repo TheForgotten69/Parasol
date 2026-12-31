@@ -6,9 +6,11 @@ Close the game. Open **Components** and read **Info** and any game-specific note
 
 ## Set up a game in one click
 
-Choose **Tune game** beside the game name. The usual setup adds [ReShade](https://reshade.me) and a matching [RenoDX](https://github.com/clshortfuse/renodx) mod, or [Luma](https://github.com/Filoppi/Luma-Framework) where there is no RenoDX mod.
+Review **Settings** → **Tune Presets**. The usual setup adds [ReShade](https://reshade.me) and a matching [RenoDX](https://github.com/clshortfuse/renodx) mod. Where there is no RenoDX mod, it adds [Luma](https://github.com/Filoppi/Luma-Framework), which includes its own ReShade.
 
-Review **Settings** → **Tune Presets** first. You can also request [OptiScaler](https://github.com/optiscaler/OptiScaler), [ReLimiter](https://github.com/RankFTW/ReLimiter) if no limiter is installed, compatible DLSS and Streamline updates, and **HDR on launch**.
+You can also select [OptiScaler](https://github.com/optiscaler/OptiScaler), [ReLimiter](https://github.com/RankFTW/ReLimiter) if no limiter is installed, compatible DLSS and Streamline updates, and **HDR on launch**.
+
+Choose **Tune game** beside the game name.
 
 Open the **Tuned** menu and choose **Remove tuning** to undo what tuning added. It tracks additions even if a later step failed.
 
@@ -44,4 +46,4 @@ Parasol supplies the required Streamline and [DLSS Enabler files](https://github
 
 ## Your own files
 
-Use **Add a DLL or ASI mod...** for a trusted file. Parasol uses [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) for `.asi` mods. Use **Add a DLL under another name** if the mod requires a different filename. Apply any [launch option changes](Launch-Options).
+A DLL is a Windows library the game loads. Use **Add a DLL or ASI mod...** for a trusted file. Parasol uses [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) for `.asi` mods. Use **Add a DLL under another name** if the mod requires a different filename. Apply any [launch option changes](Launch-Options).

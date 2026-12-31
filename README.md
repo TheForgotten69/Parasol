@@ -1,10 +1,16 @@
 # Parasol
 
-Parasol is a Linux desktop app that installs [ReShade](https://reshade.me), shaders, add-ons, [RenoDX](https://github.com/clshortfuse/renodx), [Luma](https://github.com/Filoppi/Luma-Framework) and [OptiScaler](https://github.com/optiscaler/OptiScaler). Use it with Windows games on Proton, native Linux games and emulators.
+Parasol is a Linux desktop app for changing how games look. It installs [ReShade](https://reshade.me), shaders for visual effects and add-ons for extra features. It also installs [RenoDX](https://github.com/clshortfuse/renodx), [Luma](https://github.com/Filoppi/Luma-Framework) and [OptiScaler](https://github.com/optiscaler/OptiScaler). Use it with Windows games on Proton, native Linux games and emulators.
 
 Parasol does on Linux what [RHI](https://github.com/RankFTW/RHI) does on Windows. Both use the same game and shader lists.
 
-[Install](#install) · [Build from source](#build-from-source) · [First steps](https://github.com/TheForgotten69/Parasol/wiki/First-Steps) · [Wiki](https://github.com/TheForgotten69/Parasol/wiki) · [Support](#support-parasol) · [Contribute](#contribute)
+[Install](#install) · [Build from source](#build-from-source) · [First steps](https://github.com/TheForgotten69/Parasol/wiki/First-Steps) · [Wiki](https://github.com/TheForgotten69/Parasol/wiki) · [Contribute](#contribute)
+
+<p align="center">
+  <a href="https://github.com/sponsors/TheForgotten69"><img src="https://img.shields.io/badge/GitHub_Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
+  <a href="https://ko-fi.com/theforgotten69"><img src="https://img.shields.io/badge/Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Support on Ko-fi"></a>
+  <a href="https://www.patreon.com/theforgotten69"><img src="https://img.shields.io/badge/Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Support on Patreon"></a>
+</p>
 
 <p align="center">
   <img src="docs/images/spotlight.webp" width="100%" alt="Parasol in Spotlight layout with game covers on the left and the selected game’s page on the right">
@@ -19,7 +25,7 @@ You need 64-bit x86 Linux, glibc 2.39 or later and a Vulkan driver.
 
 Download the AppImage from [Releases](https://github.com/TheForgotten69/Parasol/releases). If there is no release yet, [build from source](#build-from-source).
 
-In the download folder, make the AppImage executable and run it.
+Open a terminal in a folder with only one Parasol AppImage. Run these commands.
 
 ```sh
 chmod +x Parasol-*.AppImage
@@ -44,22 +50,22 @@ You can also add games by hand or correct what Parasol found. See [Your games](h
 
 **Choose mods for a game**
 
-- [Windows games](https://github.com/TheForgotten69/Parasol/wiki/Mods-for-Windows-Games) — Install ReShade and the game's RenoDX or Luma mod in one click, where available.
-- Use OptiScaler alongside ReShade, limit the frame rate or update DLSS files.
+- [Windows games](https://github.com/TheForgotten69/Parasol/wiki/Mods-for-Windows-Games) — Install ReShade with RenoDX, or Luma with its own ReShade in one click, where available.
+- Use OptiScaler for upscaling or frame generation, limit the frame rate or update DLSS files.
 - [Native games and emulators](https://github.com/TheForgotten69/Parasol/wiki/Native-Games-and-Emulators) — Enable [Linux ReShade](https://github.com/TheForgotten69/reshade) for games that use Vulkan.
-- [Shaders, add-ons and presets](https://github.com/TheForgotten69/Parasol/wiki/Shaders-Add-ons-and-Presets) — Add a preset and the shader packs it needs.
+- [Shaders, add-ons and presets](https://github.com/TheForgotten69/Parasol/wiki/Shaders-Add-ons-and-Presets) — Load saved effect settings from a preset and add the packs it needs.
 
 **Set up and launch games**
 
 - [HDR, DLSS and Proton](https://github.com/TheForgotten69/Parasol/wiki/HDR-DLSS-and-Proton) — Enable HDR, choose DLSS settings or change Proton variables for each game.
 - [Launch options](https://github.com/TheForgotten69/Parasol/wiki/Launch-Options) — Keep your existing options. Close the launcher so Parasol can write the changes, or copy the line yourself.
-- [Troubleshooting](https://github.com/TheForgotten69/Parasol/wiki/Troubleshooting) — Start a game without mods. Parasol puts them back when you quit the game.
+- [Troubleshooting](https://github.com/TheForgotten69/Parasol/wiki/Troubleshooting) — Start a Windows game without its mods. Parasol puts them back when you quit the game.
 
 **Manage your setup**
 
 - Search by game name or installed mods. Group games into collections.
 - Update mods together or turn on automatic updates.
-- [Settings, backups and files](https://github.com/TheForgotten69/Parasol/wiki/Settings-Backups-and-Files) — Back up your setup daily to a folder you choose and restore it.
+- [Settings, backups and files](https://github.com/TheForgotten69/Parasol/wiki/Settings-Backups-and-Files) — Back up settings and history when they change, up to once a day.
 
 [How Parasol works](https://github.com/TheForgotten69/Parasol/wiki/How-Parasol-Works) — Parasol backs up files it replaces and puts them back when you remove a mod. It undoes failed installs and keeps settings you edited.
 
@@ -84,19 +90,9 @@ Run `just desktop` to add Parasol and its icon to your applications menu. Run `j
 
 See [how to contribute](CONTRIBUTING.md) to report bugs, translate Parasol, update lists or change code.
 
-## Support Parasol
-
-Parasol is free and will stay free. You can support its author here.
-
-<p align="center">
-  <a href="https://github.com/sponsors/TheForgotten69"><img src="https://img.shields.io/badge/GitHub_Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
-  <a href="https://ko-fi.com/theforgotten69"><img src="https://img.shields.io/badge/Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white" alt="Support on Ko-fi"></a>
-  <a href="https://www.patreon.com/theforgotten69"><img src="https://img.shields.io/badge/Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white" alt="Support on Patreon"></a>
-</p>
-
-Other people make the mods, and the authors listed under [Credits](#credits) deserve your support too.
-
 ## Credits
+
+Other people make the mods, and the authors listed here deserve your support too.
 
 - [RHI](https://github.com/RankFTW/RHI) by RankFTW (GPL-3.0): the game compatibility data, read from its repository and bundled in `crates/core/assets`, its shader packs, the anti-cheat detection, the stores' icons, the window's layout and themes, and its words, with the translations by ds1s1s1, Claude, Chace2005, Guillaume0398, Ilithy, RankFTW, GS, Lagarto, evstouq, HuaHua-Technophile, Juij and DC1024.
 - [TwoToneEddy's Linux port of RHI](https://github.com/TwoToneEddy/RHI) (GPL-3.0): the Linux logic this is ported from, among it the installation records, Steam detection and launch options.

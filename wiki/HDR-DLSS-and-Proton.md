@@ -1,8 +1,8 @@
-## Give a game HDR
+## Enable HDR on launch
 
 Turn on HDR for your display. Then enable **HDR on launch** for the Windows game and apply its [launch options](Launch-Options).
 
-Parasol sets `PROTON_ENABLE_WAYLAND=1` and `PROTON_ENABLE_HDR=1`. Older builds may need both. Some newer builds enable HDR with Wayland alone. Valve's own Proton has neither switch. If **Proton** does not list them, choose another build for this game, such as GE-Proton.
+Parasol sets `PROTON_ENABLE_WAYLAND=1` and `PROTON_ENABLE_HDR=1`. Support varies by build. Valve's own Proton has neither switch. If **Proton** does not list them, choose another build for this game, such as GE-Proton.
 
 Parasol warns you when your build does not support HDR on launch.
 
@@ -31,4 +31,4 @@ The first applicable value wins.
 
 Parasol writes only the first location. Removing a value there can reveal a lower-priority setting.
 
-Open [ProtonPlus](https://github.com/Vysp3r/ProtonPlus) to get another build or [Protontricks](https://github.com/Matoking/protontricks) for Windows components and fonts in a Steam game's Wine prefix.
+Open [ProtonPlus](https://github.com/Vysp3r/ProtonPlus) to get another build or [Protontricks](https://github.com/Matoking/protontricks) to install Windows components and fonts in a Steam game's Wine prefix, the folder that holds its Windows environment.

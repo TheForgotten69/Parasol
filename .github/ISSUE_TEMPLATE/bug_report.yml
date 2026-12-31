@@ -30,7 +30,7 @@ body:
     id: safe-mode
     attributes:
       label: Does it also happen without mods?
-      description: "Choose **Launch in safe mode (no mods)** to check."
+      description: "For a modded Windows game, close it and choose **Launch in safe mode (no mods)** from the game menu."
       options:
         - "Yes"
         - "No"

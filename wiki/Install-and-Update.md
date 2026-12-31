@@ -4,7 +4,7 @@ Use a 64-bit x86 Linux system with glibc 2.39 or later and a Vulkan driver.
 
 Download the AppImage from [Parasol releases](https://github.com/TheForgotten69/Parasol/releases). If there is no release yet, [build from source](#build-from-source).
 
-Keep the AppImage where you want to run it. In a terminal in that folder, with only one matching file, run
+Keep only one Parasol AppImage in the folder. Open a terminal there and run these commands.
 
 ```sh
 chmod +x Parasol-*.AppImage
@@ -31,7 +31,9 @@ Run `just desktop` to build and add Parasol and its icon to your applications me
 
 ## Remove Parasol
 
-1. Close your games. Remove the mods in each game, restore replaced DLSS files and turn ReShade off. Apply any [launch option changes](Launch-Options).
-2. Each launcher has its own installation of [native ReShade](Native-Games-and-Emulators). For each launcher where you installed it, select one game from that launcher and choose **Remove for all games** once.
-3. Quit Parasol. Delete the AppImage or your build. If you ran `just desktop`, remove `~/.local/share/applications/parasol.desktop` and `~/.local/share/icons/hicolor/scalable/apps/parasol.svg`.
-4. To discard your settings, data and downloads, review the [folder list](Settings-Backups-and-Files#file-locations) first. Keep any backups and profiles you want.
+1. Close your games.
+2. For each game, remove mods, restore replaced DLSS files and turn ReShade off.
+3. Apply any [launch option changes](Launch-Options).
+4. For each [native ReShade](Native-Games-and-Emulators) installation, select a game that uses it and choose **Remove for all games**. Regular launchers share one installation. Each Flatpak has its own copy, as does Steam Snap.
+5. Quit Parasol. Delete the AppImage or your build. If you ran `just desktop`, remove `~/.local/share/applications/parasol.desktop` and `~/.local/share/icons/hicolor/scalable/apps/parasol.svg`.
+6. To discard your settings, data and downloads, review the [folder list](Settings-Backups-and-Files#file-locations) first. Keep any backups and profiles you want.

@@ -12,7 +12,7 @@ Parasol can show the last scan while it looks for changes. Press **F5** to scan 
 | [RecompLauncher](https://github.com/elripalda/RecompLauncher) | Installed games in its library |
 | GOG installers and Minigalaxy | Game folders under `~/GOG Games` or the Minigalaxy install location. Parasol reads `goggame-*.info` on Windows installs or `gameinfo` and `start.sh` on Linux |
 
-Parasol looks for known emulator programs, Flatpaks and AppImages. It checks `~/Applications`, `~/Applications/publish`, `~/Applications/Vita3K`, `~/AppImages`, `~/.local/bin` and `~/Downloads` for AppImages. It can list individual games under four of them.
+Parasol looks for known emulator programs, Flatpaks and AppImages. It checks `~/Applications`, `~/Applications/publish`, `~/Applications/Vita3K`, `~/AppImages`, `~/.local/bin` and `~/Downloads` for AppImages. Parasol lists individual games for these four emulators.
 
 | Emulator | Where the game list comes from |
 |---|---|
@@ -25,9 +25,11 @@ For Ryujinx, Cemu, Azahar, shadPS4, Vita3K, DuckStation, PPSSPP, Flycast, xemu a
 
 ## Add or correct a game
 
-- Click **+** above the games and select the executable in **Add Game**. For several games, open **Settings** → **Library & Folders** → **Add folder**, then use **Scan now**.
+- Choose **Add Game** (the plus button) above the list and select the executable.
+- For several games, open **Settings** → **Library & Folders** → **Add folder**, then use **Scan now**.
 - In **Game settings**, correct **Game name** if the mod match is wrong. Check **Game type**, **Graphics API** and **Launch executable**. Use **Automatic** to return to detection where offered. Use **Save** for text changes.
-- Use **Create Desktop Shortcut** for a game you start often. To hide it, choose **Remove from Parasol**. Bring it back under **Settings** → **Library & Folders** → **Removed games** → **Restore**.
+- Use **Create Desktop Shortcut** for a game you start often.
+- To hide a game, choose **Remove from Parasol**. Bring it back under **Settings** → **Library & Folders** → **Removed games** → **Restore**.
 
 ## Organise the list
 

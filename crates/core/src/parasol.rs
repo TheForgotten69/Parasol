@@ -276,6 +276,8 @@ const NO_HDR: &str = "HDR on launch does not work with the Proton version this g
                       ProtonPlus.";
 const BOTH_HDR: &str = "RenoDX and DXVK HDR both convert the image to HDR. Remove the other one \
                         first";
+/// The first a game can have is the one Tune gives it.
+const HDR_MODS: [Component; 2] = [Component::RenoDx, Component::Luma];
 const NO_RENODX: &str = "No RenoDX mod available for this game";
 
 /// How many questions GitHub is asked at a time.
@@ -771,25 +773,37 @@ impl Parasol {
         })
     }
 
+    /// The one of these that can be had, or else the first, to tell why it cannot.
+    fn first_of(status: &Status, of: &[Component]) -> Option<Part> {
+        let has = |one: &Component| status.parts.iter().find(|part| part.component == *one);
+        let parts: Vec<&Part> = of.iter().filter_map(has).collect();
+        let can = |part: &&&Part| part.version.is_some() || part.blocked.is_none();
+        let first = parts.iter().find(can).or(parts.first());
+        first.map(|part| (*part).clone())
+    }
+
+    /// Whether Tune gives a game ReShade by itself: Luma has its own, and is refused beside another.
+    fn tunes_reshade(status: &Status, tune: &Tune) -> bool {
+        let is_luma = |part: &Part| part.component == Component::Luma;
+        let has_luma = status
+            .parts
+            .iter()
+            .any(|p| is_luma(p) && p.version.is_some());
+        let gets_luma = tune.hdr_mod
+            && Self::first_of(status, &HDR_MODS)
+                .is_some_and(|part| is_luma(&part) && part.blocked.is_none());
+        tune.reshade && !has_luma && !gets_luma
+    }
+
     fn tune_with(&self, game: &Game, tune: &Tune, done: &mut Vec<Component>) -> Result<()> {
-        // The one that can be had, or else the first, to tell why it cannot.
-        let first = |status: &Status, of: &[Component]| {
-            let has = |one: &Component| status.parts.iter().find(|part| part.component == *one);
-            let parts: Vec<&Part> = of.iter().filter_map(has).collect();
-            let can = |part: &&&Part| part.version.is_some() || part.blocked.is_none();
-            parts
-                .iter()
-                .find(can)
-                .or(parts.first())
-                .map(|part| (*part).clone())
-        };
+        let reshade = Self::tunes_reshade(&self.status(game)?, tune);
         let wanted: [(bool, &[Component]); 3] = [
-            (tune.reshade, &[Component::ReShade]),
-            (tune.hdr_mod, &[Component::RenoDx, Component::Luma]),
+            (reshade, &[Component::ReShade]),
+            (tune.hdr_mod, &HDR_MODS),
             (tune.optiscaler, &[Component::OptiScaler]),
         ];
         for (_, of) in wanted.iter().filter(|(on, _)| *on) {
-            let Some(part) = first(&self.status(game)?, of) else {
+            let Some(part) = Self::first_of(&self.status(game)?, of) else {
                 continue;
             };
             match part.blocked {
@@ -3260,6 +3274,29 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn tune_leaves_reshade_to_luma() {
+        let (_home, parasol, root) = setup();
+        let mut game = game(&root, Kind::Windows, Launcher::Heroic);
+        let release = r#"{"tag_name": "1", "assets": [{"name": "Luma-Only_Luma.zip",
+            "browser_download_url": "https://x"}]}"#;
+        web::tests::answered(&parasol.dirs.cache, luma::RELEASE, release);
+        parasol.known().lists.luma = Luma::load(&parasol.dirs.cache);
+        let tunes = |game: &Game, hdr_mod| {
+            let tune = Tune {
+                hdr_mod,
+                ..Tune::default()
+            };
+            Parasol::tunes_reshade(&parasol.status(game).unwrap(), &tune)
+        };
+        assert!(tunes(&game, true), "it has no HDR mod");
+        game.name = "Only Luma".into();
+        assert!(!tunes(&game, true) && tunes(&game, false));
+        // Beside a ReShade that is there Luma is refused, and nothing is changed for it.
+        put_reshade(&root);
+        assert!(tunes(&game, true));
+    }
+
+    #[test]
     fn parts_say_what_keeps_them_out() {
         let (_home, parasol, root) = setup();
         let mut game = game(&root, Kind::Windows, Launcher::Heroic);
@@ -3518,6 +3555,14 @@ pub(crate) mod tests {
             parasol.remove(&game, component).unwrap();
         }
         std::fs::remove_file(root.join("re_chunk_000.pak")).unwrap();
+        assert_eq!(left_in(&root), Vec::<PathBuf>::new());
+
+        for _ in 0..2 {
+            parasol.tune(&game).unwrap();
+            let installed = Folder::of_game(&root).installed().unwrap();
+            assert_eq!(installed.keys().collect::<Vec<_>>(), [&Component::Luma]);
+        }
+        parasol.untune(&game).unwrap();
         assert_eq!(left_in(&root), Vec::<PathBuf>::new());
 
         game.name = "Vanquish".into();

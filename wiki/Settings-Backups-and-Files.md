@@ -18,7 +18,7 @@ Choose **Remove** to clear a stored credential. Each has a separate file readabl
 
 Open **Backup, Data & Tools**. Choose **Backup folder** → **Choose folder...**. Use **Back up now** for a copy before making changes.
 
-**Automatic backups** saves changed settings and history at most once a day. After saving, it keeps the newest five matching backups in that folder. Keep any permanent copy elsewhere.
+Turn on **Automatic backups** to save changed settings and history at most once a day. Parasol keeps the newest five matching backups in that folder. Keep any permanent copy elsewhere.
 
 Choose **Restore from a backup...** and select the JSON file. If the backup adds programs or launch settings, Parasol asks whether you want to restore it. The question lists what would change, including executable paths, arguments and local archives. Choose **Dismiss** if you do not trust the source of the backup.
 

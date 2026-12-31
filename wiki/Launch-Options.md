@@ -1,10 +1,14 @@
-Close the launcher before Parasol writes settings. An open launcher can overwrite them when it exits. Finish any Steam games first. Choose **Close Steam and apply** to let Parasol close Steam, make the change and reopen Steam. Close other launchers yourself.
+## Let Parasol apply the changes
 
-When the game page shows a remaining step, choose the button for your launcher, for example **Apply to Steam**. Parasol backs up the launcher file before writing.
+1. Exit running Steam games. For other launchers, close the launcher so it cannot overwrite your changes on exit.
+2. On the game page, choose the button for your launcher, such as **Apply to Steam**.
+3. If Steam is open, choose **Close Steam and apply**. Parasol closes Steam, applies the changes and reopens it.
+
+Parasol backs up the launcher file before writing.
 
 ## Keep the launcher open
 
-Open **Launch options** beside **Launch** and choose **Copy launch options**. You can also choose **Copy** in the reminder. Enter the result in that game's launcher settings.
+Open **Launch options** beside **Launch** and choose **Copy launch options**. You can also choose **Copy** in the reminder. Enter the result in the game's launcher settings. A DLL is a Windows library a game loads. Overrides tell Wine which copy to use.
 
 | Launcher | Where settings live | What to copy |
 |---|---|---|
@@ -25,10 +29,10 @@ In Steam, `%command%` stands for the game. For example, an existing `mangohud %c
 WINEDLLOVERRIDES='dxgi=n,b;d3dcompiler_47=n,b' mangohud %command% -dx12
 ```
 
-The overrides tell Wine which DLLs to load. Use the line for your game. Native ReShade uses `RESHADE_ENABLE=1` and may set `RESHADE_PROFILE`. [HDR, DLSS and Proton](HDR-DLSS-and-Proton) can add more variables.
+Use the line Parasol gives you for your game. Native ReShade uses `RESHADE_ENABLE=1` and may set `RESHADE_PROFILE`. [HDR, DLSS and Proton](HDR-DLSS-and-Proton) can add more variables.
 
 ## When Parasol refuses a line
 
-Keep a custom Steam command on one line with one standalone `%command%`. Close all quotes. Set each variable once, before wrappers such as `mangohud`. Keep game arguments after the command.
+Keep a custom Steam command on one line with one standalone `%command%`. Close all quotes. A wrapper such as `mangohud` starts the game. Set each variable once, before the wrapper. Keep game arguments after the command.
 
 Edit complex commands yourself. Parasol cannot safely change several commands, a wrapper that clears the environment, or a value calculated by the shell. It also refuses conflicting ReShade settings. Remove `DISABLE_RESHADE` before enabling the native layer and avoid loading both versions together.

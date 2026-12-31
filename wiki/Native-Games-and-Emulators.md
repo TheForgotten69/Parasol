@@ -1,11 +1,16 @@
-Use [native Linux ReShade](https://github.com/TheForgotten69/reshade) for a 64-bit game that draws with Vulkan. It adds effects through a Vulkan layer. For an emulator with several graphics backends, choose Vulkan in the emulator.
+Use [native Linux ReShade](https://github.com/TheForgotten69/reshade) for a 64-bit game that draws with Vulkan. It works as a Vulkan layer, software that applies effects between the game and the graphics driver. In an emulator, choose Vulkan for graphics.
 
 ## Enable it for one game
 
-1. Select the game or emulator and open **Components**. Choose **Install** if the layer is missing. Pick a release or use **Newest**. The installed version can serve several games from the same launcher.
-2. Switch ReShade **On** for the game. Apply the [launch options](Launch-Options) if prompted.
-3. Choose [shaders, Linux add-ons and a preset](Shaders-Add-ons-and-Presets). Choose **Launch**. A log from a previous run can confirm that the layer loaded.
-4. Choose **Off** to stop using it for this game. **Remove for all games** removes the shared installation. Parasol keeps the profiles.
+1. Select the game or emulator and open **Components**.
+2. If the layer is missing, choose **Install**. Games can share this installation.
+3. Switch ReShade **On** for the game. Apply the [launch options](Launch-Options) if prompted.
+4. Choose [shaders, Linux add-ons and a preset](Shaders-Add-ons-and-Presets).
+5. Choose **Launch**. After playing, check the log to see whether the layer loaded.
+
+## Turn it off
+
+Choose **Off** for one game. **Remove for all games** removes the shared installation but keeps profiles.
 
 ## Windows games through Proton
 

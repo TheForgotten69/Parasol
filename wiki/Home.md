@@ -8,7 +8,7 @@ Use [ReShade](https://reshade.me) to change how a game looks. For HDR, look for 
 
 - [Install, update or remove Parasol](Install-and-Update)
 - [Get ReShade running in one game](First-Steps)
-- [Find a missing game or fix a wrong detection](Your-Games)
+- [Find a missing game or correct game details](Your-Games)
 
 ## Change a game
 
@@ -22,4 +22,4 @@ Use [ReShade](https://reshade.me) to change how a game looks. For HDR, look for 
 - [Set launch options by hand](Launch-Options)
 - [Back up settings or launch without mods](Settings-Backups-and-Files)
 - [Fix a problem or report a bug](Troubleshooting)
-- [Check download sources, understand undo or contribute](How-Parasol-Works)
+- [Check download sources, see how Parasol restores files or contribute](How-Parasol-Works)

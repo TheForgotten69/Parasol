@@ -28,7 +28,7 @@ The [Proton page](HDR-DLSS-and-Proton) uses the installed build's scripts, its d
 
 ## Checks and undo
 
-- Parasol checks downloaded programs, DLLs and add-ons against SHA-256 checksums from GitHub or its [checksum list](https://github.com/TheForgotten69/Parasol/blob/main/crates/core/assets/lists/checksums.json). Shader archives from a branch lack a published checksum. Choose local files from sources you trust.
+- Parasol checks downloaded programs, Windows libraries (DLLs) and add-ons against SHA-256 checksums from GitHub or its [checksum list](https://github.com/TheForgotten69/Parasol/blob/main/crates/core/assets/lists/checksums.json). Shader archives from a branch lack a published checksum. Choose local files from sources you trust.
 - A mod without a version can appear as `snapshot` followed by a checksum. A changed checksum distinguishes a new download.
 - Parasol rejects archive and manifest paths that escape the game folder. It records file changes and saves originals. A failed install is rolled back. Removal restores originals and keeps settings you edited. If a game update replaced an original, Parasol saves the newer file instead of restoring an obsolete copy.
 - Parasol never loads Windows add-ons as Linux add-ons. It never closes Steam without asking or while a Steam game runs. It refuses [launch options](Launch-Options) it cannot safely edit.
@@ -37,7 +37,7 @@ The [Proton page](HDR-DLSS-and-Proton) uses the installed build's scripts, its d
 
 You can report bugs, help with translations, update lists or change code. See [how to contribute](https://github.com/TheForgotten69/Parasol/blob/main/CONTRIBUTING.md).
 
-The interface uses [gpui-fast](https://crates.io/crates/gpui-fast) in `crates/app`. The core in `crates/core` has no interface. Parasol uses [GPL-3.0-or-later](https://github.com/TheForgotten69/Parasol/blob/main/LICENSE).
+The interface uses [gpui-fast](https://crates.io/crates/gpui-fast) in `crates/app`. Game detection and installation logic live in `crates/core`. Parasol uses [GPL-3.0-or-later](https://github.com/TheForgotten69/Parasol/blob/main/LICENSE).
 
 RHI and [TwoToneEddy's Linux port](https://github.com/TwoToneEddy/RHI) use GPL-3.0. RHI supplied the compatibility data, shader lists, anti-cheat detection, store icons, layouts, themes and wording. The port informed install records, Steam detection and launch options.
 
