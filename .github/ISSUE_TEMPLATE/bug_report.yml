@@ -4,7 +4,7 @@ labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: "Check [Troubleshooting](https://github.com/TheForgotten69/Parasol/wiki/Troubleshooting) first. Remove private details from your report before posting."
+      value: "Check [Troubleshooting](https://theforgotten69.github.io/Parasol/troubleshooting.html) first. Remove private details from your report before posting."
   - type: textarea
     id: problem
     attributes:

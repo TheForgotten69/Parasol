@@ -4,7 +4,7 @@ Parasol is a Linux desktop app for changing how games look. It installs [ReShade
 
 Parasol does on Linux what [RHI](https://github.com/RankFTW/RHI) does on Windows. Both use the same game and shader lists.
 
-[Install](#install) · [Build from source](#build-from-source) · [First steps](https://github.com/TheForgotten69/Parasol/wiki/First-Steps) · [Wiki](https://github.com/TheForgotten69/Parasol/wiki) · [Contribute](#contribute)
+[Install](#install) · [Build from source](#build-from-source) · [First steps](https://theforgotten69.github.io/Parasol/first-steps.html) · [Guide](https://theforgotten69.github.io/Parasol/) · [Contribute](#contribute)
 
 <p align="center">
   <a href="https://github.com/sponsors/TheForgotten69"><img src="https://img.shields.io/badge/GitHub_Sponsors-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
@@ -13,7 +13,7 @@ Parasol does on Linux what [RHI](https://github.com/RankFTW/RHI) does on Windows
 </p>
 
 <p align="center">
-  <img src="docs/images/spotlight.webp" width="100%" alt="Parasol in Spotlight layout with game covers on the left and the selected game’s page on the right">
+  <img src="site/src/img/spotlight.webp" width="100%" alt="Parasol in Spotlight layout with game covers on the left and the selected game’s page on the right">
 </p>
 
 > [!WARNING]
@@ -32,7 +32,7 @@ chmod +x Parasol-*.AppImage
 ./Parasol-*.AppImage
 ```
 
-Select **Update** to update the AppImage. See [Install and update](https://github.com/TheForgotten69/Parasol/wiki/Install-and-Update).
+Select **Update** to update the AppImage. See [Install and update](https://theforgotten69.github.io/Parasol/install-and-update.html).
 
 ## Where Parasol finds your games
 
@@ -44,35 +44,35 @@ Select **Update** to update the AppImage. See [Install and update](https://githu
 | Other GOG installs | GOG installers and Minigalaxy |
 | Emulators | RPCS3, PCSX2, Dolphin, Ryujinx, Eden, Cemu, Azahar, shadPS4, Vita3K, DuckStation, PPSSPP, Flycast, xemu and RetroArch |
 
-You can also add games by hand or correct what Parasol found. See [Your games](https://github.com/TheForgotten69/Parasol/wiki/Your-Games).
+You can also add games by hand or correct what Parasol found. See [Your games](https://theforgotten69.github.io/Parasol/your-games.html).
 
 ## What you can do
 
 **Choose mods for a game**
 
-- [Windows games](https://github.com/TheForgotten69/Parasol/wiki/Mods-for-Windows-Games) — Install ReShade with RenoDX, or Luma with its own ReShade in one click, where available.
+- [Windows games](https://theforgotten69.github.io/Parasol/mods-for-windows-games.html) — Install ReShade with RenoDX, or Luma with its own ReShade in one click, where available.
 - Use OptiScaler for upscaling or frame generation, limit the frame rate or update DLSS files.
-- [Native games and emulators](https://github.com/TheForgotten69/Parasol/wiki/Native-Games-and-Emulators) — Enable [Linux ReShade](https://github.com/TheForgotten69/reshade) for games that use Vulkan.
-- [Shaders, add-ons and presets](https://github.com/TheForgotten69/Parasol/wiki/Shaders-Add-ons-and-Presets) — Load saved effect settings from a preset and add the packs it needs.
+- [Native games and emulators](https://theforgotten69.github.io/Parasol/native-games-and-emulators.html) — Enable [Linux ReShade](https://github.com/TheForgotten69/reshade) for games that use Vulkan.
+- [Shaders, add-ons and presets](https://theforgotten69.github.io/Parasol/shaders-add-ons-and-presets.html) — Load saved effect settings from a preset and add the packs it needs.
 
 **Set up and launch games**
 
-- [HDR, DLSS and Proton](https://github.com/TheForgotten69/Parasol/wiki/HDR-DLSS-and-Proton) — Enable HDR, choose DLSS settings or change Proton variables for each game.
-- [Launch options](https://github.com/TheForgotten69/Parasol/wiki/Launch-Options) — Keep your existing options. Close the launcher so Parasol can write the changes, or copy the line yourself.
-- [Troubleshooting](https://github.com/TheForgotten69/Parasol/wiki/Troubleshooting) — Start a Windows game without its mods. Parasol puts them back when you quit the game.
+- [HDR, DLSS and Proton](https://theforgotten69.github.io/Parasol/hdr-dlss-and-proton.html) — Enable HDR, choose DLSS settings or change Proton variables for each game.
+- [Launch options](https://theforgotten69.github.io/Parasol/launch-options.html) — Keep your existing options. Close the launcher so Parasol can write the changes, or copy the line yourself.
+- [Troubleshooting](https://theforgotten69.github.io/Parasol/troubleshooting.html) — Start a Windows game without its mods. Parasol puts them back when you quit the game.
 
 **Manage your setup**
 
 - Search by game name or installed mods. Group games into collections.
 - Update mods together or turn on automatic updates.
-- [Settings, backups and files](https://github.com/TheForgotten69/Parasol/wiki/Settings-Backups-and-Files) — Back up settings and history when they change, up to once a day.
+- [Settings, backups and files](https://theforgotten69.github.io/Parasol/settings-backups-and-files.html) — Back up settings and history when they change, up to once a day.
 
-[How Parasol works](https://github.com/TheForgotten69/Parasol/wiki/How-Parasol-Works) — Parasol backs up files it replaces and puts them back when you remove a mod. It undoes failed installs and keeps settings you edited.
+[How Parasol works](https://theforgotten69.github.io/Parasol/how-parasol-works.html) — Parasol backs up files it replaces and puts them back when you remove a mod. It undoes failed installs and keeps settings you edited.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/tabs.webp" alt="The Overview tab for a game in the Tabs layout, with its components"></td>
-    <td width="50%"><img src="docs/images/shaders.webp" alt="List of shader packs you can install"></td>
+    <td width="50%"><img src="site/src/img/tabs.webp" alt="The Overview tab for a game in the Tabs layout, with its components"></td>
+    <td width="50%"><img src="site/src/img/shaders.webp" alt="List of shader packs you can install"></td>
   </tr>
 </table>
 

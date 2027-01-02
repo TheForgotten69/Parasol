@@ -1,0 +1,23 @@
+[book]
+title = "Parasol"
+description = "Use Parasol on Linux to install ReShade and choose visual effects for Windows games on Proton, native Linux games and emulators."
+language = "en"
+
+[build]
+build-dir = "../target/site"
+
+[output.html]
+site-url = "/Parasol/"
+default-theme = "light"
+preferred-dark-theme = "navy"
+no-section-label = true
+additional-css = ["parasol.css"]
+additional-js = ["parasol.js"]
+git-repository-url = "https://github.com/TheForgotten69/Parasol"
+edit-url-template = "https://github.com/TheForgotten69/Parasol/edit/main/site/{path}"
+
+[output.html.print]
+enable = false
+
+[output.html.search.chapter]
+"index.md" = { enable = false }

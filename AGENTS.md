@@ -27,10 +27,11 @@ Rust core (`crates/core`, no UI) and a gpui-fast app (`crates/app`). Logic and i
 
 Before changing how a list is read, or how a DLL loads under Wine, read [docs/rhi-on-linux.md](docs/rhi-on-linux.md): where each list comes from, and what was measured of ReShade, DXVK and Vulkan layers under Wine.
 
-[wiki/](wiki/) is the source of the GitHub wiki, in its format (links without `.md`, no title in a page). It quotes the window's labels and messages, so change both.
+[site/](site/) is the website and its guide, made with mdBook; its front page is `site/src/index.md`. It quotes the window's labels and messages, so change both.
 
 ## Checks
 
 - `just ready`: formatting, Clippy and all tests.
 - `just test-downloads` after changing a download or an archive reader: it installs every component for real in a scratch home.
+- `just site` after changing the website: it opens it, and shows each change as it is saved.
 - `just shot out.png Kenshi 1280x840 Shaders "" "" Tabs` after changing the window: it draws it to a file, with a section or a menu (`Launch`) open, then a theme, a language and a layout. It reads the real library, so such a picture is not for publishing.

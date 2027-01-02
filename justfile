@@ -57,6 +57,10 @@ desktop:
     mkdir -p ~/.local/share/applications
     sed 's|^Exec=.*|Exec="{{justfile_directory()}}/target/release/parasol"|' crates/app/assets/parasol.desktop > ~/.local/share/applications/parasol.desktop
 
+# The website and its guide, shown in the browser as it is edited; needs mdbook
+site:
+    mdbook serve --open site
+
 # An AppImage, into target/packages
 package:
     packaging/appimage.sh

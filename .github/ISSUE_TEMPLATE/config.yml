@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Troubleshooting
-    url: https://github.com/TheForgotten69/Parasol/wiki/Troubleshooting
-    about: Check the wiki for steps you can try before reporting a bug.
+    url: https://theforgotten69.github.io/Parasol/troubleshooting.html
+    about: Check the guide for steps you can try before reporting a bug.
   - name: RenoDX
     url: https://github.com/clshortfuse/renodx/issues
     about: Report problems with RenoDX itself here.

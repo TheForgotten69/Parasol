@@ -1,0 +1,196 @@
+@font-face { font-family: Gabarito; src: url("fonts/gabarito.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+.light, html:not(.js) {
+  --go: #1b1a3d; --sea: #0a7a88; --shallow: #2ba6ae; --foam: #e9faf5; --wet: #dfae5f; --sand: #f3c978; --deep: #1b1a3d;
+  --sheet: #fffaf0; --stripe-row: #f7ecd6; --rule: #d9a95a; --shore: url("img/shore-day.svg");
+}
+.navy {
+  --go: #d92f4d; --sea: #13235a; --shallow: #1d3a7c; --foam: #9db8ee; --wet: #332c62; --sand: #40376f; --deep: #fff3dc;
+  --sheet: #2a2450; --stripe-row: #332c5e; --rule: #5c5191; --shore: url("img/shore-night.svg");
+}
+.light, .navy, html:not(.js) {
+  --bg: var(--sand); --fg: var(--deep); --links: var(--deep); --icons: #fff; --icons-hover: #fff;
+  --sidebar-bg: var(--sea); --sidebar-fg: #fff; --sidebar-active: #fff; --sidebar-spacer: #ffffff40; --sidebar-header-border-color: #f0425c;
+  --table-border-color: var(--rule); --table-header-bg: var(--sea); --table-alternate-bg: var(--stripe-row);
+  --quote-bg: #141a2a; --quote-border: #2c3650; --inline-code-color: var(--deep); --scrollbar: #ffffff80;
+  --theme-popup-bg: var(--sheet); --theme-popup-border: var(--rule); --theme-hover: var(--stripe-row);
+  --searchbar-bg: var(--sheet); --searchbar-fg: var(--deep); --searchbar-border-color: var(--rule); --searchresults-li-bg: var(--sheet); --searchresults-header-fg: var(--deep);
+}
+:root { --content-max-width: 820px; --title: Gabarito, system-ui, sans-serif; --cast: rgb(27 26 61 / .26); }
+html, body { background: var(--sand); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+#mdbook-theme-rust, #mdbook-theme-coal, #mdbook-theme-ayu { display: none; }
+a:focus-visible { outline: 3px solid var(--links); outline-offset: 3px; }
+
+#mdbook-menu-bar { justify-content: space-between; border: 0; background: var(--sea); }
+.menu-title { color: #fff; font-family: var(--title); font-weight: 800; font-size: 2.6rem; letter-spacing: -.02em; }
+.menu-bar .support-link { display: inline-flex; align-items: center; align-self: center; gap: 6px; height: 34px; margin-right: 8px; padding: 0 16px; border-radius: 999px; background: #c42f85; color: #fff; font-size: 1.5rem; font-weight: 600; line-height: 1; text-decoration: none; }
+.menu-bar .support-link svg { width: 16px; height: 16px; }
+.menu-bar .support-link:hover { background: #a8256f; }
+
+.sidebar { border: 0; font-size: 1.5rem; }
+.sidebar .part-title { margin-top: 22px; font-family: var(--title); font-weight: 800; font-size: 1.15em; }
+.sidebar a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.sidebar .chapter-item > .chapter-link-wrapper > a.active, .sidebar .chapter a.active { font-weight: 700; }
+
+.content { margin-inline: calc(0px - var(--page-padding)); padding: 0 24px 50px; overflow-x: clip; font-size: 1.05em; }
+.content :is(h1, h2, h3) { font-family: var(--title); font-weight: 800; line-height: 1.06; letter-spacing: -.02em; text-wrap: balance; }
+.content h2 { margin-block: 2em .6em; font-size: 3.2rem; }
+.content a:not(.header) { color: inherit; text-decoration: underline; text-decoration-color: #f0425c; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.content a:not(.header):hover { text-decoration-thickness: 5px; }
+.content .header:is(:link, :visited, :hover) { color: inherit; text-decoration: none; }
+.nav-chapters { color: var(--deep); }
+.mobile-nav-chapters { color: #fff; }
+.content code { border-radius: 4px; background: var(--sheet); }
+.content pre { border-radius: 0; box-shadow: 10px 12px 0 var(--cast); }
+.content pre > code { padding: 18px 20px; background: #141a2a; color: #e8ecf6; }
+
+/* A page of the guide starts in the sea and lies on the sand. */
+.content main:not(:has(.beach)) { isolation: isolate; }
+.content main > h1:first-child { position: relative; margin: 0 0 26px; padding: 34px 190px 140px 0; color: #fff; font-size: clamp(4.4rem, 6vw, 7.2rem); font-weight: 900; line-height: .95; letter-spacing: -.04em; }
+.content main > h1:first-child::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vw; background: var(--shore) center bottom / 1440px 110px repeat-x, var(--sea); }
+.content main > h1:first-child::after { content: ""; position: absolute; right: -70px; bottom: 4px; width: 230px; aspect-ratio: 458 / 468; background: url("img/parasol-red.svg") center / contain no-repeat; }
+.content main > h1:is(#install-and-update, #first-steps, #your-games)::after { background-image: url("img/parasol-five.svg"); }
+.content main > h1:is(#settings-backups-and-files, #how-parasol-works)::after { background-image: url("img/parasol-orange.svg"); }
+.content main > h1#native-games-and-emulators::after { background-image: url("img/parasol-teal.svg"); }
+.content main > h1#troubleshooting::after { right: -10px; bottom: -30px; width: 140px; aspect-ratio: 300 / 470; background-image: url("img/penguin.svg"); rotate: 12deg; }
+#before-you-install { display: flex; align-items: center; gap: 14px; }
+#before-you-install::before { content: ""; width: 46px; height: 58px; background: url("img/flag.svg") center / contain no-repeat; }
+
+.content table { width: 100%; margin: 24px 0 32px; background: var(--sheet); box-shadow: 10px 12px 0 var(--cast); }
+.content table thead { color: #fff; font-family: var(--title); text-align: start; }
+.content table thead th { padding: 9px 16px; font-weight: 700; text-align: start; }
+.content table td { padding: 8px 16px; vertical-align: top; }
+.content table code { background: none; padding: 0; }
+.content ol { padding: 0; counter-reset: step; list-style: none; }
+.content ol > li { position: relative; margin: 12px 0; padding: 3px 0 0 48px; counter-increment: step; }
+.content ol > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; background: #d5304a; color: #fff; font-family: var(--title); font-weight: 800; line-height: 32px; text-align: center; }
+
+/* What the app says, as it says it. */
+.content blockquote { margin: 22px 0 14px; padding: 14px 20px; border: 1px solid var(--quote-border); border-radius: 10px; color: #e8ecf6; }
+.content blockquote p { margin: 0; }
+.content blockquote code { background: none; color: inherit; }
+
+/* A screenshot lies on the sand as a towel. */
+.towel { --stripe: #0f9aa6; position: relative; padding: 0 46px; background: linear-gradient(90deg, #fffaf0 8px, var(--stripe) 8px 22px, #fffaf0 22px 28px, var(--stripe) 28px 32px, #fffaf0 32px calc(100% - 32px), var(--stripe) calc(100% - 32px) calc(100% - 28px), #fffaf0 calc(100% - 28px) calc(100% - 22px), var(--stripe) calc(100% - 22px) calc(100% - 8px), #fffaf0 calc(100% - 8px)); box-shadow: 16px 20px 0 var(--cast); }
+.towel::before, .towel::after { content: ""; position: absolute; top: 0; bottom: 0; width: 11px; background: repeating-linear-gradient(#fffaf0 0 3px, transparent 3px 8px); }
+.towel::before { right: 100%; } .towel::after { left: 100%; }
+.content .towel a:has(img) { display: flex; margin: 0; padding: 0; border: 0; line-height: 0; cursor: zoom-in; }
+.towel picture { display: block; width: 100%; }
+.content .towel img { display: block; width: 100%; height: auto; margin: 0; }
+.towel.red { --stripe: #f0425c; } .towel.violet { --stripe: #6f5ae6; } .towel.orange { --stripe: #fb8f2e; }
+.content main > .towel { margin: 26px 11px 40px; }
+.towel.small { box-sizing: border-box; width: min(460px, 100% - 22px); }
+
+/* The front page is a beach seen from above. */
+html:has(.beach) :is(#mdbook-sidebar, #mdbook-sidebar-toggle, .nav-wide-wrapper, .nav-wrapper, .menu-title) { display: none; }
+html:has(.beach) .page-wrapper { margin-inline-start: 0 !important; transform: none !important; }
+html:has(.beach) .content { padding: 0; }
+.content main:has(.beach) { --gut: max(24px, calc((100vw - 1240px) / 2)); max-width: none; font-size: 1.05em; }
+.content main:has(.beach) > div { padding-inline: var(--gut); }
+.content main:has(.beach) h2 { margin: 0 0 14px; font-size: clamp(3rem, 3.6vw, 4.6rem); font-weight: 800; line-height: 1.04; letter-spacing: -.02em; }
+.content main:has(.beach) p { margin: 0 0 14px; }
+.shore, .pool svg { position: absolute; left: 0; width: 100%; }
+.shallow { fill: var(--shallow); } .foam { fill: var(--foam); } .wet { fill: var(--wet); } .sand { fill: var(--sand); }
+
+.beach { position: relative; min-height: 800px; background: var(--sea); }
+.shore { top: 0; height: 100%; }
+.shore.small { display: none; }
+.hello { position: relative; z-index: 2; width: 560px; max-width: 100%; padding-top: 6px; color: #fff; }
+.content .hello h1 { margin: 0 0 6px -.04em; font-size: clamp(9rem, 18.4vw, 27rem); font-weight: 900; line-height: .86; letter-spacing: -.05em; white-space: nowrap; }
+.hello .line { max-width: 12em; font-family: var(--title); font-size: clamp(2.8rem, 3.5vw, 4.6rem); font-weight: 700; line-height: 1.08; letter-spacing: -.01em; }
+.hello p { max-width: 31em; }
+.content main .hello .go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; margin-top: 24px; }
+.content .hello a { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+.content .hello a.btn { padding: 15px 28px; border-radius: 999px; background: var(--go); font-family: var(--title); font-size: 1.25em; text-decoration: none; }
+.content .hello a.btn:hover { background: #f0425c; }
+.beach > img, .nap { position: absolute; height: auto; max-width: none; }
+.p-five { width: 430px; right: calc(var(--gut) - 190px); top: 26px; }
+.p-teal { width: 250px; right: calc(var(--gut) - 110px); top: 560px; }
+.nap { z-index: 1; right: calc(var(--gut) + 130px); top: 372px; width: 236px; padding: 0; border: 0; background: none; cursor: pointer; rotate: 14deg; }
+.nap img { display: block; width: 100%; }
+.nap .p-red { position: absolute; left: -62px; top: -96px; width: 390px; max-width: none; rotate: -14deg; transition: translate .5s cubic-bezier(.3, 1.3, .5, 1), rotate .5s ease-out; }
+.nap:is(:hover, :focus) .p-red { translate: -10px -270px; rotate: -70deg; }
+.nap:focus-visible { outline: 3px solid #fff; outline-offset: 8px; }
+
+.main-towel { position: relative; padding-block: 56px 110px; }
+.p-orange { position: absolute; z-index: 1; width: 330px; left: calc(var(--gut) - 190px); bottom: -40px; }
+
+.support { display: grid; grid-template-columns: auto repeat(3, minmax(0, 1fr)); gap: 16px; align-items: center; padding-block: 30px 120px; padding-left: calc(var(--gut) + 170px) !important; }
+.content main .support h2 { margin: 0 20px 0 0; font-size: clamp(4rem, 5.4vw, 7rem); font-weight: 900; }
+.content .support a { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 22px 14px; border-radius: 999px; box-shadow: 7px 9px 0 rgb(27 26 61 / .26); color: #fff; font-family: var(--title); font-size: 1.25em; font-weight: 700; text-decoration: none; transition: translate .12s, box-shadow .12s; }
+.content .support a:hover { translate: 4px 5px; box-shadow: 3px 4px 0 rgb(27 26 61 / .26); }
+.support svg { width: 1.4em; height: 1.4em; flex: none; }
+.support .sponsors { background: #b92a7c; } .support .kofi { background: #d5304a; } .support .patreon { background: #b8481a; }
+
+.part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr); gap: 56px; align-items: center; margin-bottom: 96px; }
+.part .towel { margin-right: calc(0px - var(--gut) / 2); }
+
+.pool { position: relative; padding-block: 130px 120px; background: var(--sea); color: #fff; }
+.pool svg { top: -1px; height: 70px; } .pool .low { top: auto; bottom: -1px; }
+.pool p { max-width: 46em; }
+.content main .pool .finds { max-width: 27em; margin-bottom: 28px; font-family: var(--title); font-size: clamp(2.4rem, 3vw, 4rem); font-weight: 500; line-height: 1.22; }
+.pool b { font-weight: 800; }
+
+.care { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 72px; padding-block: 70px 110px; }
+.ban { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 28px; }
+.flag { width: 110px; margin-top: -14px; }
+.content .care a { color: inherit; text-decoration: underline; text-decoration-color: #f0425c; text-decoration-thickness: 5px; text-underline-offset: 6px; }
+
+/* The guide's links: the cloths of one awning. */
+.content main:has(.beach) > .guide { padding-inline: 0; }
+.content main:has(.beach) > .guide h2 { margin: 0 var(--gut) 26px; }
+.awning { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0; filter: drop-shadow(0 14px 0 rgb(27 26 61 / .22)); }
+.content .awning a { padding: 30px 20px 56px; border-radius: 0 0 50% 50% / 0 0 40px 40px; background: var(--cloth); color: var(--on, #1b1a3d); text-decoration: none; transition: padding .15s ease-out, margin .15s ease-out; }
+.content .awning a:hover { margin-bottom: -16px; padding-bottom: 72px; }
+.awning a:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.awning b { display: block; margin-bottom: 8px; font-family: var(--title); font-weight: 800; font-size: 1.35em; line-height: 1.1; }
+.awning span { display: block; font-size: .86em; line-height: 1.45; }
+.awning a:nth-child(1) { --cloth: #ff6b80; }
+.awning a:nth-child(even) { --cloth: #fff0cc; }
+.awning a:nth-child(3) { --cloth: #fb9a42; }
+.awning a:nth-child(5) { --cloth: #35c3c8; }
+.end { margin-top: 120px; padding-block: 34px; background: var(--sea); color: #fff; }
+.content main .end p { margin: 0; }
+.content .end a { color: #fff; text-decoration: underline; }
+
+@media (max-width: 1100px) {
+  .beach { min-height: 1020px; }
+  .shore { display: none; }
+  .shore.small { display: block; top: auto; bottom: -1px; height: 640px; }
+  .p-five { width: 330px; top: auto; bottom: 120px; right: -120px; }
+  .p-teal { display: none; }
+  .nap { top: auto; bottom: 30px; right: 210px; width: 190px; }
+  .nap .p-red { left: -50px; top: -80px; width: 310px; }
+  .part { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .awning { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 24px; }
+  .support { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .content main .support h2 { grid-column: 1 / -1; }
+  .care { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+}
+@media (max-width: 700px) {
+  .beach { min-height: 900px; }
+  .shore.small { height: 470px; }
+  .content .hello h1 { font-size: 25vw; }
+  .p-five { width: 230px; right: -90px; bottom: 130px; }
+  .nap { right: auto; left: 90px; bottom: 20px; width: 150px; }
+  .nap .p-red { left: -44px; top: -62px; width: 250px; }
+  .main-towel { padding-block: 40px 60px; }
+  .towel { padding: 0 24px; }
+  .towel::before, .towel::after { width: 7px; }
+  .p-orange { width: 190px; left: auto; right: -70px; bottom: -70px; }
+  .support { grid-template-columns: minmax(0, 1fr); padding-left: var(--gut) !important; padding-block: 50px 80px; }
+  .part { margin-bottom: 64px; }
+  .part .towel { margin-right: 0; }
+  .ban { grid-template-columns: 64px minmax(0, 1fr); gap: 18px; }
+  .flag { width: 64px; margin-top: 0; }
+  .awning { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .content main * { transition: none !important; } }
+@media (max-width: 700px) {
+  .content main > h1:first-child { padding: 24px 90px 130px 0; }
+  .content main > h1:first-child::after { right: -60px; bottom: -20px; width: 170px; }
+  .content main > h1#troubleshooting::after { right: 0; bottom: -60px; width: 105px; }
+  .content .towel.wide a { overflow-x: auto; }
+  .content .towel.wide img { width: 620px; max-width: none; }
+  .content table { display: block; overflow-x: auto; }
+}
+@media (max-width: 480px) { .menu-title { display: none; } .menu-bar .right-buttons { margin-left: auto; } }
