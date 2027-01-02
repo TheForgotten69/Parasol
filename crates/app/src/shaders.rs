@@ -27,7 +27,6 @@ impl Main {
         );
     }
 
-    /// The tags there are, the most used first; one at a time leaves only those that have it.
     pub(crate) fn tag_filter<'a>(
         &self,
         tags: impl Iterator<Item = &'a [&'static str]>,

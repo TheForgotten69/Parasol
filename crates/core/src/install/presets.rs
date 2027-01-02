@@ -163,7 +163,6 @@ pub fn carry(from: &Setup, chosen: &str, to: &Setup) -> Result<()> {
     }
 }
 
-/// `Nice.ini` as `Nice (1).ini`, or the next number that is free.
 fn kept_as(at: &Path) -> std::path::PathBuf {
     let stem = at.file_stem().unwrap_or_default().to_string_lossy();
     let mut names = (1_u32..).map(|nth| at.with_file_name(format!("{stem} ({nth}).ini")));

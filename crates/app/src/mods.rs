@@ -17,7 +17,6 @@ use parasol_core::games::Game;
 use parasol_core::install::Component;
 use parasol_core::parasol::{AddonState, Part, Role, Status, Told};
 
-/// A line with a name, what is known of it, and its buttons on the right.
 pub fn entry(t: &Theme, name: &str, version: Option<String>, about: &str) -> Div {
     row().gap(px(12.)).child(
         div()
@@ -40,7 +39,6 @@ pub fn entry(t: &Theme, name: &str, version: Option<String>, about: &str) -> Div
     )
 }
 
-/// A shader pack or an add-on: who made it is told after its name, and what it is for below.
 pub fn listed(
     t: &Theme,
     id: &str,
@@ -88,7 +86,6 @@ pub fn listed(
     )
 }
 
-/// Core's words in the user's language.
 fn told(told: &Told) -> String {
     let holds: Vec<&dyn std::fmt::Display> = told.holds.iter().map(|one| one as _).collect();
     lf(told.text, &holds)
@@ -112,7 +109,6 @@ fn project(component: &Component) -> Option<&'static str> {
     })
 }
 
-/// A card for one thing that can be installed: what it is, its version, and its buttons below.
 pub fn component(
     t: &Theme,
     what: &'static str,
@@ -168,23 +164,19 @@ pub enum Cog {
     Settings,
 }
 
-/// What the card of a component shows, whether it is one of its own or an add-on.
 struct Shown {
     what: &'static str,
     component: Component,
     name: String,
     about: String,
     version: Option<String>,
-    /// A newer one; its button says so.
     is_old: bool,
     can_install: bool,
     page: Option<String>,
-    /// The game has notes about it.
     has_notes: bool,
 }
 
 impl Main {
-    /// The mods most games are given, beside their ReShade.
     pub(crate) fn components(
         &self,
         t: &Theme,
@@ -230,7 +222,6 @@ impl Main {
         self.shown(t, shown, cx)
     }
 
-    /// The one frame limiter there is, or which of them to install.
     fn limiters(&self, t: &Theme, all: &[&AddonState], cx: &mut Context<Self>) -> Option<Div> {
         if let Some(there) = all.iter().find(|one| one.version.is_some()) {
             return Some(self.helper(t, "Frame limiter", there, cx));
@@ -401,7 +392,6 @@ impl Main {
             )
     }
 
-    /// What there is to read, or to set, of one component of the game.
     pub(crate) fn cog_view(
         &self,
         t: &Theme,
@@ -416,7 +406,6 @@ impl Main {
         }
     }
 
-    /// Its name, as its card has it.
     pub(crate) fn cog_name(status: &Status, component: &Component) -> String {
         let addon = status.addons.iter().find(|one| one.component == *component);
         addon.map_or_else(|| component.name().to_string(), |one| one.name.clone())
@@ -635,7 +624,6 @@ impl Main {
         }))
     }
 
-    /// The newest of each file that fits the game.
     pub(crate) fn quick_dlss(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.work(
             l("Applying...").into(),

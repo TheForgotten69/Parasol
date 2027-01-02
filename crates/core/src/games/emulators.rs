@@ -111,7 +111,6 @@ fn own(name: &str, path: &Path) -> Found {
     }
 }
 
-/// Whether a file is one of its AppImages or programs.
 fn is_of(Known(name, programs, _): &Known, file: &str) -> bool {
     let lower = file.to_ascii_lowercase();
     // `Eden` starts other names too: a letter must not follow.

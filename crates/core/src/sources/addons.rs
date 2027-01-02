@@ -81,7 +81,6 @@ impl Source {
         }
     }
 
-    /// GitHub's release with it; none for one that is in no release.
     pub fn release(&self, cache: &Path) -> Option<Result<web::Release>> {
         match self {
             Self::Release(url) => Some(web::release_at(cache, url)),

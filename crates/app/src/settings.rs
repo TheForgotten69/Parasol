@@ -142,7 +142,6 @@ impl Line {
     }
 }
 
-/// A card of settings.
 struct Sheet {
     title: &'static str,
     about: String,
@@ -157,7 +156,6 @@ fn sheet(title: &'static str, about: impl Into<String>, lines: Vec<Line>) -> She
     }
 }
 
-/// What a choice does.
 type Chosen = Box<dyn Fn(&mut Main, &mut Window, &mut Context<Main>)>;
 
 fn on(change: impl Fn(&mut Options) + 'static) -> Chosen {
@@ -178,7 +176,6 @@ impl Main {
         Switch::new(id, id, is_on, true, turn)
     }
 
-    /// A button with what is chosen, and all there is to choose under it.
     fn choices(
         &self,
         t: &Theme,
@@ -207,7 +204,6 @@ impl Main {
         self.with_menu(t, which, true, button, lines, cx)
     }
 
-    /// A box that takes the next key pressed.
     fn key(
         &self,
         t: &Theme,
@@ -339,7 +335,6 @@ impl Main {
         );
     }
 
-    /// Does the same in every game, with the settings as they are shown now.
     fn everywhere(
         &mut self,
         told: (&'static str, &'static str),
@@ -1241,7 +1236,6 @@ impl Main {
         ]
     }
 
-    /// The whole of the window between its bars, `width` wide.
     pub(crate) fn settings(&self, t: &Theme, width: f32, cx: &mut Context<Self>) -> Div {
         let text = self.fields.setting.read(cx).text(cx).trim().to_lowercase();
         let room = (width - NAV - 64.).min(WIDEST);
@@ -1495,7 +1489,6 @@ fn credits() -> Sheet {
     sheet(l("Credits & Acknowledgements"), about, lines)
 }
 
-/// Lines of buttons, for a game's own settings.
 pub fn line(t: &Theme, title: &'static str, about: &str, holds: impl IntoElement) -> Div {
     div()
         .flex()

@@ -4,7 +4,6 @@
 use serde::Deserialize;
 use std::sync::LazyLock;
 
-/// A variable as its Proton's makers describe it.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct Described {

@@ -37,7 +37,6 @@ impl Dirs {
         Some(dirs)
     }
 
-    /// The defaults for a home folder, whatever the environment says.
     pub fn under(home: &Path) -> Self {
         Self {
             home: home.to_path_buf(),

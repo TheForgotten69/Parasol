@@ -30,7 +30,6 @@ fn has_vac(app: &[u8], names: &[String]) -> bool {
     flag == Some("1")
 }
 
-/// Which of the 256 files an app is in.
 fn shard(app: u32) -> u32 {
     let mut hash = app;
     hash ^= hash >> 16;
@@ -85,7 +84,7 @@ fn in_one_file(bytes: &[u8], apps: &BTreeSet<u32>) -> Option<BTreeSet<u32>> {
     Some(out)
 }
 
-/// Those of these apps that Valve Anti-Cheat guards. One that Steam tells nothing of is left out.
+/// One that Steam tells nothing of is left out.
 pub fn with_vac(root: &Path, apps: &BTreeSet<u32>) -> BTreeSet<u32> {
     let kept = root.join("appcache");
     if let Ok(bytes) = std::fs::read(kept.join("appinfo.vdf")) {

@@ -184,7 +184,6 @@ impl Runtime {
         logs.join(log_of(program))
     }
 
-    /// Whether ReShade's own log says it started in this program.
     pub fn has_loaded_in(&self, executable: &Path) -> bool {
         let into = format!("into '{}'", executable.display());
         let list = |at: &Path| std::fs::read_dir(at).into_iter().flatten().flatten();
@@ -195,7 +194,6 @@ impl Runtime {
     }
 }
 
-/// The program's part of a log's name.
 fn log_of(program: &Path) -> String {
     let stem = program.file_stem().unwrap_or_default().to_string_lossy();
     format!("ReShade-{}.log", plain(&stem))
@@ -254,7 +252,6 @@ pub fn fetch(from: Downloads, version: Option<&str>) -> Result<Package> {
     })
 }
 
-/// One file of a version's download, or of the newest, with the version it is of.
 pub fn file(from: Downloads, version: Option<&str>, name: &str) -> Result<(String, Vec<u8>)> {
     let (version, found) = archive(from, version)?;
     let file = found.into_iter().find(|(path, _)| path == name);

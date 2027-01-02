@@ -75,7 +75,6 @@ impl Sums {
     }
 }
 
-/// Where downloads are kept, and what each must be.
 #[derive(Clone, Copy)]
 pub struct Downloads<'a> {
     pub cache: &'a Path,
@@ -97,7 +96,6 @@ impl Downloads<'_> {
         web::kept(self.cache, url, sum)
     }
 
-    /// The file at an address that a list gives.
     pub fn file(&self, url: &str) -> Result<Vec<u8>> {
         let (Some((api, name)), None) = (web::release_with(url), self.sums.of(url)) else {
             let name = url.rsplit('/').next().unwrap_or(url);

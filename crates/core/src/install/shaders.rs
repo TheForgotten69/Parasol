@@ -65,7 +65,6 @@ impl Store {
         self.version(id).is_some()
     }
 
-    /// The packs here, chosen by a game or not.
     pub fn kept(&self) -> Vec<String> {
         let entries = std::fs::read_dir(&self.root)
             .into_iter()
@@ -157,7 +156,6 @@ impl Store {
         files::write_json(&self.record_at(&pack.id), &record)
     }
 
-    /// Whether a pack here has this effect.
     pub fn has_effect(&self, id: &str, effect: &str) -> bool {
         holds(&self.at(id).join("Shaders"), effect)
     }
@@ -318,7 +316,6 @@ impl Setup {
         self.folder.join("reshade-shaders").join(LINKS)
     }
 
-    /// The packs whose paths are in the settings.
     pub fn packs(&self) -> Vec<String> {
         let paths = ini::get(&self.ini(), GENERAL, PATHS[0].0).unwrap_or_default();
         let paths = ini::split_list(&paths);

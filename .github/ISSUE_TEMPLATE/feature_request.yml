@@ -1,22 +1,22 @@
 name: Suggest a feature
-description: Tell us what you want to do in Parasol.
+description: Describe a change that would help you use Parasol.
 labels: ["enhancement"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: What problem are you trying to solve?
+      label: What gets in your way today?
     validations:
       required: true
   - type: textarea
     id: result
     attributes:
-      label: What would you like Parasol to do?
+      label: How would you like Parasol to handle it?
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: What else have you tried?
+      label: Have you tried another way to do this?
     validations:
       required: false

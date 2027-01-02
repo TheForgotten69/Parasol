@@ -40,7 +40,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// How often the lists are read again by themselves.
 pub const CHECK_EVERY: Duration = Duration::from_secs(60 * 60);
 /// How often the chosen game is looked for among what runs.
 const LOOK_EVERY: Duration = Duration::from_secs(3);
@@ -58,7 +57,6 @@ pub struct Notice {
     pub waits: Option<Waits>,
 }
 
-/// The ReShade a game is given in place of the one it has.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Switched {
     pub which: Which,
@@ -73,7 +71,6 @@ impl Switched {
     }
 }
 
-/// What the user is asked before it is done.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Asks {
     /// In a game with an anti-cheat, these four.
@@ -87,7 +84,6 @@ pub enum Asks {
     Restore(PathBuf),
 }
 
-/// What a file is to a game, by its name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dropped {
     Addon,
@@ -113,15 +109,12 @@ impl Dropped {
     }
 }
 
-/// What Steam has to be closed for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Waits {
-    /// The launch options what is installed needs.
     Launch,
     ReShade(Switched),
 }
 
-/// What the user is offered when work is stopped by what can be put out of its way.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Offer {
     Replace(Component),
@@ -148,7 +141,6 @@ pub struct Main {
     pub(crate) fields: Fields,
     /// Narrows the list of shader packs or add-ons.
     pub(crate) find: Entity<Field>,
-    /// The one tag of shader packs or add-ons that is shown.
     pub(crate) tag: Option<&'static str>,
     pub(crate) shown: Shown,
     pub(crate) list: ListState,
@@ -175,16 +167,13 @@ pub struct Main {
     pub(crate) options: Options,
     /// The page of the settings.
     pub(crate) at: Page,
-    /// The key pressed next is for this.
     pub(crate) catches: Option<Catches>,
     pub(crate) key_box: FocusHandle,
     /// Of the window itself, which has the keys while nothing in it does.
     pub(crate) ground: FocusHandle,
     /// Of the desktop, where it lets them be changed.
     pub(crate) screens: Vec<Screen>,
-    /// The game pointed at with the right button, where, and whether it runs.
     pub(crate) pointed: Option<(Arc<Game>, Point<Pixels>, Running)>,
-    /// Whether the chosen game runs.
     pub(crate) running: Running,
     /// What each game was made with, by its id.
     pub(crate) engines: BTreeMap<String, String>,
@@ -194,7 +183,6 @@ pub struct Main {
     unwritten: Option<(Arc<Game>, String)>,
     /// The lists were just read again, which the updates by themselves wait for.
     is_fresh: bool,
-    /// It is being written.
     is_keeping: bool,
     /// The edge of the list is held.
     pub(crate) is_dragging: bool,
@@ -206,16 +194,13 @@ pub struct Main {
     pub(crate) earned: ListState,
     pub(crate) lines: Vec<Line>,
     pub(crate) scrolls: Scrolls,
-    /// The chart of when it was played, by month rather than by day.
     pub(crate) by_month: bool,
     /// Every mod there is, and the user's game it is for.
     pub(crate) mods: Vec<(Listed, Option<String>)>,
     pub(crate) open: Option<Section>,
     /// Of `Layout::Tabs`: the section on the page itself.
     pub(crate) tab: Section,
-    /// The filters are in the list, under its other choices.
     pub(crate) shows_filters: bool,
-    /// What is shown of one component in place of the section it is in.
     pub(crate) cog: Option<(Component, Cog)>,
     /// The frame limiter to install, of those there are.
     pub(crate) limiter: usize,
@@ -240,7 +225,6 @@ pub struct Main {
     _heard: Vec<Subscription>,
 }
 
-/// The text boxes of the settings and of a game's own.
 pub struct Fields {
     pub setting: Entity<Field>,
     pub token: Entity<Field>,
@@ -272,7 +256,6 @@ impl Fields {
     }
 }
 
-/// What is read again once work is done.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Then {
     Status,
@@ -284,7 +267,6 @@ pub enum Then {
 /// The game shown, its tab, what is open over it, and the settings' page.
 type Place = (Option<String>, Section, Option<Section>, Page);
 
-/// The bar that tells what is being done, or was.
 const NOTICE: f32 = 50.;
 
 fn mods_of(parasol: &Parasol, games: &[Arc<Game>]) -> Vec<(Listed, Option<String>)> {
@@ -302,7 +284,6 @@ fn mods_of(parasol: &Parasol, games: &[Arc<Game>]) -> Vec<(Listed, Option<String
     out
 }
 
-/// The games, and what the list tells of each.
 struct Read {
     games: Vec<Arc<Game>>,
     named: BTreeMap<String, String>,
@@ -327,7 +308,6 @@ impl Read {
     }
 }
 
-/// What is installed in a game, one name after the other.
 fn named(parasol: &Parasol, game: &Game) -> String {
     parasol.mods_in(game).join("\n").to_lowercase()
 }
@@ -493,14 +473,12 @@ impl Main {
         main
     }
 
-    /// The language and the colours chosen, from the next time anything is drawn.
     fn show_options(&self, cx: &mut Context<Self>) {
         crate::lang::choose(self.options.language.as_deref());
         Theme::choose(self.options.theme.as_deref());
         cx.refresh_windows();
     }
 
-    /// The games as they are known now, then again with the newest lists.
     pub fn start_refresh(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.gets_art = true;
         if !self.options.checks_less {
@@ -545,7 +523,6 @@ impl Main {
         .detach();
     }
 
-    /// Tells whether the chosen game runs, for as long as the window is there.
     fn watch(&self, cx: &mut Context<Self>) {
         cx.spawn(async move |main, cx| {
             loop {
@@ -645,7 +622,6 @@ impl Main {
         self.open_section(is_shut.then_some(Section::Settings), window, cx);
     }
 
-    /// The section after the one shown, or before it, around the end.
     fn step_section(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(game) = &self.chosen else {
             return;
@@ -688,7 +664,7 @@ impl Main {
         true
     }
 
-    /// The end of what `begin` told of. After a problem the window stays, to tell it.
+    /// After a problem the window stays, to tell it.
     fn finish(&mut self, is_done: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.busy = None;
         if std::mem::take(&mut self.closes) && is_done {
@@ -705,7 +681,6 @@ impl Main {
         self.busy.is_some()
     }
 
-    /// Keeps the window's size once it was left as it is for a moment.
     fn keep_window(&mut self, window: &Window, cx: &mut Context<Self>) {
         let (is_maximised, bounds) = match window.window_bounds() {
             WindowBounds::Windowed(bounds) => (false, bounds),
@@ -748,7 +723,6 @@ impl Main {
         .detach();
     }
 
-    /// How many covers are side by side in a window so wide, and how wide the list is.
     pub(crate) fn side_size(&self, width: f32) -> (usize, f32) {
         match self.look.layout {
             Layout::Spotlight => measure(self.look.columns, self.look.covers, width),
@@ -884,8 +858,6 @@ impl Main {
         cx.notify();
     }
 
-    /// Asks for the pictures of emulators and their games a few at once, and shows each few as
-    /// they come.
     fn get_art(&mut self, cx: &mut Context<Self>) {
         const AT_ONCE: usize = 6;
         if std::mem::replace(&mut self.is_getting_art, true) {
@@ -947,7 +919,6 @@ impl Main {
         }
     }
 
-    /// What the user has done by itself once the newest versions are known.
     fn after_check(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (parasol, games) = (self.parasol.clone(), self.games.clone());
         let updates = self.options.updates_alone && !self.outdated.is_empty();
@@ -1048,7 +1019,6 @@ impl Main {
         (game, self.tab, self.open, self.at)
     }
 
-    /// Keeps what is shown in mind, to come back to.
     fn leave_trail(&mut self) {
         const LONGEST: usize = 50;
         let here = self.place();
@@ -1064,7 +1034,6 @@ impl Main {
         *at = trail.len() - 1;
     }
 
-    /// Shows again what was shown before, or after.
     fn step(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
         let at = self.trail.1.checked_add_signed(by);
         let Some((at, (game, tab, open, page))) =
@@ -1084,7 +1053,6 @@ impl Main {
         self.trail.0[at] = here;
     }
 
-    /// Files let go of over the window: a game's program, an add-on or a preset.
     fn drop_files(&mut self, paths: &[PathBuf], window: &mut Window, cx: &mut Context<Self>) {
         let mut files = Vec::new();
         for path in paths {
@@ -1106,7 +1074,6 @@ impl Main {
         cx.notify();
     }
 
-    /// Puts files of the user's in the chosen game, all as one piece of work.
     pub(crate) fn add_files(
         &mut self,
         files: Vec<(Dropped, PathBuf)>,
@@ -1190,7 +1157,6 @@ impl Main {
         .detach();
     }
 
-    /// Writes the note once nothing was typed for a moment.
     fn note_edited(&mut self, cx: &mut Context<Self>) {
         let Some(game) = self.chosen.clone() else {
             return;
@@ -1319,7 +1285,6 @@ impl Main {
         .detach();
     }
 
-    /// Changes how the window is laid out, and keeps it so.
     pub(crate) fn keep_look(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut Look)) {
         change(&mut self.look);
         self.keep(cx);
@@ -1759,7 +1724,6 @@ impl Main {
         Self::pick(false, window, cx, prompt, picked);
     }
 
-    /// A folder when `is_folder`, else a file.
     pub(crate) fn pick(
         is_folder: bool,
         window: &mut Window,
@@ -1951,7 +1915,6 @@ impl Render for Main {
         let (width, height) = (f32::from(window.width), f32::from(window.height));
         let is_settings = self.open == Some(Section::Settings);
         let side = self.side_size(width);
-        // What the bars leave; one of those told of now and then takes its part of it.
         let bars = [
             self.is_editing && !is_settings,
             self.update.is_some(),

@@ -27,7 +27,6 @@ impl Main {
         self.look.collections.iter().find(|one| one.name == name)
     }
 
-    /// Makes a collection of the name typed, or gives it to the one that is renamed.
     pub(crate) fn keep_collection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let name = self.naming.read(cx).text(cx).trim().to_string();
         let old = self.renamed.clone();
@@ -120,7 +119,6 @@ impl Main {
         self.open_section(Some(Section::Collections), window, cx);
     }
 
-    /// The chips under the search.
     pub(crate) fn collections(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
         let chip = |id: String, name: String, is_on: bool| {
             let paint = if is_on { t.chosen } else { t.chip };
@@ -205,7 +203,6 @@ impl Main {
             .child(manage)
     }
 
-    /// The menu of the chip pointed at.
     pub(crate) fn group_menu(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         type Do = Box<dyn Fn(&mut Main, String, &mut Window, &mut Context<Main>)>;
         let is_sure = match self.menu {
@@ -262,7 +259,6 @@ impl Main {
         Some(deferred(place).with_priority(2).into_any_element())
     }
 
-    /// Every collection, and the games to put in the one chosen.
     pub(crate) fn manager(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
         let shown = self.managed.as_deref().and_then(|name| self.group(name));
         let shown = shown.or(self.look.collections.first());
@@ -339,7 +335,6 @@ impl Main {
             .child(list("All games", others, false, cx))
     }
 
-    /// Games to put in a collection, or to take out.
     fn pickable(
         &self,
         t: &Theme,

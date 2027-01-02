@@ -1,10 +1,10 @@
 # How Parasol works
 
-Parasol uses compatibility data from [RHI](https://github.com/RankFTW/RHI) by RankFTW. It reads the lists without running the Windows app. See [the Linux build measurements](https://github.com/TheForgotten69/Parasol/blob/main/docs/rhi-on-linux.md) for why.
+Parasol reads the compatibility lists from RankFTW’s [RHI](https://github.com/RankFTW/RHI) without running the Windows app. [The Linux build measurements](https://github.com/TheForgotten69/Parasol/blob/main/docs/rhi-on-linux.md) explain why.
 
 ## Where the files come from
 
-Parasol ships copies of lists for offline use. It reads current lists from GitHub and can fall back to the last good copy. The mods themselves are separate downloads.
+The lists come with Parasol so you can use them offline. Parasol gets current versions from GitHub and can fall back to the last good copy. It downloads the mods separately.
 
 | What you choose | Source |
 |---|---|
@@ -18,29 +18,38 @@ Parasol ships copies of lists for offline use. It reads current lists from GitHu
 | Shader packs | [RHI's shader list](https://github.com/RankFTW/RHI/blob/main/RenoDXCommander/Services/ShaderPackService.cs) and [crosire's effect packages](https://github.com/crosire/reshade-shaders/blob/list/EffectPackages.ini) |
 | Add-ons | [Windows installer list](https://github.com/crosire/reshade-shaders/blob/list/Addons.ini), RHI entries and [Parasol's Linux list](https://github.com/TheForgotten69/Parasol/blob/main/crates/core/assets/lists/native-addons.json) |
 
-For games that need them, Parasol downloads [d3d8to9](https://github.com/crosire/d3d8to9) by crosire, the [Vulkan runtime](https://vulkan.lunarg.com) from LunarG and Khronos, or compiler files from Mozilla's Firefox archives. [LeShade](https://github.com/Ishidawg/LeShade) by Ishidawg informed the DirectX 8 and Vulkan setup under Wine.
+Some games need extra files. Depending on the game, Parasol downloads [d3d8to9](https://github.com/crosire/d3d8to9) by crosire, the [Vulkan runtime](https://vulkan.lunarg.com) from LunarG and Khronos, or compiler files from Mozilla’s Firefox archives.
+
+The DirectX 8 and Vulkan setup under Wine draws on [LeShade](https://github.com/Ishidawg/LeShade) by Ishidawg.
 
 ## Game details and artwork
 
-Parasol reads local Steam files and public Steam information for game details. Time estimates come from [IGDB](https://www.igdb.com) through RHI. The information cards do not change Steam achievements or play history.
+The game cards use your local Steam files and public information from Steam. They don’t change your Steam achievements or play history. RHI provides time estimates from [IGDB](https://www.igdb.com).
 
-Emulator icons come from [Flathub](https://flathub.org). Game covers come from [RetroArch thumbnails](https://thumbnails.libretro.com/), [GameTDB](https://art.gametdb.com), [ps2-covers](https://github.com/xlenore/ps2-covers) and [Nlib](https://api.nlib.cc). [SteamGridDB](https://www.steamgriddb.com) uses your own key.
+[Flathub](https://flathub.org) supplies emulator icons. For game covers, Parasol uses [RetroArch thumbnails](https://thumbnails.libretro.com/), [GameTDB](https://art.gametdb.com), [ps2-covers](https://github.com/xlenore/ps2-covers) and [Nlib](https://api.nlib.cc). To use [SteamGridDB](https://www.steamgriddb.com), you’ll need your own key.
 
-The [Proton page](hdr-dlss-and-proton.md) uses the installed build's scripts, its developers' README for that release and Parasol's own fallback descriptions.
+For the [Proton page](hdr-dlss-and-proton.md), Parasol reads the scripts in your installed build and the developers’ README for that release. It also has its own descriptions to fall back on.
 
-## Checks and undo
+## What Parasol checks
 
-- Parasol checks downloaded programs, Windows libraries (DLLs) and add-ons against SHA-256 checksums from GitHub or its [checksum list](https://github.com/TheForgotten69/Parasol/blob/main/crates/core/assets/lists/checksums.json). Shader archives from a branch lack a published checksum. Choose local files from sources you trust.
-- A mod without a version can appear as `snapshot` followed by a checksum. A changed checksum distinguishes a new download.
-- Parasol rejects archive and manifest paths that escape the game folder. It records file changes and saves originals. A failed install is rolled back. Removal restores originals and keeps settings you edited. If a game update replaced an original, Parasol saves the newer file instead of restoring an obsolete copy.
-- Parasol never loads Windows add-ons as Linux add-ons. It never closes Steam without asking or while a Steam game runs. It refuses [launch options](launch-options.md) it cannot safely edit.
+Parasol checks downloaded programs, Windows libraries (DLLs) and add-ons against SHA-256 checksums from GitHub or its own [checksum list](https://github.com/TheForgotten69/Parasol/blob/main/crates/core/assets/lists/checksums.json). Shader archives downloaded from a branch have no published checksum. If you supply local files, use sources you trust.
+
+If a mod has no version number, you may see `snapshot` followed by a checksum. A different checksum tells you the download has changed.
+
+Parasol rejects paths in archives and manifests that lead outside the game folder. It won’t load Windows add-ons as Linux add-ons or edit [launch options](launch-options.md) it can’t change safely. It asks before closing Steam and won’t close it while a Steam game is running.
+
+## What happens to the original files
+
+Parasol records each file change and saves the originals so it can undo a failed install. When you remove a mod, it restores the originals and keeps settings you edited. If a game update has replaced an original file in the meantime, Parasol saves the newer file instead of putting the old one back.
 
 ## Contribute
 
-You can report bugs, help with translations, update lists or change code. See [how to contribute](https://github.com/TheForgotten69/Parasol/blob/main/CONTRIBUTING.md).
+To report bugs, help with translations, update lists or change code, see the [contribution guide](https://github.com/TheForgotten69/Parasol/blob/main/CONTRIBUTING.md).
 
-The interface uses [gpui-fast](https://crates.io/crates/gpui-fast) in `crates/app`. Game detection and installation logic live in `crates/core`. Parasol uses [GPL-3.0-or-later](https://github.com/TheForgotten69/Parasol/blob/main/LICENSE).
+If you’re looking through the source, the interface is in `crates/app` and uses [gpui-fast](https://crates.io/crates/gpui-fast). Game detection and installation are in `crates/core`. Parasol’s licence is [GPL-3.0-or-later](https://github.com/TheForgotten69/Parasol/blob/main/LICENSE).
 
-RHI and [TwoToneEddy's Linux port](https://github.com/TwoToneEddy/RHI) use GPL-3.0. RHI supplied the compatibility data, shader lists, anti-cheat detection, store icons, layouts, themes and wording. The port informed install records, Steam detection and launch options.
+## Credits
+
+RHI and [TwoToneEddy's Linux port](https://github.com/TwoToneEddy/RHI) both use GPL-3.0. The compatibility data, shader lists, anti-cheat detection, store icons, layouts, themes and wording came from RHI. The Linux port helped shape how Parasol records installations, detects Steam and handles launch options.
 
 RHI translation credits go to ds1s1s1, Claude, Chace2005, Guillaume0398, Ilithy, RankFTW, GS, Lagarto, evstouq, HuaHua-Technophile, Juij and DC1024. The pack and add-on lists credit their authors.

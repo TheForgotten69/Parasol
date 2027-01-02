@@ -24,7 +24,6 @@ fn from(from: From) -> &'static str {
 }
 
 impl Main {
-    /// Reads what the Proton of the chosen game is told, and what its makers say of it.
     pub(crate) fn read_proton(&mut self, game: &Arc<Game>, cx: &mut Context<Self>) {
         self.ask(game, cx, |parasol, game| {
             let told = parasol.proton(game);
@@ -75,7 +74,6 @@ impl Main {
             .when(is_empty, |d| d.child(dim(t, l("Nothing matches."))))
     }
 
-    /// Opens it on the chosen game, or where to get it while it is not installed.
     pub(crate) fn open_tool(&mut self, tool: Tool, cx: &mut Context<Self>) {
         if !self.parasol.has_tool(tool) {
             return cx.open_url(&tool.page());
@@ -147,7 +145,6 @@ impl Main {
             .children(page)
     }
 
-    /// One variable: what it does, what it may be, what it is, and where that is set.
     fn variable(&self, t: &Theme, one: &Setting, cx: &mut Context<Self>) -> Div {
         let idle = self.busy.is_none();
         let name = one.said.name.clone();

@@ -13,7 +13,7 @@ use std::path::Path;
 
 pub const INI: &str = "OptiScaler.ini";
 
-/// A setting, its choices, and what each writes. `auto` is OptiScaler's own default.
+/// `auto` is OptiScaler's own default.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Setting {
     pub name: &'static str,
@@ -167,7 +167,6 @@ pub fn is_in_its_folder(file: &str) -> bool {
 /// The first release of RHI's own repository that is of DLSS Enabler.
 const ENABLER_TAG: &str = "DLSS-Enabler-";
 
-/// The files a preset needs beside OptiScaler's own.
 pub fn fetch_for(from: Downloads, preset: &Preset, dlss: &Dlss) -> Result<Vec<Payload>> {
     let mut out = Vec::new();
     let mut put = |name: &str, contents: Vec<u8>| -> Result<()> {
@@ -210,7 +209,6 @@ pub fn fetch_for(from: Downloads, preset: &Preset, dlss: &Dlss) -> Result<Vec<Pa
     Ok(out)
 }
 
-/// Sets what a preset does, after taking back what the one before it did.
 pub fn write_preset(folder: &Path, before: Option<&Preset>, now: Option<&Preset>) -> Result<()> {
     let at = folder.join(INI);
     let mut text = files::read_text(&at)?;

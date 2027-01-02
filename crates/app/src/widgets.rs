@@ -106,7 +106,7 @@ impl Button {
         }
     }
 
-    /// An icon alone; `text` is told when pointed at.
+    /// `text` is told when pointed at.
     pub fn icon(
         id: impl Into<ElementId>,
         icon: &'static str,
@@ -123,19 +123,16 @@ impl Button {
         self
     }
 
-    /// An icon after the text.
     pub fn ending(mut self, icon: &'static str) -> Self {
         self.ending = Some(icon);
         self
     }
 
-    /// A number in a frame after the text.
     pub fn count(mut self, count: usize) -> Self {
         self.count = Some(count);
         self
     }
 
-    /// Told when pointed at.
     pub fn tip(mut self, tip: impl Into<SharedString>) -> Self {
         self.tip = Some(tip.into());
         self
@@ -146,7 +143,6 @@ impl Button {
         self
     }
 
-    /// The thing to do here.
     pub fn primary(self) -> Self {
         self.paint(Theme::now().action)
     }
@@ -162,13 +158,11 @@ impl Button {
         }
     }
 
-    /// Its height, and its letters'.
     pub fn sized(mut self, height: f32, text: Pixels) -> Self {
         self.size = (height, text);
         self
     }
 
-    /// As high as the bar above has them.
     pub fn in_bar(self) -> Self {
         self.sized(35., text::LABEL).light()
     }
@@ -178,7 +172,6 @@ impl Button {
         self
     }
 
-    /// As wide as there is room for.
     pub fn wide(mut self) -> Self {
         self.wide = true;
         self
@@ -283,7 +276,6 @@ pub fn icon(name: &'static str, ink: Hsla, size: f32) -> Svg {
         .text_color(ink)
 }
 
-/// Text that opens a page or a folder.
 pub fn link(
     id: impl Into<ElementId>,
     name: Option<&'static str>,
@@ -321,7 +313,6 @@ pub fn section(t: &Theme, text: &str) -> Div {
         .child(apart)
 }
 
-/// Cards of one width, `columns` in a row.
 pub fn grid(columns: usize) -> Div {
     div().grid().grid_cols(columns as u16).gap(px(10.))
 }
@@ -398,7 +389,6 @@ pub fn card(t: &Theme) -> Div {
         .border_color(t.line)
 }
 
-/// A card of the page, its title and what is beside it above what it holds.
 pub fn panel(t: &Theme, head: Div) -> Div {
     div()
         .flex()
@@ -454,7 +444,6 @@ pub fn thumb(t: &Theme, at: f32, most: f32, view: f32) -> Option<Div> {
     })
 }
 
-/// A box of choices over the window; its lines are `menu_item`s.
 pub fn menu(t: &Theme) -> Div {
     div()
         .flex()
@@ -469,7 +458,6 @@ pub fn menu(t: &Theme) -> Div {
         .occlude()
 }
 
-/// Between two groups of a menu's lines.
 pub fn menu_rule(t: &Theme) -> Div {
     div().flex_none().h(px(1.)).my(px(5.)).bg(t.line)
 }
@@ -528,7 +516,6 @@ pub fn menu_item(
         .on_click(run)
 }
 
-/// Text to read, under a title.
 pub fn dim(t: &Theme, text: impl Into<SharedString>) -> Div {
     div()
         .text_size(text::BODY)
@@ -536,8 +523,7 @@ pub fn dim(t: &Theme, text: impl Into<SharedString>) -> Div {
         .child(text.into())
 }
 
-/// The same, a size smaller.
-/// Opens a page in the browser. Its address may be from a list or a store, so nothing but a page.
+/// Its address may be from a list or a store, so nothing but a page.
 pub fn open_page(url: &str, cx: &mut gpui::App) {
     if ["https://", "http://"]
         .iter()
@@ -551,7 +537,6 @@ pub fn hint(t: &Theme, text: impl Into<SharedString>) -> Div {
     dim(t, text).text_size(text::SMALL)
 }
 
-/// What a tooltip is made with.
 pub fn tooltip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView {
     let text = text.into();
     move |_, cx| cx.new(|_| Tip(text.clone())).into()
@@ -567,7 +552,6 @@ pub fn callout(text: impl Into<SharedString>, ground: Hsla, ink: Hsla) -> Div {
         .child(text.into())
 }
 
-/// A line to copy, wrapped rather than cut.
 pub fn code(t: &Theme, text: impl Into<SharedString>, cx: &App) -> Div {
     div()
         .w_full()
@@ -582,7 +566,6 @@ pub fn code(t: &Theme, text: impl Into<SharedString>, cx: &App) -> Div {
         .child(text.into())
 }
 
-/// One of a few choices side by side.
 pub fn segment(
     id: impl Into<ElementId>,
     text: impl Into<SharedString>,
@@ -619,7 +602,6 @@ pub fn segment(
         .child(text)
 }
 
-/// One of the tabs over a page; the line under the chosen one lies on the strip's own.
 pub fn tab(id: &'static str, text: &'static str, chosen: bool, t: &Theme) -> Stateful<Div> {
     let (ink, focus) = (t.ink, t.focus);
     let element = div()
@@ -704,7 +686,6 @@ impl RenderOnce for Switch {
     }
 }
 
-/// A game's picture, or its name on a colour of its own.
 pub fn picture(t: &Theme, path: Option<&PathBuf>, name: &str, round: f32) -> Div {
     let frame = div()
         .relative()
@@ -735,7 +716,6 @@ pub fn picture(t: &Theme, path: Option<&PathBuf>, name: &str, round: f32) -> Div
     }
 }
 
-/// A game's cover, or an emulator's icon in the middle of one of its own colour.
 pub fn cover(t: &Theme, game: &Game, round: f32) -> Div {
     match (&game.art.cover, &game.art.icon) {
         (None, Some(icon)) => div()

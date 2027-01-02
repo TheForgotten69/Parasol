@@ -55,7 +55,6 @@ pub fn keep(data: &Path, id: &str, new: Vec<Session>) -> Result<Vec<Session>> {
     Ok(all)
 }
 
-/// What the sessions kept of each game come to, by its id.
 pub fn played(data: &Path) -> BTreeMap<String, Played> {
     const TWO_WEEKS: i64 = 14 * 24 * 60 * 60;
     let kept: Kept = files::read_json(&kept_at(data))

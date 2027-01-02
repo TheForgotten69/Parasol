@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 const MOST_BACKUPS: usize = 5;
 
-/// All of the user's own choices, in one file. The token is not among them.
+/// The token is not among them.
 #[derive(Serialize, Deserialize)]
 struct Backup {
     parasol: String,
@@ -47,7 +47,6 @@ fn runs(settings: &Settings) -> BTreeSet<String> {
     out
 }
 
-/// `ReShade.ini` with what the user wants in every game.
 fn with_reshade(text: &str, wanted: &ReShade, game: &Game, in_wine: bool) -> String {
     let mut out = text.to_string();
     let mut set = |section: &str, key: &str, value: Option<String>| {
@@ -148,7 +147,6 @@ impl Parasol {
         self.change(|settings| settings.folders = folders)
     }
 
-    /// The games taken out for good: their ids and names.
     pub fn removed(&self) -> Vec<(String, String)> {
         let known = self.known();
         let removed = known.settings.removed.iter();
@@ -174,7 +172,6 @@ impl Parasol {
         })
     }
 
-    /// Writes the user's ReShade settings in one game; nothing when they chose none.
     pub(crate) fn write_reshade(&self, game: &Game) -> Result<bool> {
         let wanted = self.options().reshade;
         if wanted == ReShade::default() {
@@ -191,7 +188,6 @@ impl Parasol {
         Ok(true)
     }
 
-    /// Writes them in every game that has ReShade, and says in how many.
     pub fn write_reshade_everywhere(&self, games: &[Arc<Game>]) -> Result<usize> {
         let mut number = 0;
         for game in games.iter().filter(|game| self.is_modded(game)) {
@@ -226,7 +222,6 @@ impl Parasol {
         Ok(number)
     }
 
-    /// Swaps a game's DLSS and Streamline files for the newest that fit, and says how many.
     pub fn newest_dlss(&self, game: &Game) -> Result<usize> {
         let found = self.status(game)?.dlss;
         let mut number = 0;
@@ -259,7 +254,6 @@ impl Parasol {
         }
     }
 
-    /// Adds a preset to each game that has ReShade, with the packs it needs.
     pub fn add_preset_everywhere(&self, games: &[Arc<Game>], path: &Path) -> Result<usize> {
         let mut number = 0;
         for game in games {
@@ -311,7 +305,6 @@ impl Parasol {
         serde_json::to_value(backup).map_err(|e| Error::format(e.to_string()))
     }
 
-    /// Writes all of the user's choices in one file in `folder`, and gives its path.
     pub fn back_up(&self, folder: &Path) -> Result<PathBuf> {
         let now = jiff::ZonedDateTime::now();
         let name = now.strftime("Parasol backup %Y-%m-%d %H%M%S.json");
@@ -373,7 +366,6 @@ impl Parasol {
         self.change(|settings| *settings = backup.settings)
     }
 
-    /// What was downloaded and can be again.
     pub fn clear_downloads(&self) -> Result<()> {
         for name in ["downloads", "answers", "pictures"] {
             let at = self.dirs.cache.join(name);
@@ -387,7 +379,7 @@ impl Parasol {
         Ok(())
     }
 
-    /// A game's setup in words, to ask for help with. It names no folder of the user's.
+    /// It names no folder of the user's.
     pub fn report(&self, game: &Game) -> Result<String> {
         let status = self.status(game)?;
         let system = std::fs::read_to_string("/etc/os-release").unwrap_or_default();
@@ -444,8 +436,7 @@ impl Parasol {
         Ok(out.join("\n").replace(&home, "~"))
     }
 
-    /// A game's own settings as they were at first: its name, kind, program, API, arguments,
-    /// HDR and profile. What is installed stays.
+    /// What is installed stays.
     pub fn reset(&self, game: &Game) -> Result<()> {
         self.choose(game, |choice| {
             *choice = crate::settings::Choice {
@@ -461,7 +452,6 @@ impl Parasol {
         })
     }
 
-    /// Puts a starter for a game on the desktop, and gives its path.
     pub fn make_shortcut(&self, game: &Game) -> Result<PathBuf> {
         let told = std::process::Command::new("xdg-user-dir")
             .arg("DESKTOP")

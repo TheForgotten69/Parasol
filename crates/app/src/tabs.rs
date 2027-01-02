@@ -23,7 +23,6 @@ use std::sync::Arc;
 /// The widest a page is, its sides included.
 const WIDEST: f32 = 1600.;
 const SIDES: f32 = 32.;
-/// Between the cards.
 const GAP: f32 = 12.;
 pub const LAYOUTS: [(Layout, &str, &str); 2] = [
     (
@@ -38,7 +37,6 @@ pub const LAYOUTS: [(Layout, &str, &str); 2] = [
     ),
 ];
 
-/// The width of the list of games, which leaves the page its room.
 pub fn list_width(chosen: Option<u16>, width: f32) -> f32 {
     const PAGE: f32 = 360.;
     const LEAST: f32 = 240.;
@@ -52,7 +50,6 @@ fn fade(ink: Hsla, angle: f32, from: (f32, f32), to: (f32, f32)) -> gpui::Backgr
     linear_gradient(angle, stop(from), stop(to))
 }
 
-/// The game's wide picture behind what is said of it, going over into the page.
 fn backdrop(t: &Theme, game: &Game) -> Div {
     let art = game.art.hero.as_ref().or(game.art.cover.as_ref());
     let over = || div().absolute().inset_0();
@@ -78,7 +75,6 @@ impl Main {
         self.look.layout == Layout::Tabs
     }
 
-    /// The tab shown: the one chosen last, or the first in a game that has not got it.
     pub(crate) fn tab_of(&self, game: &Game) -> Section {
         let mut tabs = Section::of(game).into_iter();
         let same = tabs.find(|one| one.is_tab() && *one == self.tab);
@@ -119,7 +115,6 @@ impl Main {
         cx.notify();
     }
 
-    /// Both layouts by their names; their icons go first where there is little room.
     pub(crate) fn layout_switch(&self, t: &Theme, is_roomy: bool, cx: &mut Context<Self>) -> Div {
         let bare = Paint {
             ground: gpui::transparent_black(),
@@ -157,7 +152,6 @@ impl Main {
             .children(choices)
     }
 
-    /// The chosen game in `page`, which is `width` wide.
     pub(crate) fn tabbed(
         &self,
         t: &Theme,
@@ -275,7 +269,6 @@ impl Main {
             .collect()
     }
 
-    /// The settings of something on the page, under it rather than over it.
     fn in_place(
         &self,
         t: &Theme,
@@ -319,7 +312,6 @@ impl Main {
             .child(stacks(parts, number, APART))
     }
 
-    /// A game in the list: its name on its wide picture, beside its cover.
     pub(crate) fn line(&self, t: &Theme, game: &Arc<Game>, cx: &mut Context<Self>) -> AnyElement {
         const HIGH: f32 = 38.;
         const ROUND: Pixels = corner::SMALL;

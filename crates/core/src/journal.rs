@@ -29,7 +29,6 @@ pub struct Change {
 }
 
 impl Change {
-    /// What happened between two versions; nothing when they are the same.
     pub fn between(name: &str, from: Option<&String>, to: Option<&String>) -> Option<Self> {
         let what = match (from, to) {
             (None, Some(_)) => What::Installed,

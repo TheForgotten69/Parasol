@@ -1,8 +1,8 @@
 # Your games
 
-Parasol can show the last scan while it looks for changes. Press **F5** to scan again. Clear filters before you add a missing game.
+If a game seems to be missing, clear your filters and press **F5** to scan again. Give the scan time to finish before adding the game yourself. Parasol may still be showing the results of the last scan.
 
-## Where to look
+## Where Parasol looks for games
 
 | Source | What Parasol looks for |
 |---|---|
@@ -14,7 +14,12 @@ Parasol can show the last scan while it looks for changes. Press **F5** to scan 
 | [RecompLauncher](https://github.com/elripalda/RecompLauncher) | Installed games in its library |
 | GOG installers and Minigalaxy | Game folders under `~/GOG Games` or the Minigalaxy install location. Parasol reads `goggame-*.info` on Windows installs or `gameinfo` and `start.sh` on Linux |
 
-Parasol looks for known emulator programs, Flatpaks and AppImages. It checks `~/Applications`, `~/Applications/publish`, `~/Applications/Vita3K`, `~/AppImages`, `~/.local/bin` and `~/Downloads` for AppImages. Parasol lists individual games for these four emulators.
+Parasol also looks for known emulators, including Flatpaks and AppImages. It checks these folders for AppImages.
+
+- `~/Applications`, `~/Applications/publish` and `~/Applications/Vita3K`
+- `~/AppImages`, `~/.local/bin` and `~/Downloads`
+
+For four emulators you can pick individual games in Parasol.
 
 | Emulator | Where the game list comes from |
 |---|---|
@@ -27,23 +32,25 @@ For Ryujinx, Cemu, Azahar, shadPS4, Vita3K, DuckStation, PPSSPP, Flycast, xemu a
 
 ## Add or correct a game
 
-- Choose **Add Game** (the plus button) above the list and select the executable.
-- For several games, open **Settings** → **Library & Folders** → **Add folder**, then use **Scan now**.
-- In **Game settings**, correct **Game name** if the mod match is wrong. Check **Game type**, **Graphics API** and **Launch executable**. Use **Automatic** to return to detection where offered. Use **Save** for text changes.
-- Use **Create Desktop Shortcut** for a game you start often.
-- To hide a game, choose **Remove from Parasol**. Bring it back under **Settings** → **Library & Folders** → **Removed games** → **Restore**.
+To add one game, click **Add Game** (the plus button above the list) and select the executable. If you have a folder of games, go to **Settings** → **Library & Folders** → **Add folder** and run **Scan now**.
+
+If Parasol suggests a mod for the wrong game, check **Game name** in **Game settings**. While you’re there, check **Game type**, **Graphics API** and **Launch executable**. Where available, **Automatic** switches back to detection. Click **Save** after editing text.
+
+For a game you play often, try **Create Desktop Shortcut**. To hide one from the list, use **Remove from Parasol**. You can bring it back under **Settings** → **Library & Folders** → **Removed games** → **Restore**.
 
 ## Organise the list
 
-Open **Game list options** to sort by recent play, name, play time or platform. Combine filters for favourites, games with mods and your collections. Search by game name or installed mod. Use **New collection…** in the game menu to make a group and **Manage collections…** to edit groups.
+You can search by the name of a game or a mod you’ve installed. In **Game list options**, sort by recent play, name, play time or platform. You can also combine filters for favourites, games with mods and your collections.
 
-Choose **Spotlight** in the top bar for covers, a banner and cards. Choose **Tabs** for a list with artwork and a tab for each section.
+To group games, open the game menu and click **New collection…**. You can change the groups later in **Manage collections…**.
+
+The top bar lets you switch layouts. **Spotlight** uses covers, a banner and cards. **Tabs** gives you a list with artwork and a separate tab for each section.
 
 <div class="towel"><a href="img/spotlight.webp"><picture><source media="(max-width: 700px)" srcset="img/phone-main.webp"><img src="img/spotlight.webp" alt="Parasol in the Spotlight layout" width="2080" height="1520"></picture></a></div>
 
-Where data is available, the game page shows achievements, screenshots, news, play history, time to beat and store details. You can also see your notes and the changes Parasol made. Use **Edit layout** to move, resize or hide cards.
+The game page keeps your notes and a record of what Parasol changed. Depending on the information available, you may also see achievements, screenshots, news, play history, time to beat and store details. With **Edit layout** you can move, resize or hide cards.
 
-For missing artwork, add a [SteamGridDB](https://www.steamgriddb.com) key in [account settings](settings-backups-and-files.md). You can also choose artwork from the game menu.
+If artwork is missing, choose your own from the game menu or add a [SteamGridDB](https://www.steamgriddb.com) key in [account settings](settings-backups-and-files.md).
 
 ## Keyboard shortcuts
 

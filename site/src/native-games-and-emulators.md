@@ -1,37 +1,40 @@
 # Native games and emulators
 
-Use [native Linux ReShade](https://github.com/TheForgotten69/reshade) for a 64-bit game that draws with Vulkan. It works as a Vulkan layer, software that applies effects between the game and the graphics driver. In an emulator, choose Vulkan for graphics.
+[Native Linux ReShade](https://github.com/TheForgotten69/reshade) works with 64-bit games that use Vulkan. It runs as a Vulkan layer, applying effects between the game and the graphics driver. If you play through an emulator, set its graphics backend to Vulkan.
 
 ## Enable it for one game
 
-1. Select the game or emulator and open **Components**.
-2. If the layer is missing, choose **Install**. Games can share this installation.
-3. Switch ReShade **On** for the game. Apply the [launch options](launch-options.md) if prompted.
-4. Choose [shaders, Linux add-ons and a preset](shaders-add-ons-and-presets.md).
-5. Choose **Launch**. After playing, check the log to see whether the layer loaded.
+Select the game or emulator and open **Components**. If the Vulkan layer isn’t installed yet, click **Install**. Several games can share the same installation.
+
+Switch ReShade **On** for this game and apply the [launch options](launch-options.md) if prompted. You can now pick [shaders, Linux add-ons and a preset](shaders-add-ons-and-presets.md).
+
+Click **Launch** to play. Afterwards, the log will tell you whether the layer loaded.
 
 <div class="towel"><a href="img/emulator.webp"><picture><source media="(max-width: 700px)" srcset="img/phone-emulator.webp"><img src="img/emulator.webp" alt="ReShade switch for the emulator." width="1490" height="250"></picture></a></div>
 
 ## Turn it off
 
-Choose **Off** for one game. **Remove for all games** removes the shared installation but keeps profiles.
+To stop using ReShade in just this game, switch it **Off**. **Remove for all games** uninstalls the shared layer and leaves the profiles in place.
 
 ## Windows games through Proton
 
-Choose **Native ReShade** for a 64-bit game that uses Vulkan directly or through DXVK or VKD3D-Proton. OpenGL games cannot use this layer.
+**Native ReShade** also works under Proton if the game is 64-bit and uses Vulkan, either directly or through DXVK or VKD3D-Proton. OpenGL games can’t use the layer.
 
-Choose **Windows ReShade** for Windows add-ons, including [RenoDX](https://github.com/clshortfuse/renodx). [Luma](https://github.com/Filoppi/Luma-Framework) supplies its own Windows copy. See [component conflicts](mods-for-windows-games.md).
+Windows add-ons such as [RenoDX](https://github.com/clshortfuse/renodx) need **Windows ReShade**. [Luma](https://github.com/Filoppi/Luma-Framework) comes with its own copy. See [component conflicts](mods-for-windows-games.md).
 
-Only one ReShade can load. Read the removal list before switching. Shader packs and presets carry over. Windows add-ons cannot run in the Linux layer.
+Only one version of ReShade can load at a time. Before switching, read the list of files Parasol will remove. Your shader packs and presets carry over, but Windows add-ons won’t run in the Linux layer.
 
 ## Profiles and emulators
 
-A profile holds the settings, shaders, add-ons and preset for a game. Check **Profile name** if you need to use a specific profile. See [file locations](settings-backups-and-files.md#file-locations).
+A game’s profile stores its settings, shaders, add-ons and preset. You can check which profile you’re using under **Profile name** and find it on disk in [file locations](settings-backups-and-files.md#file-locations).
 
-For RPCS3, PCSX2, Dolphin and Eden, set up the emulator first. Then select a [game under the emulator](your-games.md) and launch it from Parasol. The first launch or edit copies the emulator profile. You can now change that game independently.
+With RPCS3, PCSX2, Dolphin and Eden, the way you start a game matters. Set up the emulator first.
 
-If you open a game inside the emulator, it uses the emulator profile instead.
+- If you open a game inside the emulator, it uses the emulator’s profile.
+- For separate settings, select the [game under the emulator](your-games.md) and launch it from Parasol. The first time you launch or edit that game, Parasol copies the emulator’s profile. Changes you make to the copy affect only that game.
 
 ## If you already installed the layer
 
-**In use** can mean Parasol found your own installation. Parasol asks before replacing it and restores it when you remove its copy. If files from a Parasol installation are missing, use **Repair**.
+If you installed the layer yourself, Parasol may show **In use**. It asks before replacing your installation and puts it back when you remove Parasol’s copy.
+
+If files are missing from a layer Parasol installed, click **Repair**.

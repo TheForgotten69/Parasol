@@ -48,10 +48,8 @@ pub struct Choice {
     /// Components `Update All` leaves as they are in this game.
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     pub left_alone: BTreeSet<Component>,
-    /// What Tune put in the game, which it takes out again when asked.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub tuned: Vec<Component>,
-    /// Tune gave it HDR.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub tuned_hdr: bool,
     /// The user was told what mods may cost in a game with an anti-cheat.
@@ -68,15 +66,12 @@ pub struct Choice {
     /// What the game is started with; none leaves the launch options as they are.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub arguments: Option<String>,
-    /// The user's own pictures, over its store's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cover: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub banner: Option<PathBuf>,
-    /// The user's own words about it.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub note: String,
-    /// Left out of the list of games.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub is_hidden: bool,
 }
@@ -191,7 +186,6 @@ pub struct ReShade {
     pub overlay: Option<Key>,
     pub screenshot: Option<Key>,
     pub folder: Option<PathBuf>,
-    /// A folder in that one for each game.
     pub folder_per_game: bool,
     /// Effects in tabs rather than in a tree.
     pub tabs: Option<bool>,
@@ -199,7 +193,6 @@ pub struct ReShade {
     pub peak: Option<u32>,
 }
 
-/// What a click on Tune does.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Tune {
@@ -274,18 +267,15 @@ pub struct Window {
     pub is_maximised: bool,
 }
 
-/// What the list of games goes by.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Order {
     #[default]
     Played,
     Name,
     Longest,
-    /// By where they are from.
     Platform,
 }
 
-/// One of the user's own groups of games.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Collection {
     pub name: String,

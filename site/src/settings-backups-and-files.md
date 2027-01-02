@@ -1,42 +1,56 @@
 # Settings, backups and files
 
-Press **Ctrl+,** to open **Settings**. Search for a setting or choose a section.
+**Ctrl+,** opens **Settings**, where you can search or browse by section.
 
-- **General** includes **Language** and [updates](install-and-update.md). There are eleven languages including English.
-- In **Appearance & Theme**, choose **System** to follow desktop colours or pick one of nine themes from [RHI](https://github.com/RankFTW/RHI). Parasol follows dark colours and accent changes on Plasma and GNOME. It uses your desktop font and file dialogs and remembers the window.
-- Under **ReShade**, set **Overlay key**, **Screenshot key**, **Screenshot folder** and **Peak brightness (RenoDX)** in nits. Use **Folder per game** for separate screenshot folders. Review all values before choosing **Write these to all games**.
-- Under **OptiScaler**, set **Overlay key** and choose **Write key to all OptiScaler games**.
+In **General**, you’ll find [update options](install-and-update.md) and **Language**. There are eleven languages to choose from, including English.
+
+To match your desktop colours, select **System** in **Appearance & Theme**. On Plasma and GNOME, Parasol follows changes to dark colours and accents. You can also pick one of nine themes from [RHI](https://github.com/RankFTW/RHI). Parasol uses your desktop font and file dialogs and remembers the window.
+
+## Overlay keys and screenshots
+
+Under **ReShade**, you can change **Overlay key** and **Screenshot key**. Pick a **Screenshot folder** and turn on **Folder per game** if you want to keep each game’s pictures separate. **Peak brightness (RenoDX)** is in nits.
+
+Before using **Write these to all games**, check every value here, even if you only changed one key.
+
+OptiScaler has its own **Overlay key** under **OptiScaler**. To apply it everywhere you use OptiScaler, click **Write key to all OptiScaler games**.
 
 <div class="towel red wide"><a href="img/settings-reshade.webp"><img src="img/settings-reshade.webp" alt="ReShade settings with the overlay key, screenshot folder and peak brightness." width="1600" height="975"></a></div>
 
 ## Accounts
 
-Open **Accounts & Data**. Both credentials are optional.
+You can use Parasol without either of the credentials in **Accounts & Data**.
 
-- Under **GitHub token**, choose **Create a token**. The app asks for no extra permissions. Paste the token and choose **Save**. This raises the GitHub request limit from 60 to 5,000 per hour.
-- For artwork, choose **Get a key** and copy your [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api). Paste it and choose **Save**.
+A GitHub token raises the request limit from 60 to 5,000 per hour. Click **Create a token** under **GitHub token**. Parasol asks for no extra permissions. Paste the token back into Parasol and click **Save**.
 
-Choose **Remove** to clear a stored credential. Each has a separate file readable only by your user. Neither goes into the settings backup.
+For artwork, click **Get a key** and copy your [SteamGridDB API key](https://www.steamgriddb.com/profile/preferences/api). Paste it into Parasol and click **Save**.
+
+Parasol stores each credential in a separate file that only your user can read. Neither file goes into a settings backup. Click **Remove** to clear a credential.
 
 ## Back up and restore
 
-Open **Backup, Data & Tools**. Choose **Backup folder** → **Choose folder...**. Use **Back up now** for a copy before making changes.
+A backup includes your settings, play sessions and change history. Keep separate copies of your games, mods and presets.
 
-Turn on **Automatic backups** to save changed settings and history at most once a day. Parasol keeps the newest five matching backups in that folder. Keep any permanent copy elsewhere.
+In **Backup, Data & Tools**, set **Backup folder** → **Choose folder...**. If you’re about to change something, click **Back up now** first.
 
-Choose **Restore from a backup...** and select the JSON file. If the backup adds programs or launch settings, Parasol asks whether you want to restore it. The question lists what would change, including executable paths, arguments and local archives. Choose **Dismiss** if you do not trust the source of the backup.
+With **Automatic backups** on, Parasol saves changed settings and history at most once a day. It keeps the five newest matching backups in that folder, so put any copy you want to keep permanently somewhere else.
 
-Before restoring, Parasol saves your current setup in its data folder. The backup covers settings, play sessions and change history. Keep separate copies of games, mods and presets.
+To go back to an earlier setup, click **Restore from a backup...** and open the JSON file. If it adds programs or launch settings, Parasol asks for confirmation. Check the listed changes, including executable paths, arguments and local archives. If you don’t trust the source, click **Dismiss**.
+
+Parasol saves your current setup in its data folder before restoring the backup.
 
 ## Launch without mods
 
-Close the modded Windows game. Open its menu and choose **Launch in safe mode (no mods)**. Parasol temporarily moves aside the mod files it tracks and puts original files in their place where available. Leave Parasol open until the game exits and the mods return. For the native layer, switch ReShade **Off** instead.
+For native ReShade, switch it **Off**.
 
-For a running game, use **Suspend game** and **Resume game** in the game menu.
+For a modded Windows game, quit the game first. Then open its menu in Parasol and choose **Launch in safe mode (no mods)**. Parasol moves the mod files it tracks out of the way and puts back the originals where it has them.
+
+Leave Parasol open until you’ve quit the game and the mods are back in place.
+
+If you just want to pause a running game, its menu has **Suspend game** and **Resume game**.
 
 ## File locations
 
-Open **Parasol data**, **Settings** or **Downloads** under **Backup, Data & Tools**. These are the default locations. Your XDG directories can differ.
+You can open **Parasol data**, **Settings** and **Downloads** directly from **Backup, Data & Tools**. The paths below are the defaults. Yours may differ if you use other XDG directories.
 
 | Location | Contents |
 |---|---|
@@ -50,6 +64,10 @@ Open **Parasol data**, **Settings** or **Downloads** under **Backup, Data & Tool
 | `~/.local/share/vulkan/implicit_layer.d/ReShade64.json` | Vulkan layer description |
 | `~/.local/share/reshade/` | `configurations/<profile>/` and `logs/<profile>/` |
 
-For sandboxed games, look for native profiles under `reshade/` in the launcher's data directory. Steam Flatpak uses `~/.var/app/com.valvesoftware.Steam/.local/share/`, other Flatpaks use `~/.var/app/<id>/data/`, and Steam Snap uses `~/snap/steam/common/.local/share/`.
+For sandboxed games, look for native profiles in `reshade/` inside the launcher’s data directory.
+
+- Steam Flatpak uses `~/.var/app/com.valvesoftware.Steam/.local/share/`.
+- Other Flatpaks use `~/.var/app/<id>/data/`.
+- Steam Snap uses `~/snap/steam/common/.local/share/`.
 
 Keep installation records until you have [removed the mods](install-and-update.md#remove-parasol).

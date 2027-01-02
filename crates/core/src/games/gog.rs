@@ -34,7 +34,6 @@ pub fn program(root: &Path) -> Option<PathBuf> {
     main_program(root, &told(root))
 }
 
-/// The game in a folder; none where GOG installed none.
 pub fn read(root: &Path) -> Option<Found> {
     let found = |id: &str, name: &str| Found {
         id: format!("gog:{id}"),

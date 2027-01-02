@@ -11,7 +11,6 @@ pub const KEY_PAGE: &str = "https://www.steamgriddb.com/profile/preferences/api"
 const API: &str = "https://www.steamgriddb.com/api/v2";
 const FRESH: Duration = Duration::from_secs(24 * 60 * 60);
 
-/// The shapes Parasol shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
     Cover,
@@ -105,7 +104,6 @@ fn find_with(
     }
 }
 
-/// Whether SteamGridDB takes the key.
 pub fn check(key: &str) -> Result<()> {
     web::text_with(&format!("{API}/search/autocomplete/portal"), key)
         .map(|_| ())

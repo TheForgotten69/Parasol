@@ -97,7 +97,6 @@ pub fn measure(chosen: Option<usize>, covers: Covers, width: f32) -> (usize, f32
     (columns, columns as f32 * slot + pads)
 }
 
-/// The columns of a list whose edge is dragged to `width`.
 pub fn columns_at(width: f32, covers: Covers) -> usize {
     let slot = cover_width(covers) + GAP;
     ((width - PAD.0 - PAD.1) / slot).round().max(1.) as usize
@@ -126,7 +125,6 @@ fn when(last: Option<SystemTime>, now: &ZonedDateTime) -> &'static str {
     }
 }
 
-/// The games by when they were last played, a title before each group.
 fn by_play(mut games: Vec<Arc<Game>>, now: &ZonedDateTime) -> Vec<(&'static str, Vec<Arc<Game>>)> {
     games.sort_by_key(|game| std::cmp::Reverse(game.played.last));
     let mut groups: Vec<(&'static str, Vec<Arc<Game>>)> = Vec::new();
@@ -168,7 +166,6 @@ fn answers(name: &str, text: &str) -> u8 {
 /// By the id of the emulator they run in.
 type Inside = BTreeMap<String, Vec<Arc<Game>>>;
 
-/// Takes the games that run in an emulator of the list out of it.
 fn apart(games: Vec<Arc<Game>>) -> (Vec<Arc<Game>>, Inside) {
     let ids: BTreeSet<String> = games.iter().map(|game| game.id.clone()).collect();
     let mut inside = Inside::new();
@@ -252,7 +249,6 @@ fn rows(mut games: Vec<Arc<Game>>, order: Order, search: &str, columns: usize) -
     }
 }
 
-/// Which way an arrow key goes in the list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Way {
     Up,
@@ -275,7 +271,6 @@ fn step(rows: &[usize], (row, nth): (usize, usize), way: Way) -> (usize, usize) 
 }
 
 impl Main {
-    /// The rows of the list as they are shown, `columns` covers in each.
     fn rows(&self, columns: usize, cx: &Context<Self>) -> Vec<Row> {
         let search = self.search.read(cx).text(cx).trim().to_lowercase();
         let unfolded = &self.look.unfolded;
@@ -297,7 +292,6 @@ impl Main {
         games.flatten().collect()
     }
 
-    /// How many games run in an emulator; none for any other game.
     pub(crate) fn number_inside(&self, game: &Game) -> usize {
         let games = self.games.iter();
         let inside = games.filter(|one| one.emulator() == Some(&game.id));
@@ -306,7 +300,6 @@ impl Main {
             .count()
     }
 
-    /// Shows the games of an emulator under it, or puts them away.
     pub(crate) fn fold(&mut self, id: &str, cx: &mut Context<Self>) {
         self.is_folding.set(true);
         let id = id.to_string();
@@ -430,7 +423,7 @@ impl Main {
         self.games.iter().filter(wanted).cloned().collect()
     }
 
-    /// Whether a mod of that name is in it. Two letters name none.
+    /// Two letters name none.
     fn has_named(&self, game: &Game, text: &str) -> bool {
         let names = self.named.get(&game.id);
         text.len() > 2 && names.is_some_and(|names| names.contains(text))
@@ -457,7 +450,6 @@ impl Main {
         self.outdated.iter().any(|one| one.game == game.id)
     }
 
-    /// `columns` covers side by side, `width` wide.
     pub(crate) fn side(
         &self,
         t: &Theme,
@@ -735,7 +727,6 @@ impl Main {
         self.with_menu(t, Menu::Filter, false, button, lines, cx)
     }
 
-    /// Shows the filters in the list itself, or puts them away.
     fn filter_switch(&self, cx: &mut Context<Self>) -> Button {
         // Those of `MODS` are beside it, and tell for themselves that they are on.
         let inside = self.fits.iter().filter(|one| !matches!(one, Fits::Mod(_)));
@@ -760,7 +751,6 @@ impl Main {
             .chosen(self.fits.contains(&fits))
     }
 
-    /// More than one may be chosen.
     fn turn_fits(
         fits: Fits,
         cx: &mut Context<Self>,
@@ -906,7 +896,6 @@ impl Main {
         }
     }
 
-    /// What a game in the list does when it is pointed at, chosen or started.
     pub(crate) fn answering(
         &self,
         element: Stateful<Div>,

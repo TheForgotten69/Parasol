@@ -43,7 +43,6 @@ pub enum Launcher {
     Lutris,
     Other {
         by: others::Other,
-        /// The command that has it start the game.
         start: Vec<String>,
     },
     /// Started by Parasol: the program and its arguments.
@@ -131,7 +130,6 @@ pub struct Found {
     /// Wine's folder for the game, as its launcher names it.
     pub prefix: Option<PathBuf>,
     pub played: Played,
-    /// Of a game an emulator runs.
     pub rom: Option<roms::Rom>,
 }
 
@@ -190,7 +188,6 @@ impl Game {
         self.executable.as_deref()?.parent()
     }
 
-    /// The id of the emulator it runs in.
     pub fn emulator(&self) -> Option<&str> {
         self.rom.as_ref().map(|rom| rom.emulator.as_str())
     }
@@ -224,7 +221,6 @@ impl Game {
         }
     }
 
-    /// Who starts it, as the user calls it.
     pub fn launcher_name(&self) -> &'static str {
         match self.launcher {
             Launcher::Steam { .. } => "Steam",

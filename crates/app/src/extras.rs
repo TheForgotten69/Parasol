@@ -60,7 +60,6 @@ fn name_of(scale: Scale) -> String {
 }
 
 impl Main {
-    /// `work` that changes the chosen game's settings, told in few words.
     fn set(
         &mut self,
         window: &mut Window,
@@ -77,7 +76,6 @@ impl Main {
         );
     }
 
-    /// What RHI keeps apart from what most games are given.
     pub(crate) fn extras(
         &self,
         t: &Theme,
@@ -99,7 +97,6 @@ impl Main {
             .child(self.own_dlls(t, game, status, cx))
     }
 
-    /// All there is to set of OptiScaler: its version, and once it is there the rest.
     pub(crate) fn optiscaler(
         &self,
         t: &Theme,
@@ -120,7 +117,6 @@ impl Main {
         out
     }
 
-    /// The versions of a component to choose from.
     pub(crate) fn versions(
         &self,
         t: &Theme,
@@ -190,7 +186,6 @@ impl Main {
         });
     }
 
-    /// The settings RHI made ready for OptiScaler.
     fn ready(&self, t: &Theme, status: &Status, cx: &mut Context<Self>) -> Option<Div> {
         let can_choose = status.ready.first()?.can_choose;
         let idle = self.busy.is_none();
@@ -388,7 +383,6 @@ impl Main {
             ))
     }
 
-    /// One of the settings above, with the game's own first.
     fn render_line<T: Clone + PartialEq + Send + 'static>(
         &self,
         t: &Theme,
@@ -417,7 +411,6 @@ impl Main {
         titled(l(name), l(about), t).child(wrapping().children(buttons))
     }
 
-    /// The versions of the native ReShade to choose from.
     pub(crate) fn native_versions(
         &self,
         t: &Theme,
@@ -449,7 +442,10 @@ impl Main {
                 "Choosing a version replaces the current one with the Parasol version. Parasol \
                  saves the original and restores it when you remove the replacement.",
             ),
-            false => l("Applies to all games from this launcher. Newest uses the latest release."),
+            false => l(
+                "Regular launchers share a version for all games. Flatpak launchers and the Steam \
+                 Snap each use their own. Newest = latest release.",
+            ),
         };
         let buttons: Vec<_> = buttons.collect();
         div()
@@ -478,7 +474,6 @@ impl Main {
         );
     }
 
-    /// Opens the pictures others made of a game.
     pub(crate) fn browse(
         &mut self,
         game: Arc<Game>,

@@ -14,7 +14,6 @@ use yaml_rust2::{Yaml, YamlLoader};
 
 const FLATPAK: &str = "net.lutris.Lutris";
 
-/// Lutris' own folders, as its sandbox has them.
 #[derive(Clone, Debug)]
 pub struct Place {
     data: PathBuf,
@@ -146,7 +145,6 @@ impl Kept {
     }
 }
 
-/// What Lutris starts a game with, as a line of launch options.
 pub fn launch_options(place: &Place, app: &str) -> Result<String> {
     Ok(Kept::read(place, app)?.line())
 }
@@ -155,7 +153,6 @@ pub fn running() -> bool {
     process::script("lutris")
 }
 
-/// The address that has Lutris start a game.
 pub fn address(app: &str) -> String {
     match app.split_once('#') {
         Some((_, id)) => format!("lutris:rungameid/{id}"),

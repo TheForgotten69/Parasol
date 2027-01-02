@@ -1,8 +1,10 @@
 # Parasol
 
-Parasol is a Linux desktop app for changing how games look. It installs [ReShade](https://reshade.me), shaders for visual effects and add-ons for extra features. It also installs [RenoDX](https://github.com/clshortfuse/renodx), [Luma](https://github.com/Filoppi/Luma-Framework) and [OptiScaler](https://github.com/optiscaler/OptiScaler). Use it with Windows games on Proton, native Linux games and emulators.
+Parasol is a free Linux desktop app that installs [ReShade](https://reshade.me), shaders and add-ons for your games. You can use it with Windows games on Proton, native Linux games and emulators.
 
-Parasol does on Linux what [RHI](https://github.com/RankFTW/RHI) does on Windows. Both use the same game and shader lists.
+For Windows games, Parasol can also install [RenoDX](https://github.com/clshortfuse/renodx) or [Luma](https://github.com/Filoppi/Luma-Framework) for HDR and [OptiScaler](https://github.com/optiscaler/OptiScaler) for upscaling or frame generation.
+
+If you’ve used [RHI](https://github.com/RankFTW/RHI) on Windows, Parasol does the same job on Linux. They share the same game and shader lists.
 
 [Install](#install) · [Build from source](#build-from-source) · [First steps](https://theforgotten69.github.io/Parasol/first-steps.html) · [Guide](https://theforgotten69.github.io/Parasol/) · [Contribute](#contribute)
 
@@ -17,22 +19,22 @@ Parasol does on Linux what [RHI](https://github.com/RankFTW/RHI) does on Windows
 </p>
 
 > [!WARNING]
-> Changing game files can get you banned from online games. Parasol warns you if it finds Easy Anti-Cheat or BattlEye, or if Steam lists the game as using Valve Anti-Cheat.
+> Changing game files can get you banned from online games, even if you see no warning. Parasol warns you when it finds Easy Anti-Cheat or BattlEye, or when Steam lists Valve Anti-Cheat for the game.
 
 ## Install
 
-You need 64-bit x86 Linux, glibc 2.39 or later and a Vulkan driver.
+Parasol needs 64-bit x86 Linux with glibc 2.39 or later and a Vulkan driver.
 
-Download the AppImage from [Releases](https://github.com/TheForgotten69/Parasol/releases). If there is no release yet, [build from source](#build-from-source).
+Get the AppImage from [Releases](https://github.com/TheForgotten69/Parasol/releases). If there’s no release yet, [build from source](#build-from-source).
 
-Open a terminal in a folder with only one Parasol AppImage. Run these commands.
+Open a terminal in the folder where you saved the AppImage. Make sure there’s only one Parasol AppImage in that folder before you run these commands.
 
 ```sh
 chmod +x Parasol-*.AppImage
 ./Parasol-*.AppImage
 ```
 
-Select **Update** to update the AppImage. See [Install and update](https://theforgotten69.github.io/Parasol/install-and-update.html).
+To get a newer AppImage, select **Update** in Parasol. The [install and update guide](https://theforgotten69.github.io/Parasol/install-and-update.html) has more details.
 
 ## Where Parasol finds your games
 
@@ -42,32 +44,32 @@ Select **Update** to update the AppImage. See [Install and update](https://thefo
 | Heroic | Epic, GOG and Amazon |
 | Other launchers | Lutris, Bottles (65.0 or later), Faugus and [RecompLauncher](https://github.com/elripalda/RecompLauncher) |
 | Other GOG installs | GOG installers and Minigalaxy |
-| Emulators | RPCS3, PCSX2, Dolphin, Ryujinx, Eden, Cemu, Azahar, shadPS4, Vita3K, DuckStation, PPSSPP, Flycast, xemu and RetroArch |
+| Individual games | RPCS3, PCSX2, Dolphin and Eden |
+| Emulator only | Ryujinx, Cemu, Azahar, shadPS4, Vita3K, DuckStation, PPSSPP, Flycast, xemu and RetroArch |
 
-You can also add games by hand or correct what Parasol found. See [Your games](https://theforgotten69.github.io/Parasol/your-games.html).
+If a game is missing or Parasol got it wrong, you can [add it or correct the details](https://theforgotten69.github.io/Parasol/your-games.html).
 
 ## What you can do
 
-**Choose mods for a game**
+For [Windows games](https://theforgotten69.github.io/Parasol/mods-for-windows-games.html), you can install ReShade with RenoDX or, where available, install Luma with its own ReShade in one click. You can also limit the frame rate or update the game’s DLSS files.
 
-- [Windows games](https://theforgotten69.github.io/Parasol/mods-for-windows-games.html) — Install ReShade with RenoDX, or Luma with its own ReShade in one click, where available.
-- Use OptiScaler for upscaling or frame generation, limit the frame rate or update DLSS files.
-- [Native games and emulators](https://theforgotten69.github.io/Parasol/native-games-and-emulators.html) — Enable [Linux ReShade](https://github.com/TheForgotten69/reshade) for games that use Vulkan.
-- [Shaders, add-ons and presets](https://theforgotten69.github.io/Parasol/shaders-add-ons-and-presets.html) — Load saved effect settings from a preset and add the packs it needs.
+For [native Linux games and emulators](https://theforgotten69.github.io/Parasol/native-games-and-emulators.html) that use Vulkan, enable [Linux ReShade](https://github.com/TheForgotten69/reshade).
 
-**Set up and launch games**
+Already have a [preset](https://theforgotten69.github.io/Parasol/shaders-add-ons-and-presets.html)? Load it to use the saved effect settings and add the shader packs it needs.
 
-- [HDR, DLSS and Proton](https://theforgotten69.github.io/Parasol/hdr-dlss-and-proton.html) — Enable HDR, choose DLSS settings or change Proton variables for each game.
-- [Launch options](https://theforgotten69.github.io/Parasol/launch-options.html) — Keep your existing options. Close the launcher so Parasol can write the changes, or copy the line yourself.
-- [Troubleshooting](https://theforgotten69.github.io/Parasol/troubleshooting.html) — Start a Windows game without its mods. Parasol puts them back when you quit the game.
+**Launching a game**
 
-**Manage your setup**
+Each game can have its own [HDR, DLSS and Proton settings](https://theforgotten69.github.io/Parasol/hdr-dlss-and-proton.html). You can enable HDR, adjust DLSS or change Proton variables without losing your existing [launch options](https://theforgotten69.github.io/Parasol/launch-options.html). Close the launcher so Parasol can write the changes, or copy the line yourself.
 
-- Search by game name or installed mods. Group games into collections.
-- Update mods together or turn on automatic updates.
-- [Settings, backups and files](https://theforgotten69.github.io/Parasol/settings-backups-and-files.html) — Back up settings and history when they change, up to once a day.
+If a Windows game gives you trouble, try [running it without mods](https://theforgotten69.github.io/Parasol/troubleshooting.html). Parasol puts them back when you quit.
 
-[How Parasol works](https://theforgotten69.github.io/Parasol/how-parasol-works.html) — Parasol backs up files it replaces and puts them back when you remove a mod. It undoes failed installs and keeps settings you edited.
+**Looking after your library**
+
+You can search by game name or installed mod and group games into collections. To keep mods up to date, update them together or turn on automatic updates.
+
+Parasol can [back up your settings and history](https://theforgotten69.github.io/Parasol/settings-backups-and-files.html) when they change, up to once a day.
+
+Parasol also backs up the files it replaces. When you remove a mod, you get the original files back. Parasol undoes failed installs and keeps settings you’ve edited. See [How Parasol works](https://theforgotten69.github.io/Parasol/how-parasol-works.html).
 
 <table>
   <tr>
@@ -78,29 +80,54 @@ You can also add games by hand or correct what Parasol found. See [Your games](h
 
 ## Build from source
 
-With Rust 1.100 or later, run this from the repository root.
+You’ll need Rust 1.100 or later. From the repository root, run this command.
 
 ```sh
 cargo run --release -p parasol-app
 ```
 
-Run `just desktop` to add Parasol and its icon to your applications menu. Run `just` to list other tasks.
+To add Parasol and its icon to your applications menu, run `just desktop`. You can list the other tasks with `just`.
 
 ## Contribute
 
-See [how to contribute](CONTRIBUTING.md) to report bugs, translate Parasol, update lists or change code.
+The [contributor guide](CONTRIBUTING.md) covers bug reports, translations, list updates and code changes.
 
 ## Credits
 
-Other people make the mods, and the authors listed here deserve your support too.
+If you use these mods, please consider supporting the people who make them too.
 
-- [RHI](https://github.com/RankFTW/RHI) by RankFTW (GPL-3.0): the game compatibility data, read from its repository and bundled in `crates/core/assets`, its shader packs, the anti-cheat detection, the stores' icons, the window's layout and themes, and its words, with the translations by ds1s1s1, Claude, Chace2005, Guillaume0398, Ilithy, RankFTW, GS, Lagarto, evstouq, HuaHua-Technophile, Juij and DC1024.
-- [TwoToneEddy's Linux port of RHI](https://github.com/TwoToneEddy/RHI) (GPL-3.0): the Linux logic this is ported from, among it the installation records, Steam detection and launch options.
-- ReShade and its lists of effects and add-ons by crosire, RenoDX by clshortfuse and its mod authors, Luma by Filoppi and its contributors, OptiScaler by its contributors, RE Framework by praydog, and the shaders and add-ons by the authors named beside each. Parasol downloads them from their own projects and ships none of them.
-- [LeShade](https://github.com/Ishidawg/LeShade) by Ishidawg: how ReShade is set up for DirectX 8 and Vulkan games under Wine.
-- [d3d8to9](https://github.com/crosire/d3d8to9) by crosire and the [Vulkan runtime](https://vulkan.lunarg.com) by LunarG and Khronos, downloaded when a game needs them.
-- [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) by ThirteenAG, [DXVK with HDR](https://github.com/EndlesslyFlowering/dxvk) by Lilium (EndlesslyFlowering), and DLSS Enabler by artur-graniszewski, downloaded when you choose them.
-- Times to beat are from [IGDB](https://www.igdb.com), as RHI gathers them.
+**What came from RHI**
+
+RankFTW’s [RHI](https://github.com/RankFTW/RHI) (GPL-3.0) is the source of Parasol’s game compatibility data. Parasol reads it from the RHI repository and bundles it in `crates/core/assets`. The shader packs, anti-cheat detection, store icons, window layout, themes and wording also come from RHI.
+
+Thanks to ds1s1s1, Claude, Chace2005, Guillaume0398, Ilithy, RankFTW, GS, Lagarto, evstouq, HuaHua-Technophile, Juij and DC1024 for the RHI translations Parasol uses.
+
+RHI collects the times to beat each game from [IGDB](https://www.igdb.com).
+
+Parasol took its Linux logic from [TwoToneEddy's Linux port of RHI](https://github.com/TwoToneEddy/RHI) (GPL-3.0). That includes how Parasol records installations, finds Steam and handles launch options.
+
+**Mods and tools**
+
+Parasol downloads the mods, shaders and add-ons below directly from their projects. None come bundled with the app.
+
+| Project | Authors |
+| --- | --- |
+| ReShade and its lists of effects and add-ons | crosire |
+| RenoDX | clshortfuse and the RenoDX mod authors |
+| Luma | Filoppi and the Luma contributors |
+| OptiScaler | The OptiScaler contributors |
+| RE Framework | praydog |
+| Shaders and add-ons | The authors listed beside each one |
+
+Ishidawg’s [LeShade](https://github.com/Ishidawg/LeShade) shows how to set up ReShade for DirectX 8 and Vulkan games under Wine.
+
+If a game needs [d3d8to9](https://github.com/crosire/d3d8to9) by crosire or the [Vulkan runtime](https://vulkan.lunarg.com) by LunarG and Khronos, Parasol downloads it.
+
+Parasol downloads the following only when you choose them.
+
+- [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) by ThirteenAG
+- [DXVK with HDR](https://github.com/EndlesslyFlowering/dxvk) by Lilium (EndlesslyFlowering)
+- DLSS Enabler by artur-graniszewski
 
 ## License
 

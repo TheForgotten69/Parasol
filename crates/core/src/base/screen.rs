@@ -55,7 +55,6 @@ pub fn all() -> Vec<Screen> {
         .unwrap_or_default()
 }
 
-/// What brings a screen from `now` to `then`.
 fn changes(now: &Screen, then: &Screen) -> Vec<String> {
     let mut out = Vec::new();
     if now.mode != then.mode {
@@ -72,7 +71,6 @@ fn changes(now: &Screen, then: &Screen) -> Vec<String> {
     out
 }
 
-/// Changes the screens at once, those that are not so yet.
 pub fn set(wanted: &[Screen]) -> Result<()> {
     let now = all();
     let changes: Vec<String> = wanted

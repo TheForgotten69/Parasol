@@ -6,7 +6,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-/// Every Steam installed, each once.
 pub fn roots(dirs: &Dirs) -> Vec<(PathBuf, Sandbox)> {
     let flatpak = Sandbox::Flatpak(STEAM_FLATPAK.into());
     let known = [
@@ -49,7 +48,6 @@ const TOOLS: [&str; 4] = ["Proton", "Steam Linux Runtime", "Steamworks", "SteamV
 
 pub struct Library {
     pub games: Vec<Found>,
-    /// The apps the user has set to run through a compatibility tool.
     pub to_proton: BTreeSet<String>,
 }
 
@@ -184,7 +182,6 @@ pub fn launch_options(root: &Path, app: &str) -> Result<String> {
         .to_string())
 }
 
-/// When each app was played, and for how long, by the account last signed in.
 fn played(root: &Path) -> BTreeMap<String, Played> {
     // Steam opened in 2003, and writes one day after 1970 for a date it does not know.
     const OLDEST: u64 = 1_063_000_000;
@@ -411,7 +408,6 @@ pub(crate) mod tests {
         assert_eq!(with_options(CONFIG, "20", "").unwrap(), CONFIG);
     }
 
-    /// A Steam that is closed once it was asked for this long.
     struct Made {
         open: std::cell::Cell<bool>,
         plays: bool,

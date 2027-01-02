@@ -15,7 +15,6 @@ const MOST_FILE: u64 = 512 << 20;
 const MOST_LARGE_FILE: u64 = 4 << 30;
 const AGENT: &str = concat!("Parasol/", env!("CARGO_PKG_VERSION"));
 const GITHUB: &str = "https://api.github.com/";
-/// What GitHub's API tells of its repositories starts so.
 pub const REPOSITORIES: &str = "https://api.github.com/repos/";
 
 pub struct Page {
@@ -128,7 +127,6 @@ pub fn text(url: &str) -> Result<String> {
         .ok_or_else(|| Error::Network(format!("{url}: no answer")))
 }
 
-/// A text of SteamGridDB's, the only one that is told the user's key to it.
 pub fn text_with(url: &str, key: &str) -> Result<String> {
     if !url.starts_with("https://www.steamgriddb.com/api/") {
         return Err(Error::refused("The key is for SteamGridDB only"));
@@ -145,7 +143,6 @@ pub fn text_with(url: &str, key: &str) -> Result<String> {
     body.read_to_string().map_err(|e| failed(url, e))
 }
 
-/// A text as it is written in an address.
 pub fn encoded(text: &str) -> String {
     let mut out = String::new();
     for byte in text.bytes() {
@@ -223,7 +220,6 @@ fn checked(name: &str, bytes: &[u8], sha256: &str) -> Result<()> {
     same(name, &files::sha256(bytes), sha256)
 }
 
-/// The same for a file on disk.
 pub fn checked_file(name: &str, path: &Path, sha256: &str) -> Result<()> {
     same(name, &files::sha256_of(path)?, sha256)
 }
@@ -245,7 +241,6 @@ fn picture_at(cache: &Path, url: &str) -> PathBuf {
         .join(format!("{}.{}", &name[..32], ending.unwrap_or("jpg")))
 }
 
-/// The first of these that is here.
 pub fn picture_kept(cache: &Path, urls: &[String]) -> Option<PathBuf> {
     let mut places = urls.iter().map(|url| picture_at(cache, url));
     places.find(|at| at.is_file())
@@ -284,7 +279,6 @@ fn is_picture(bytes: &[u8]) -> bool {
     bytes.starts_with(b"\x89PNG") || bytes.starts_with(b"\xff\xd8\xff")
 }
 
-/// A picture, kept once downloaded, as a file to show.
 pub fn picture(cache: &Path, url: &str) -> Result<PathBuf> {
     let to = picture_at(cache, url);
     if !to.is_file() {
@@ -293,7 +287,6 @@ pub fn picture(cache: &Path, url: &str) -> Result<PathBuf> {
     Ok(to)
 }
 
-/// The file at `url` with this checksum, kept in `cache` once downloaded.
 pub fn kept(cache: &Path, url: &str, sha256: &str) -> Result<Vec<u8>> {
     let name = url.rsplit('/').next().unwrap_or(url);
     let path: PathBuf = cache
@@ -330,7 +323,6 @@ pub struct Asset {
     pub digest: Option<String>,
 }
 
-/// The checksum in GitHub's `sha256:…`.
 pub fn sha256_in(digest: &str) -> Option<&str> {
     digest.strip_prefix("sha256:")
 }
@@ -351,7 +343,6 @@ pub fn answer(cache: &Path, url: &str, fresh: Duration) -> Result<String> {
     answer_with(cache, url, fresh, text_of)
 }
 
-/// The same, asked for in another way than by its address alone.
 pub fn answer_by(
     cache: &Path,
     url: &str,
@@ -386,12 +377,10 @@ const FRESH: Duration = Duration::from_secs(10 * 60);
 /// The end of an address that is read to its last page.
 const EVERY: &str = "/releases?per_page=100";
 
-/// GitHub's address of all releases there are of a repository.
 pub fn all_releases_of(repository: &str) -> String {
     format!("{REPOSITORIES}{repository}{EVERY}")
 }
 
-/// The text at `url`; of `all_releases_of`, what Parasol reads of every page, as one list.
 fn text_of(url: &str) -> Result<String> {
     match url.ends_with(EVERY) {
         true => every_page(url, text),
@@ -449,7 +438,6 @@ pub fn ask(cache: &Path, url: &str) -> Result<()> {
     renew(cache, url, FRESH, text_of)
 }
 
-/// The same, however lately it was asked.
 pub fn ask_again(cache: &Path, url: &str) -> Result<()> {
     renew(cache, url, Duration::ZERO, text_of)
 }
@@ -489,7 +477,6 @@ pub fn releases(cache: &Path, repository: &str) -> Result<Vec<Release>> {
     read_releases(repository, &api(cache, &releases_of(repository))?)
 }
 
-/// Those last heard of, without asking.
 pub fn kept_releases(cache: &Path, repository: &str) -> Vec<Release> {
     let kept = std::fs::read_to_string(answer_at(cache, &releases_of(repository)));
     kept.ok()
@@ -524,7 +511,6 @@ pub fn release_with(url: &str) -> Option<(String, &str)> {
     })
 }
 
-/// Where `releases` asks.
 pub fn releases_of(repository: &str) -> String {
     format!("{REPOSITORIES}{repository}/releases?per_page=10")
 }
@@ -540,7 +526,6 @@ fn read_releases(repository: &str, text: &str) -> Result<Vec<Release>> {
 pub(crate) mod tests {
     use super::*;
 
-    /// As if GitHub had said this just now.
     pub(crate) fn answered(cache: &Path, url: &str, answer: &str) {
         files::write(&answer_at(cache, url), answer.as_bytes()).unwrap();
     }
@@ -561,7 +546,6 @@ pub(crate) mod tests {
         assert_eq!(ask(FRESH, Ok("2")).unwrap(), "1");
         assert_eq!(ask(old, Ok("2")).unwrap(), "2");
         assert_eq!(ask(old, refused()).unwrap(), "2");
-        // The same, where it matters whether there was an answer.
         let failed = renew(dir.path(), "https://x", old, |_| {
             Err(Error::Network("refused".into()))
         });

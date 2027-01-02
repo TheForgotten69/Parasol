@@ -69,7 +69,6 @@ impl Main {
         ]
     }
 
-    /// What was detected, for the user to put right.
     fn setup_game(&self, t: &Theme, game: &Arc<Game>, cx: &mut Context<Self>) -> Div {
         let choice = self.parasol.choice(&game.id);
         let idle = self.busy.is_none();

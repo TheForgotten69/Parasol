@@ -21,7 +21,6 @@ pub fn is_addon(name: &str) -> bool {
     ENDINGS.iter().any(|end| name.ends_with(end))
 }
 
-/// What an add-on is built for, whatever it is called.
 pub fn platform(contents: &[u8]) -> Option<(Platform, Arch)> {
     match elf::is_x86_64(contents) {
         true => Some((Platform::Native, Arch::X64)),
@@ -48,7 +47,6 @@ fn check(name: &str, contents: &[u8], wanted: (Platform, Arch)) -> Result<()> {
     }
 }
 
-/// The add-on for a game, of a release that has one for each kind.
 fn asset(release: &web::Release, arch: Arch, has_effects: bool) -> Option<&web::Asset> {
     let (own, other) = match arch {
         Arch::X64 => (".addon64", "32"),

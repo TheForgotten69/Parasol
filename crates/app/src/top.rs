@@ -27,7 +27,7 @@ fn ago(minutes: u64) -> String {
 }
 
 impl Main {
-    /// `width` wide. What is told below too, or by its icon, gives way to the buttons.
+    /// What is told below too, or by its icon, gives way to the buttons.
     pub(crate) fn top(&self, t: &Theme, width: f32, cx: &mut Context<Self>) -> Div {
         const ROOMY: f32 = 1400.;
         const TIGHT: f32 = 1240.;
@@ -311,7 +311,6 @@ impl Main {
             )
     }
 
-    /// Drawn over a cover.
     pub(crate) fn update_mark(t: &Theme) -> Div {
         pill(t.update, l("Update"))
             .text_size(text::CAPTION)

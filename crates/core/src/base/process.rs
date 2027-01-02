@@ -41,7 +41,6 @@ fn is_script(command: &[u8], name: &str) -> bool {
         && script.is_some_and(|script| script == name.as_bytes())
 }
 
-/// Whether a program of this name was started with this in its arguments.
 pub fn named_with(name: &str, part: &str) -> bool {
     let is_one = |p: &PathBuf| {
         std::fs::read_to_string(p.join("comm")).is_ok_and(|comm| comm.trim_end() == name)
@@ -51,7 +50,6 @@ pub fn named_with(name: &str, part: &str) -> bool {
     processes().any(|p| is_one(&p))
 }
 
-/// Whether a Python module of this name runs.
 pub fn has_module(name: &str) -> bool {
     let wanted = format!("\0-m\0{name}\0");
     processes().any(|p| {
@@ -60,7 +58,6 @@ pub fn has_module(name: &str) -> bool {
     })
 }
 
-/// Whether what a program was started with has this in it.
 pub fn command_has(id: u32, part: &str) -> bool {
     std::fs::read(format!("/proc/{id}/cmdline"))
         .is_ok_and(|line| String::from_utf8_lossy(&line).contains(part))
@@ -93,7 +90,6 @@ fn is_program(argument: &str, executable: &Path) -> bool {
             && executable.to_lowercase().ends_with(&unix.to_lowercase()))
 }
 
-/// The programs that run it now.
 pub fn of(executable: &Path) -> Vec<u32> {
     let real = std::fs::canonicalize(executable).unwrap_or_else(|_| executable.to_path_buf());
     let runs = |p: &PathBuf| {
@@ -111,7 +107,6 @@ pub fn running(executable: &Path) -> bool {
     !of(executable).is_empty()
 }
 
-/// Whether a program is stopped where it was.
 pub fn is_stopped(id: u32) -> bool {
     let told = std::fs::read_to_string(format!("/proc/{id}/stat")).unwrap_or_default();
     // Its name is in brackets, and may hold any.
@@ -119,7 +114,6 @@ pub fn is_stopped(id: u32) -> bool {
         .is_some_and(|(_, rest)| rest.starts_with(['T', 't']))
 }
 
-/// Stops programs where they are, or lets them go on.
 pub fn stop(ids: &[u32], stop: bool) -> Result<()> {
     let how = if stop { "-STOP" } else { "-CONT" };
     let ids = ids.iter().map(ToString::to_string);
@@ -134,7 +128,6 @@ pub fn stop(ids: &[u32], stop: bool) -> Result<()> {
     }
 }
 
-/// Whether Wine, or a program in it, still has this prefix open.
 pub fn uses_prefix(prefix: &Path) -> bool {
     let real = std::fs::canonicalize(prefix).ok();
     let is_it = |variable: &[u8]| {

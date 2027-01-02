@@ -2,7 +2,6 @@ use gpui::{App, Global, Hsla, SharedString, rgb};
 use parasol_core::base::desktop::Colours;
 use std::cell::Cell;
 
-/// The sizes text has.
 pub mod text {
     use gpui::{Pixels, px};
 
@@ -15,7 +14,6 @@ pub mod text {
     pub const DISPLAY: Pixels = px(22.);
 }
 
-/// How round corners are, but for what is a circle or a pill.
 pub mod corner {
     use gpui::{Pixels, px};
 
@@ -35,7 +33,6 @@ pub struct Fonts {
 impl Global for Fonts {}
 
 impl Fonts {
-    /// The desktop's own fonts.
     pub fn install(cx: &mut App) {
         let usual: SharedString = ".SystemUIFont".into();
         let text = chosen().or_else(|| known("sans-serif"));
@@ -94,14 +91,12 @@ pub struct Paint {
 #[derive(Clone, Copy)]
 pub struct Theme {
     pub window: Hsla,
-    /// Behind the cards of a game's page.
     pub page: Hsla,
     /// The bars, the list of games and the panels.
     pub side: Hsla,
     pub card: Hsla,
     pub card_hover: Hsla,
     pub line: Hsla,
-    /// Around a cover pointed at.
     pub cover_hover: Hsla,
     pub ink: Hsla,
     /// Text to read, under a title.
@@ -124,7 +119,6 @@ pub struct Theme {
     pub action: Paint,
     pub add: Paint,
     pub launch: Paint,
-    /// Something newer is out.
     pub update: Paint,
     /// A switch beside the launch button that is on.
     pub on: Paint,
@@ -193,7 +187,6 @@ pub const PRESETS: [Preset; 8] = [
     preset("Colour-blind Friendly", [0x121518, 0x181D23, 0x283240, 0x6B7A8E, 0xE8ECF2, 0x4DC9E6, 0xA8B4D0, 0x4FA3E8, 0xCC79A7, 0xF0E442, 0xE8743B]),
 ];
 
-/// `to` over `from`, as much of it as `share` says.
 fn mix(from: u32, to: u32, share: f32) -> u32 {
     let part = |shift: u32| {
         let (from, to) = ((from >> shift & 0xFF) as f32, (to >> shift & 0xFF) as f32);

@@ -17,9 +17,7 @@ pub struct News {
     pub text: String,
     pub at: SystemTime,
     pub url: String,
-    /// Where its first picture is.
     pub picture: Option<String>,
-    /// Its makers call it notes on a patch.
     pub is_patch: bool,
 }
 
@@ -121,7 +119,6 @@ impl About {
         }))
     }
 
-    /// From what Heroic keeps of a game in one of its stores.
     pub fn of_heroic(told: &Value) -> Option<Self> {
         let text = |value: &Value| value.as_str().map(plain).filter(|text| !text.is_empty());
         let extra = &told["extra"];

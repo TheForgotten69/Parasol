@@ -65,4 +65,8 @@ site:
 package:
     packaging/appimage.sh
 
-ready: lint test
+# Cargo never removes old builds: those of Parasol itself go after three days
+prune:
+    find target/*/incremental target/*/build/parasol-* -mindepth 1 -maxdepth 1 -type d -mtime +2 -exec rm -rf {} + 2>/dev/null || true
+
+ready: lint test prune

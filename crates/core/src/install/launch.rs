@@ -342,12 +342,10 @@ fn with_native(line: String, native: &Native, ours: &[String]) -> Result<String>
     }
 }
 
-/// Whether the line switches the native ReShade on.
 pub fn has_native(line: &str) -> bool {
     value(line, ENABLE).is_ok_and(|v| v.as_deref() == Some("1"))
 }
 
-/// What the line hands the game.
 pub fn arguments(line: &str) -> Option<String> {
     let line = checked(line).ok()?;
     let command = words(&line).ok()?.into_iter().find(|w| w.raw == COMMAND)?;
@@ -407,12 +405,10 @@ pub fn is_of_hdr(name: &str) -> bool {
     name == WAYLAND
 }
 
-/// Whether the line has Proton give the game HDR.
 pub fn has_hdr(line: &str) -> bool {
     value(line, HDR).is_ok_and(|v| v.as_deref() == Some("1"))
 }
 
-/// The profile the line gives the native ReShade.
 pub fn profile(line: &str) -> Option<String> {
     value(line, PROFILE).ok()?.filter(|name| !name.is_empty())
 }
@@ -423,7 +419,6 @@ pub fn variables(wanted: &Wanted) -> Result<Vec<(String, String)>> {
     variables_in(&line)
 }
 
-/// The line that says what a launcher keeps as a list of variables and the game's arguments.
 pub fn line_of(variables: &[(String, String)], arguments: &str) -> String {
     let set = variables
         .iter()
@@ -437,7 +432,6 @@ pub fn line_of(variables: &[(String, String)], arguments: &str) -> String {
     line.join(" ").trim_end().to_string()
 }
 
-/// The variables a line sets before the game starts.
 pub fn variables_in(line: &str) -> Result<Vec<(String, String)>> {
     Ok(words(line)?
         .into_iter()

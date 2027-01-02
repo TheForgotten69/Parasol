@@ -67,7 +67,6 @@ pub struct Pack {
 }
 
 impl Pack {
-    /// Where to read about it.
     pub fn page(&self) -> Option<String> {
         repository(&self.url).map(|at| format!("https://github.com/{at}"))
     }
@@ -219,7 +218,6 @@ impl Packs {
     }
 }
 
-/// `chosen` with what each needs, and the headers when there is any.
 pub fn with_required(chosen: &BTreeSet<String>, packs: &[Pack]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let mut left: Vec<String> = chosen.iter().rev().cloned().collect();

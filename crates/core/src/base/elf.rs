@@ -73,7 +73,6 @@ pub fn is_program(path: &Path) -> bool {
         .is_some_and(|s| s.iter().any(|s| s.kind == INTERPRETER))
 }
 
-/// The libraries it is linked with.
 pub fn needed(path: &Path) -> Vec<String> {
     read_needed(path).unwrap_or_default()
 }
@@ -112,7 +111,6 @@ fn read_needed(path: &Path) -> Option<Vec<String>> {
     )
 }
 
-/// Whether `text` stands anywhere in the file.
 pub fn mentions(path: &Path, text: &str) -> bool {
     const PIECE: usize = 1 << 20;
     let Ok(mut file) = File::open(path) else {
@@ -136,7 +134,6 @@ pub fn mentions(path: &Path, text: &str) -> bool {
 pub(crate) mod tests {
     use super::*;
 
-    /// Told for a library by its first bytes, and nothing more.
     pub(crate) fn made_up() -> Vec<u8> {
         let mut out = vec![0; HEADER];
         out[..7].copy_from_slice(b"\x7fELF\x02\x01\x01");

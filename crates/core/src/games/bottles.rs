@@ -37,7 +37,6 @@ fn text(of: &Hash, name: &str) -> Option<String> {
     Some(text).filter(|text| !text.is_empty())
 }
 
-/// The user may keep them in another folder than its own.
 fn bottles(base: &Path) -> Vec<PathBuf> {
     let set = yaml::read(&base.join("data.yml")).ok();
     let set = set.and_then(|all| text(&all, "custom_bottles_path"));

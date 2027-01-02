@@ -58,7 +58,6 @@ impl Listed for Ini {
     }
 }
 
-/// The value and where its line is.
 fn find(text: &str, section: &str, key: &str) -> Option<(std::ops::Range<usize>, String)> {
     let (mut at, mut inside) = (0, false);
     for line in text.split_inclusive('\n') {

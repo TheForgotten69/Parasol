@@ -32,13 +32,11 @@ pub enum Menu {
     /// Of the collection pointed at so, and to delete it.
     Group,
     GroupAway,
-    /// The cards to put back on the page.
     Cards,
     /// Of the setting with this name.
     Pick(&'static str),
 }
 
-/// The boxes that open beside a line of a game's menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Sub {
     Collections,
@@ -133,7 +131,6 @@ impl Main {
             })
     }
 
-    /// Opens a game's own menu where it was pointed at.
     pub(crate) fn point_at(&mut self, game: Arc<Game>, at: Point<Pixels>, cx: &mut Context<Self>) {
         let running = self.parasol.state_of(&game);
         self.pointed = Some((game, at, running));
@@ -184,7 +181,6 @@ impl Main {
         );
     }
 
-    /// Of the launch menu and a game's own: to stop it where it is, or start it bare.
     pub(crate) fn play_lines(
         &self,
         t: &Theme,
@@ -246,7 +242,6 @@ impl Main {
         );
     }
 
-    /// The menu of the game pointed at, over all else.
     pub(crate) fn game_menu(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (game, at, running) = self.pointed.clone()?;
         if self.menu != Some(Menu::Game) {
@@ -376,7 +371,6 @@ impl Main {
         Some(deferred(place).with_priority(2).into_any_element())
     }
 
-    /// A line of a game's menu with a box of its own beside it, once pointed at or pressed.
     fn sub_menu(
         &self,
         t: &Theme,

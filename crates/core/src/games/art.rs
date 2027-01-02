@@ -11,7 +11,6 @@ use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Art {
-    /// Upright, as on a shelf.
     pub cover: Option<PathBuf>,
     /// Wide, without the game's name.
     pub hero: Option<PathBuf>,
@@ -26,7 +25,6 @@ pub struct Pictures {
     lutris: Vec<PathBuf>,
     /// By a game's id.
     others: BTreeMap<String, Art>,
-    /// Of Parasol, for those it downloads.
     cache: PathBuf,
 }
 

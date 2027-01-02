@@ -5,7 +5,6 @@ use super::{files, web};
 use serde::de::DeserializeOwned;
 use std::path::{Path, PathBuf};
 
-/// What a list's text is read as.
 pub trait Listed: Sized {
     fn parse(text: &str) -> Result<Self>;
 }
@@ -58,7 +57,6 @@ impl Feed {
         Some((self.parse(self.bundled?).ok()?, Origin::Bundled))
     }
 
-    /// The same, or an empty list.
     pub fn load_or_default<T: Listed + Default>(&self, cache: &Path) -> T {
         self.load(cache).map(|(read, _)| read).unwrap_or_default()
     }

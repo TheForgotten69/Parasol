@@ -21,7 +21,6 @@ fn numbers(version: &str) -> Option<[u64; 3]> {
     }
 }
 
-/// The AppImage this program runs from.
 pub fn image() -> Option<PathBuf> {
     let image = PathBuf::from(std::env::var_os("APPIMAGE")?);
     // Set for every program an AppImage starts, so it may be another's.
@@ -30,7 +29,6 @@ pub fn image() -> Option<PathBuf> {
     (inside && image.is_file()).then_some(image)
 }
 
-/// The newer version last heard of, for a Parasol that can update itself.
 pub fn available(cache: &Path) -> Option<Update> {
     image()?;
     newer(web::kept_releases(cache, REPOSITORY), VERSION)

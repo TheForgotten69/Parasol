@@ -107,7 +107,7 @@ fn entry<'a>(all: &'a mut Value, game: &Game) -> Result<&'a mut Value> {
         .ok_or_else(|| Error::refused("Faugus no longer has this game"))
 }
 
-/// What it runs a game with. The one of all games is in its `config.ini`.
+/// The one of all games is in its `config.ini`.
 pub fn runner(dirs: &Dirs, game: &Game) -> Option<Runner> {
     let mut all: Value = files::read_json(&list(dirs, &game.sandbox)).ok()??;
     let named = entry(&mut all, game).ok()?["runner"].as_str()?.to_string();

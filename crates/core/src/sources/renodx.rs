@@ -239,7 +239,6 @@ impl Catalogue {
 const UNREAL_ENGINE: &str = "Unreal Engine";
 const UNITY_ENGINE: &str = "Unity";
 
-/// The mod for every game of an engine; none where it has none for this kind of game.
 fn general(engine: &str, arch: Option<Arch>, manifest: &Manifest) -> Option<Mod> {
     let is_32 = arch == Some(Arch::X86);
     let set = |key: &str, usual: &str| {

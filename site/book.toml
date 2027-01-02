@@ -1,6 +1,6 @@
 [book]
 title = "Parasol"
-description = "Use Parasol on Linux to install ReShade and choose visual effects for Windows games on Proton, native Linux games and emulators."
+description = "Parasol installs ReShade on Linux. Learn how to choose effects for Windows games on Proton, native Linux games and emulators."
 language = "en"
 
 [build]

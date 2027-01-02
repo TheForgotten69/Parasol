@@ -69,7 +69,6 @@ impl Parasol {
         presets.into_iter().find(|one| one.id == id)
     }
 
-    /// Has OptiScaler follow one of RHI's ready settings, with the files it needs; or none.
     pub fn choose_ready(&self, game: &Game, id: Option<&str>) -> Result<()> {
         Self::check_closed(game)?;
         let folder = Self::folder(game)?;
@@ -135,7 +134,6 @@ impl Parasol {
         })
     }
 
-    /// What NVIDIA's driver is told of DLSS in a game, through its launch options.
     pub fn set_render(&self, game: &Game, render: Render) -> Result<()> {
         self.change(|s| s.change(&game.id, |c| c.render = render))?;
         self.follow(game)
@@ -178,7 +176,6 @@ impl Parasol {
         Some(Proton::run_by(runner, &places))
     }
 
-    /// The Proton or Wine that runs a Windows game, all it can be told, and what it is told now.
     /// Reads what its makers write of that release, once for each.
     pub fn proton(&self, game: &Game) -> Result<Option<Told>> {
         let Some(proton) = self.proton_of(game) else {
@@ -248,7 +245,6 @@ impl Parasol {
         tool.command(&self.dirs).is_some()
     }
 
-    /// Opens ProtonPlus, or Protontricks on the game.
     pub fn open_tool(&self, tool: proton::Tool, game: &Game) -> Result<()> {
         let mut command = tool
             .command(&self.dirs)
@@ -279,7 +275,6 @@ impl Parasol {
         Ok(())
     }
 
-    /// The names of what is installed in a game, to find it by.
     pub fn mods_in(&self, game: &Game) -> Vec<String> {
         if !self.is_modded(game) {
             return Vec::new();
@@ -299,7 +294,6 @@ impl Parasol {
         out
     }
 
-    /// Writes what only the user may read, or forgets it.
     pub(crate) fn keep_secret(at: &Path, secret: Option<&str>) -> Result<()> {
         let Some(secret) = secret else {
             return files::remove(at);
@@ -335,7 +329,6 @@ impl Parasol {
         Self::keep_secret(&self.grid_key_at(), key)
     }
 
-    /// Pictures of a game others made.
     pub fn grids(&self, game: &Game, shape: Shape) -> Result<Vec<Grid>> {
         let key = self.grid_key().ok_or_else(|| {
             Error::refused("First add your SteamGridDB key in Settings › Accounts & Data")
@@ -344,8 +337,7 @@ impl Parasol {
         grids::find(&self.dirs.cache, &key, app.as_deref(), &game.name, shape)
     }
 
-    /// Makes one of them the game's cover or banner. It is kept with the user's data, as what is
-    /// only cached may go at any time.
+    /// It is kept with the user's data, as what is only cached may go at any time.
     pub fn choose_grid(&self, game: &Game, shape: Shape, url: &str) -> Result<()> {
         let bytes = web::bytes(url)?;
         let end = match () {
@@ -590,7 +582,6 @@ mod tests {
         set("PROTON_HUD", Some("5"));
         assert_eq!(now("PROTON_HUD"), is("5", From::Launch));
         assert!(wanted().contains("PROTON_HUD=5"), "{}", wanted());
-        // What the user wrote goes too, and what is set elsewhere shows again.
         set(DLSS, None);
         set("PROTON_TYPED", None);
         set("PROTON_HUD", None);

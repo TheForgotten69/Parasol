@@ -16,7 +16,6 @@ pub struct Programs {
     pub native: Vec<PathBuf>,
 }
 
-/// Parts of a name that tell a program is not the game: installers, crash reporters, helpers.
 const NOT_GAMES: [&str; 19] = [
     "crash",
     "unins",

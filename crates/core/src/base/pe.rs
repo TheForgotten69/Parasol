@@ -121,7 +121,6 @@ struct Section {
     raw_size: u32,
 }
 
-/// The machine a program or DLL held in memory is built for.
 pub fn arch(bytes: &[u8]) -> Option<Arch> {
     let pe = u32_at(bytes, 0x3c)? as usize;
     if bytes.get(..2)? != b"MZ" || bytes.get(pe..pe + 4)? != b"PE\0\0" {
@@ -227,7 +226,6 @@ fn chunk(file: &mut File, at: u64, most: usize) -> Option<Vec<u8>> {
 pub(crate) mod tests {
     use super::*;
 
-    /// A program with nothing but headers and an import table.
     pub(crate) fn made_up(arch: Arch, imports: &[&str], delayed: &[&str]) -> Vec<u8> {
         let mut out = vec![0; 0x400];
         let mut put = |at: usize, bytes: &[u8]| out[at..at + bytes.len()].copy_from_slice(bytes);
@@ -283,7 +281,6 @@ pub(crate) mod tests {
         assert_eq!(api(&["unityplayer.dll"], &[]), None);
     }
 
-    /// A DLL with nothing but headers and a version.
     pub(crate) fn versioned(parts: [u16; 4]) -> Vec<u8> {
         let mut out = made_up(Arch::X64, &[], &[]);
         let section = 0x98 + 240;

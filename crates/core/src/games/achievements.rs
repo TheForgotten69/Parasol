@@ -17,7 +17,6 @@ pub struct Achievement {
     pub id: String,
     pub name: String,
     pub about: String,
-    /// Its makers would not have it told before it is earned.
     pub is_secret: bool,
     pub is_earned: bool,
     pub earned: Option<Timestamp>,
@@ -42,7 +41,6 @@ pub fn of(root: &Path, cache: &Path, app: &str) -> Result<Vec<Achievement>> {
         .unwrap_or_default();
     let mut out = read(&schema, &earned, app);
     if !out.is_empty() {
-        // Without them the list still says the rest.
         let rarity = rarity(cache, app).unwrap_or_default();
         for one in &mut out {
             one.rarity = rarity.get(&one.id).copied();
@@ -120,7 +118,6 @@ fn rarity(cache: &Path, app: &str) -> Result<BTreeMap<String, f64>> {
     let list = answer["achievementpercentages"]["achievements"].as_array();
     let read = |one: &Value| {
         let share = &one["percent"];
-        // A number, or a number written as text.
         let share = share.as_f64().or_else(|| share.as_str()?.parse().ok())?;
         Some((one["name"].as_str()?.to_string(), share.clamp(0., 100.)))
     };

@@ -15,7 +15,6 @@ use parasol_core::parasol::Status;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// Between the cards of a section.
 const BETWEEN: f32 = 14.;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,7 +22,6 @@ pub enum Section {
     Components,
     /// OptiScaler, and what else is not for every game.
     Extras,
-    /// What runs a game of Steam's.
     Proton,
     Dlss,
     Shaders,
@@ -32,9 +30,7 @@ pub enum Section {
     Management,
     Game,
     Screenshots,
-    /// Covers or banners to choose from.
     Artwork,
-    /// Of every game.
     Collections,
     /// The user's own.
     Notes,
@@ -83,7 +79,6 @@ impl Section {
         self != Section::Game && Self::ALL.contains(&self)
     }
 
-    /// Those that have something for this game.
     pub(crate) fn of(game: &Game) -> Vec<Self> {
         let is_windows = game.kind == Kind::Windows;
         let has = |section: &Self| match section {
@@ -117,7 +112,6 @@ impl Main {
         }
     }
 
-    /// Over everything between the bars, which is `width` wide.
     pub(crate) fn panel(&self, t: &Theme, width: f32, cx: &mut Context<Self>) -> Option<Div> {
         const PADDING: f32 = 24.;
         // The settings have the whole window.

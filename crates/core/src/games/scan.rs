@@ -105,7 +105,6 @@ pub fn scan(dirs: &Dirs, settings: &Settings, manifest: &Manifest) -> Vec<Game> 
     games
 }
 
-/// Emulators, and what each of them runs.
 fn with_games(emulators: Vec<Found>, dirs: &Dirs) -> Vec<Found> {
     let games: Vec<Found> = emulators
         .iter()
@@ -114,7 +113,6 @@ fn with_games(emulators: Vec<Found>, dirs: &Dirs) -> Vec<Found> {
     emulators.into_iter().chain(games).collect()
 }
 
-/// The user's own pictures over a store's, while their files are there.
 fn chosen_art(art: Art, choice: Choice) -> Art {
     let own = |own: Option<PathBuf>, other| own.filter(|at| at.is_file()).or(other);
     Art {

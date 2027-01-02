@@ -42,7 +42,6 @@ use std::process::Command;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::ScopedJoinHandle;
 
-/// The lists, as last read.
 #[derive(Clone)]
 struct Lists {
     data: Data,
@@ -51,7 +50,6 @@ struct Lists {
     packs: Packs,
     addons: Addons,
     sums: Sums,
-    /// The newest version of each component, as last heard of.
     latest: BTreeMap<Component, String>,
 }
 
@@ -88,13 +86,11 @@ impl From<&'static str> for Told {
     }
 }
 
-/// One of the things that can be put in a Windows game.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Part {
     pub component: Component,
     pub about: Told,
     pub version: Option<String>,
-    /// A newer version than the one installed.
     pub update: Option<String>,
     /// Why it cannot be installed now.
     pub blocked: Option<String>,
@@ -108,11 +104,9 @@ pub struct PackState {
     pub is_on: bool,
     /// Already downloaded, for this game or another.
     pub is_kept: bool,
-    /// What it is for (`sources::tags`).
     pub tags: Vec<&'static str>,
 }
 
-/// What an add-on is to a game, for those RHI has beside the components.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
     /// One of those of which a game has one at most.
@@ -130,13 +124,12 @@ pub struct AddonState {
     pub page: Option<String>,
     pub tags: Vec<&'static str>,
     pub version: Option<String>,
-    /// A newer version than the one installed. A file with no version is never told to have one.
+    /// A file with no version is never told to have one.
     pub update: Option<String>,
     /// It can be downloaded again.
     pub is_listed: bool,
 }
 
-/// Something installed that has a newer version.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outdated {
     pub game: String,
@@ -173,7 +166,7 @@ pub enum Launch {
     Unclear(String),
 }
 
-/// The ReShade a game has. Two at once would draw one over the other.
+/// Two at once would draw one over the other.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Which {
     Off,
@@ -195,13 +188,11 @@ pub struct Status {
     pub mod_notes: Option<String>,
     pub mod_author: Option<String>,
     pub mod_in_progress: bool,
-    /// Where RHI's list says more of the game.
     pub notes_page: Option<String>,
     /// Whether Proton gives the game HDR; none where that is not Proton's to do.
     pub hdr: Option<bool>,
     /// What the game is started with; none where the launcher is not Parasol's to tell.
     pub arguments: Option<String>,
-    /// Whether there is a ReShade to give shaders, add-ons and presets to.
     pub has_reshade: bool,
     pub packs: Vec<PackState>,
     pub addons: Vec<AddonState>,
@@ -211,7 +202,6 @@ pub struct Status {
     /// OptiScaler's, once it is installed.
     pub settings: Vec<optiscaler::Setting>,
     pub ready: Vec<optiscaler::Ready>,
-    /// The versions wanted over the newest.
     pub builds: BTreeMap<Component, String>,
     /// The versions of the Windows ReShade to choose from, the newest first.
     pub reshades: Vec<String>,
@@ -237,13 +227,11 @@ pub struct Status {
 }
 
 impl Status {
-    /// Whether anything is installed for this game.
     pub fn is_modded(&self) -> bool {
         let has_part = self.parts.iter().any(|p| p.version.is_some());
         self.native_on || has_part || !self.dlls.is_empty()
     }
 
-    /// What `install` would bring to a newer version.
     pub fn outdated(&self) -> Vec<Component> {
         let parts = self.parts.iter().filter(|p| p.is_outdated());
         let addons = self.addons.iter().filter(|a| a.update.is_some());
@@ -260,7 +248,6 @@ impl Part {
     }
 }
 
-/// A mod in one of the lists.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Listed {
     pub game: String,
@@ -288,7 +275,6 @@ fn joined(asked: ScopedJoinHandle<'_, Result<()>>) -> Result<()> {
     asked.join().unwrap_or_else(gone)
 }
 
-/// The newest version of each component, as last heard of.
 fn newest_kept(cache: &Path, sums: &Sums) -> BTreeMap<Component, String> {
     let reframework = web::kept_release(cache, windows::REFRAMEWORK);
     let all = [
@@ -352,7 +338,6 @@ impl Parasol {
         self.known().lists.clone()
     }
 
-    /// Downloads something with the checksums known now.
     pub(crate) fn download<T>(&self, get: impl FnOnce(Downloads) -> Result<T>) -> Result<T> {
         get(self.lists().downloads(&self.dirs.cache))
     }
@@ -388,7 +373,6 @@ impl Parasol {
         self.dirs.cache.join("games.json")
     }
 
-    /// The games of the last scan that are there still, to show until the next is done.
     pub fn kept_games(&self) -> Vec<Game> {
         // Another version of Parasol may have written it: it is of no use then, and no problem.
         let kept: Option<Vec<Game>> = files::read_json(&self.games_at()).ok().flatten();
@@ -402,8 +386,7 @@ impl Parasol {
         files::write_json(&self.games_at(), &games)
     }
 
-    /// The lists and the newest versions, from the network. What fails is told, and what was
-    /// known stays.
+    /// What fails is told, and what was known stays.
     pub fn refresh(&self) -> Vec<String> {
         let cache = &self.dirs.cache;
         let mut lists = self.lists();
@@ -455,8 +438,6 @@ impl Parasol {
         told
     }
 
-    /// GitHub's addresses of the releases that tell what is new: of each component, and of the mods
-    /// and add-ons the games have.
     fn releases_of_use(&self, lists: &Lists) -> BTreeSet<String> {
         let cache = &self.dirs.cache;
         let mut out = BTreeSet::from([
@@ -558,7 +539,6 @@ impl Parasol {
         }
     }
 
-    /// The desktop's own colours, as they are now.
     pub fn desktop_colours(&self) -> Option<Colours> {
         desktop::colours(&self.dirs.user_config)
     }
@@ -592,12 +572,10 @@ impl Parasol {
         beat::of(&self.dirs.cache, &game.name, game.steam_app())
     }
 
-    /// What it was made with, and what it takes on disk.
     pub fn build(&self, game: &Game) -> (Option<String>, Option<u64>) {
         (engine::of(game), engine::size(game))
     }
 
-    /// What each game was made with, by the game's id.
     pub fn engines(&self, games: &[Arc<Game>]) -> BTreeMap<String, String> {
         let of = |game: &Arc<Game>| Some((game.id.clone(), engine::of(game)?));
         games.iter().filter_map(of).collect()
@@ -631,7 +609,6 @@ impl Parasol {
         (art != game.art).then_some(art)
     }
 
-    /// The picture at an address, as a file.
     pub fn picture(&self, url: &str) -> Result<PathBuf> {
         web::picture(&self.dirs.cache, url)
     }
@@ -704,7 +681,6 @@ impl Parasol {
         }
     }
 
-    /// Closes Steam for `work` on one of its games, and opens it again.
     pub fn with_steam_closed(
         &self,
         game: &Game,
@@ -723,7 +699,7 @@ impl Parasol {
         }
     }
 
-    /// Does all the user chose for a click on Tune. What a game cannot have is left out.
+    /// What a game cannot have is left out.
     pub fn tune(&self, game: &Game) -> Result<()> {
         let tune = self.options().tune;
         let mut done = Vec::new();
@@ -844,7 +820,6 @@ impl Parasol {
         Ok(())
     }
 
-    /// What the game is started with from now on.
     pub fn set_arguments(&self, game: &Game, arguments: &str) -> Result<()> {
         if arguments.contains(launch::COMMAND) {
             return Err(Error::refused(
@@ -857,7 +832,6 @@ impl Parasol {
         self.follow(game)
     }
 
-    /// What was installed, updated and removed in a game, the newest first.
     pub fn changes(&self, game: &Game) -> Result<Vec<Change>> {
         journal::of(&self.dirs.data, &game.id)
     }
@@ -870,7 +844,6 @@ impl Parasol {
         installed.ok()?.get(component).cloned()
     }
 
-    /// Does `work`, and keeps what it changed of a component in mind.
     pub(crate) fn noted(
         &self,
         game: &Game,
@@ -894,7 +867,6 @@ impl Parasol {
         done.and(noted)
     }
 
-    /// Has Proton give the game HDR, or no more.
     pub fn set_hdr(&self, game: &Game, on: bool) -> Result<()> {
         self.change(|s| s.change(&game.id, |c| c.hdr = Some(on)))?;
         self.follow(game)
@@ -932,7 +904,6 @@ impl Parasol {
         }
     }
 
-    /// Whether the native ReShade can load in a game.
     fn check_native(game: &Game) -> Result<()> {
         let why = match () {
             () if game.kind != Kind::Windows => return Ok(()),
@@ -943,21 +914,18 @@ impl Parasol {
         Err(Error::refused(why))
     }
 
-    /// Whether Parasol starts a game with the native ReShade: as it is set, or as its emulator is.
     fn is_switched_on(&self, game: &Game) -> bool {
         let set = |id: &str| self.choice(id).native_reshade;
         let set = set(&game.id).or_else(|| set(game.emulator()?));
         set.unwrap_or(false)
     }
 
-    /// Whether the launcher's options switch the native ReShade on.
     fn has_native(&self, game: &Game) -> bool {
         let line = self.options_of(game);
         line.is_some_and(|line| line.is_ok_and(|line| launch::has_native(&line)))
     }
 
-    /// Of all games, what has a newer version, as the lists were last read. The native ReShade is
-    /// left out: it is one install for many games.
+    /// The native ReShade is left out: it is one install for many games.
     pub fn outdated(&self, games: &[Arc<Game>]) -> Vec<Outdated> {
         let modded = games.iter().filter(|game| self.is_modded(game));
         modded
@@ -966,7 +934,6 @@ impl Parasol {
             .collect()
     }
 
-    /// What a game has that is older than it could be, but for what the user has left alone.
     pub fn outdated_in(&self, game: &Game, status: &Status) -> Vec<Outdated> {
         if self.follows(game) {
             // It is told of once, in the emulator.
@@ -982,7 +949,6 @@ impl Parasol {
         old.collect()
     }
 
-    /// A component's settings and logs that are there: their names, and where they are.
     pub fn files_of(&self, game: &Game, component: &Component) -> Vec<(String, PathBuf)> {
         let names: &[&str] = match component {
             Component::ReShade | Component::Luma => {
@@ -1023,7 +989,7 @@ impl Parasol {
         all
     }
 
-    /// Installs the newer version of each. One that fails does not stop the others.
+    /// One that fails does not stop the others.
     pub fn update_all(&self, games: &[Arc<Game>], outdated: &[Outdated]) -> Result<()> {
         let mut failed = Vec::new();
         for one in outdated {
@@ -1092,7 +1058,6 @@ impl Parasol {
                 .is_ok_and(|own| own.is_none_or(|own| own.is_new()))
     }
 
-    /// Gives such a game its own, as the emulator's is.
     fn begin_profile(&self, game: &Game) -> Result<()> {
         if !self.follows(game) {
             return Ok(());
@@ -1122,7 +1087,6 @@ impl Parasol {
         Ok(Some(self.native_setup(game)))
     }
 
-    /// The profile a game has, or would have, in the native ReShade.
     fn native_setup(&self, game: &Game) -> Setup {
         let data = game.sandbox.user_data(&self.dirs);
         let app = match &game.launcher {
@@ -1337,7 +1301,6 @@ impl Parasol {
         })
     }
 
-    /// Whether the Windows ReShade can load in a game.
     fn check_windows(&self, game: &Game, installed: &BTreeMap<Component, String>) -> Result<()> {
         let other = Component::OptiScaler;
         if game.api == Some(Api::Vulkan) && installed.contains_key(&other) {
@@ -1347,7 +1310,7 @@ impl Parasol {
         self.proxy(game).map(|_| ())
     }
 
-    /// What this game can have. A mod no list has for it is left out, unless it is installed.
+    /// A mod no list has for it is left out, unless it is installed.
     fn parts(
         &self,
         game: &Game,
@@ -1668,7 +1631,6 @@ impl Parasol {
         out
     }
 
-    /// What the game's launcher should set for what is installed.
     fn wanted(&self, game: &Game, native_on: bool) -> Result<Wanted> {
         if game.kind != Kind::Windows {
             return Ok(Wanted {
@@ -1737,7 +1699,6 @@ impl Parasol {
         })
     }
 
-    /// Brings the launcher's options in line with what is installed.
     pub fn apply_launch(&self, game: &Game) -> Result<()> {
         self.write_options(game, None)
     }
@@ -1931,7 +1892,7 @@ impl Parasol {
         folder.install(component, package, replace, None)
     }
 
-    /// An add-on from the user's own file. The file itself says which ReShade it is for.
+    /// The file itself says which ReShade it is for.
     pub fn add_addon(&self, game: &Game, path: &Path) -> Result<()> {
         let (component, package) = addons::own(path, (self.platform(game), Self::arch(game)?))?;
         self.place_addon(game, &component, &package, false)
@@ -2141,7 +2102,6 @@ impl Parasol {
         self.link_packs(game, &chosen)
     }
 
-    /// Makes this game's packs the ones every new game starts with.
     pub fn keep_packs_as_default(&self, game: &Game) -> Result<()> {
         let packs = self.some_setup(game)?.packs();
         self.change(|s| s.packs = Some(packs))
@@ -2263,7 +2223,6 @@ impl Parasol {
         short
     }
 
-    /// Whether a game's launcher can be told other options now.
     fn check_options(&self, game: &Game) -> Result<()> {
         self.launch(game)?;
         match &game.launcher {
@@ -2331,7 +2290,6 @@ impl Parasol {
         }
     }
 
-    /// Switches the native ReShade on or off for one game, installing it first if needed.
     fn set_native(&self, game: &Game, on: bool) -> Result<()> {
         if on {
             Self::check_native(game)?;
@@ -2350,7 +2308,6 @@ impl Parasol {
         }
     }
 
-    /// What starts a game Parasol starts itself, and the variables it needs.
     fn own_start(&self, game: &Game, command: &[String]) -> Result<Command> {
         let choice = self.choice(&game.id);
         let is_on = self.is_switched_on(game);
@@ -2395,7 +2352,6 @@ impl Parasol {
         Ok(out)
     }
 
-    /// Starts a game the way its launcher would.
     pub fn start(&self, game: &Game) -> Result<()> {
         let is_own = matches!(game.launcher, Launcher::Own(_));
         let mut command = match &game.launcher {
@@ -2551,7 +2507,6 @@ pub fn to_paste(game: &Game, line: &str) -> String {
     out.join("\n")
 }
 
-/// Asks a launcher to start one of its games, by the address it answers to.
 fn launcher_command(game: &Game) -> Result<Vec<String>> {
     let mut id = game.id.splitn(3, ':').skip(1);
     let (first, second) = (id.next().unwrap_or_default(), id.next().unwrap_or_default());
@@ -3029,7 +2984,6 @@ pub(crate) mod tests {
         parasol.keep_packs_as_default(&game).unwrap();
         assert_eq!(parasol.default_packs().len(), 3);
 
-        // Another game: links to the same files.
         let second = home.path().join("second");
         std::fs::create_dir(&second).unwrap();
         put_reshade(&second);
@@ -3266,7 +3220,6 @@ pub(crate) mod tests {
         parasol.remove(&native, &first.component).unwrap();
         assert!(!at.join("addons").exists());
 
-        // The same file in a Windows game is refused before anything is written.
         let windows = game(&root, Kind::Windows, Launcher::Heroic);
         put_reshade(&root);
         assert!(parasol.add_addon(&windows, &theirs).is_err());

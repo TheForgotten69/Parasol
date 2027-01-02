@@ -31,7 +31,6 @@ fn part_of(status: &Status) -> Option<&Part> {
 }
 
 impl Main {
-    /// The ReShade a game has above the mods it can have, in cards of at least `least`.
     pub(crate) fn reshade_and_mods(
         &self,
         t: &Theme,
@@ -100,7 +99,6 @@ impl Main {
             )
     }
 
-    /// Shown where there is nothing to do before a ReShade is chosen.
     pub(crate) fn needs_reshade(
         &self,
         t: &Theme,
@@ -130,7 +128,6 @@ impl Main {
         )
     }
 
-    /// Off, and each ReShade there is for the game.
     fn which(&self, t: &Theme, game: &Game, status: &Status, cx: &mut Context<Self>) -> Div {
         let all = match game.kind {
             Kind::Windows => vec![
@@ -175,7 +172,6 @@ impl Main {
             .children(choices.collect::<Vec<_>>())
     }
 
-    /// Why one of them cannot be chosen.
     fn closed_to(&self, t: &Theme, game: &Game, status: &Status) -> Vec<Div> {
         let windows = (Which::Windows, "Windows ReShade", &status.windows_blocked);
         let native = (Which::Native, "Native ReShade", &status.native_blocked);
@@ -302,7 +298,6 @@ impl Main {
         self.set_launch(Waits::ReShade(to), false, window, cx);
     }
 
-    /// What there is to set of the native ReShade: for this game, then for all it serves.
     pub(crate) fn native_settings(
         &self,
         t: &Theme,
@@ -318,7 +313,7 @@ impl Main {
         out
     }
 
-    /// One install serves every game of a launcher: its version, and taking it out.
+    /// One install serves every game of a launcher.
     fn native_shared(
         &self,
         t: &Theme,

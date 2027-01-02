@@ -2,10 +2,10 @@ blank_issues_enabled: false
 contact_links:
   - name: Troubleshooting
     url: https://theforgotten69.github.io/Parasol/troubleshooting.html
-    about: Check the guide for steps you can try before reporting a bug.
+    about: Try these steps before you file a bug report.
   - name: RenoDX
     url: https://github.com/clshortfuse/renodx/issues
-    about: Report problems with RenoDX itself here.
+    about: For bugs in RenoDX itself, report them to the RenoDX team.
   - name: ReShade for Linux
     url: https://github.com/TheForgotten69/reshade/issues
-    about: Report problems with the native Linux build of ReShade itself here.
+    about: Report bugs in the native Linux build of ReShade here.

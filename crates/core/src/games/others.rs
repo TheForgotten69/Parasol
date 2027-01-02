@@ -63,7 +63,6 @@ impl Other {
         }
     }
 
-    /// What it starts a game with, as a line of launch options.
     pub fn launch_options(self, dirs: &Dirs, game: &Game) -> Result<String> {
         match self {
             Other::Recomp => recomp::launch_options(&recomp::library(dirs, &game.sandbox), game),

@@ -1,28 +1,28 @@
 name: Report a bug
-description: Tell us what went wrong in Parasol.
+description: Report a problem you ran into while using Parasol.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: "Check [Troubleshooting](https://theforgotten69.github.io/Parasol/troubleshooting.html) first. Remove private details from your report before posting."
+      value: "Try the steps in [Troubleshooting](https://theforgotten69.github.io/Parasol/troubleshooting.html) first. Before you post, remove private details from the report, especially in the launch options."
   - type: textarea
     id: problem
     attributes:
-      label: What happened and what did you expect?
+      label: What did you expect? What happened instead?
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: How can we reproduce it?
-      description: List the steps in order.
+      label: How can we make it happen again?
+      description: Walk us through what you did, in order.
     validations:
       required: true
   - type: textarea
     id: report
     attributes:
       label: Game report
-      description: "Open **Game settings**, choose **Copy Report** and paste the report here. If Parasol does not start or you cannot select the game, say so and include any error message."
+      description: "Paste the report from **Game settings** → **Copy Report** here. If you cannot start Parasol or select the game, tell us where you got stuck and include any error message."
       render: text
     validations:
       required: true
@@ -30,7 +30,7 @@ body:
     id: safe-mode
     attributes:
       label: Does it also happen without mods?
-      description: "For a modded Windows game, close it and choose **Launch in safe mode (no mods)** from the game menu."
+      description: "If you play a Windows game with mods, close the game and choose **Launch in safe mode (no mods)** from the game menu."
       options:
         - "Yes"
         - "No"
@@ -50,7 +50,7 @@ body:
   - type: textarea
     id: extra
     attributes:
-      label: Anything else?
+      label: What else might help?
       description: You can attach screenshots here.
     validations:
       required: false

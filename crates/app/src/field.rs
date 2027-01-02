@@ -23,7 +23,6 @@ enum State {
     Many(Entity<TextareaState>),
 }
 
-/// The same is done to both kinds.
 macro_rules! each {
     ($state:expr, $one:ident => $done:expr) => {
         match $state {
@@ -64,7 +63,6 @@ impl Field {
         }
     }
 
-    /// One whose text is not to be read over a shoulder.
     pub fn secret(label: &'static str, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let field = Self::new(label, window, cx);
         if let State::Line(state) = &field.state {

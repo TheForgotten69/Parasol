@@ -32,7 +32,6 @@ fn is_old(api: Api) -> bool {
     matches!(api, Api::Dx8 | Api::Dx9)
 }
 
-/// How many of them a game has.
 pub fn levels(api: Option<Api>) -> usize {
     match api.is_some_and(is_old) {
         true => LEVELS.len() - 1,
@@ -183,7 +182,6 @@ pub fn fetch_asi_loader(from: Downloads, folder: &Folder, arch: Arch) -> Result<
     })
 }
 
-/// The one it has, or the first that no other file has.
 fn free_name(folder: &Folder) -> Result<String> {
     if let Some(now) = folder.files_of(&Component::AsiLoader)?.pop() {
         return Ok(now);

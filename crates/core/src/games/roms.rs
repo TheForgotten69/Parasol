@@ -12,7 +12,6 @@ use std::path::{Path, PathBuf};
 /// By this name as serde takes a `&str` field for one that borrows from what is read.
 type Name = &'static str;
 
-/// What tells a game an emulator runs from the emulator.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rom {
     /// The emulator's id among the games, and its name.
@@ -28,7 +27,6 @@ pub struct Rom {
     pub picture: Option<PathBuf>,
 }
 
-/// The emulators and consoles there are here.
 const NAMES: [&str; 9] = [
     "RPCS3",
     "PCSX2",

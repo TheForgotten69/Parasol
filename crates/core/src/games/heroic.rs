@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 
 const FLATPAK: &str = "com.heroicgameslauncher.hgl";
 
-/// Heroic's own folder, as its sandbox has it.
 pub fn config(dirs: &Dirs, sandbox: &Sandbox) -> PathBuf {
     match sandbox {
         Sandbox::Flatpak(id) => dirs.home.join(".var/app").join(id).join("config/heroic"),
@@ -53,14 +52,12 @@ fn pairs(list: &[Value]) -> Vec<(String, String)> {
     list.iter().filter_map(pair).collect()
 }
 
-/// What Heroic starts a game with, as a line of launch options.
 pub fn launch_options(config: &Path, app: &str) -> String {
     let own = &json(of_game(config, app))[app];
     let arguments = text(own, ARGUMENTS).unwrap_or_default();
     launch::line_of(&pairs(&variables(config, own)), arguments)
 }
 
-/// What Heroic runs a game with; none of a game it was told nothing of.
 pub fn runner(config: &Path, app: &str) -> Option<Runner> {
     let own = json(of_game(config, app))[app]["wineVersion"].clone();
     let every = || json(config.join("config.json"))["defaultSettings"]["wineVersion"].clone();

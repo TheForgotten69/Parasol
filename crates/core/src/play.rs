@@ -61,7 +61,7 @@ fn beside(path: &Path) -> PathBuf {
     name.into()
 }
 
-/// Puts back what was changed for a game. A file that cannot be is kept in mind, and told.
+/// A file that cannot be is kept in mind, and told.
 fn put_back(data: &Path, id: &str) -> Result<()> {
     // All within the one change: what is written stays as it was until everything is back.
     let (names, screens) = change(data, |all| {
@@ -101,7 +101,6 @@ fn put_back(data: &Path, id: &str) -> Result<()> {
     }
 }
 
-/// Waits for the game to start and to end, then puts everything back.
 fn watch(data: PathBuf, id: String, one: Pending) {
     std::thread::spawn(move || {
         let executable = &one.executable;
@@ -128,7 +127,6 @@ pub enum Running {
     #[default]
     No,
     Yes,
-    /// Stopped where it was.
     Suspended,
 }
 
@@ -156,8 +154,7 @@ impl Parasol {
         all.is_some_and(|all| all.get(&game.id).is_some_and(|one| !one.aside.is_empty()))
     }
 
-    /// Starts a game, with the screen as it is to be while it runs. Its mods are left out when
-    /// `is_safe`, and come back when it ends.
+    /// Its mods are left out when `is_safe`, and come back when it ends.
     pub fn play(&self, game: &Game, is_safe: bool) -> Result<()> {
         let data = &self.dirs.data;
         let executable = game.executable.clone();
@@ -253,7 +250,7 @@ impl Parasol {
     }
 }
 
-/// What runs a game now. An emulator's program runs all of its games.
+/// An emulator's program runs all of its games.
 fn programs_of(game: &Game) -> Vec<u32> {
     let mut ids = game
         .executable

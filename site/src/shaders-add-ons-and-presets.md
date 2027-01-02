@@ -1,30 +1,33 @@
 # Shaders, <nobr>add-ons</nobr> and presets {#shaders-add-ons-and-presets}
 
-Select a game and choose [Windows ReShade](mods-for-windows-games.md) or [native ReShade](native-games-and-emulators.md).
+First, choose [Windows ReShade](mods-for-windows-games.md) or [native ReShade](native-games-and-emulators.md) for your game.
 
 ## Start with a preset
 
-A preset selects effects and their settings. It may refer to shader files you do not have.
+A preset tells ReShade which effects to use and how to set them up. You may still need the shader files for those effects.
 
-1. Open **Presets** → **Add preset** and select the preset file. Parasol adds it and selects it.
-2. Choose **Add these packs** if Parasol finds missing effects in known packs.
-3. If you see **Not in any known pack:** followed by filenames, check the preset author's instructions for those files.
-4. Use **Choose** to switch presets. **Chosen** marks the active one.
+In **Presets** → **Add preset**, open the preset file. Parasol selects it for you.
 
-To add a preset to several games, use **Settings** → **ReShade** → **Add preset**.
+If any effects are missing, click **Add these packs** to get the ones Parasol found. For files listed after **Not in any known pack:**, check the preset author’s instructions.
+
+**Chosen** marks the active preset. To switch, click **Choose** beside another one. To add the same preset to several games, go to **Settings** → **ReShade** → **Add preset**.
 
 ## Pick individual effects
 
-Open **Shaders** to see **Recommended** packs first, followed by **More packs**. Each pack contains shader files that create visual effects. Add the packs you want, then open the [in-game overlay](first-steps.md) to choose effects.
+If you’d rather pick your own effects, start in **Shaders**. Browse **Recommended** or **More packs** and add the packs with the shader files you want. You’ll pick the effects themselves in the [in-game overlay](first-steps.md).
 
-**Downloaded** means the pack is available locally. Check **Installed** for the selected game. Parasol links games to one downloaded copy within the same environment. Updating it changes every game using that copy. Choose **Use for new games** to start new games with your selection.
+Look for **Installed** to see what the current game uses. **Downloaded** just means you have a local copy. Games in the same environment link to that copy, so updating a pack affects every game that uses it.
+
+To start new games with the same packs, click **Use for new games**.
 
 <div class="towel violet"><a href="img/close-shaders.webp"><picture><source media="(max-width: 700px)" srcset="img/phone-shaders.webp"><img src="img/close-shaders.webp" alt="The list of shader packs, with two installed" width="1490" height="900"></picture></a></div>
 
 ## Install an add-on
 
-An add-on extends what ReShade can do. Open **Add-ons**. The list follows the version of ReShade you selected. Use **Add** for a listed add-on. For your own file, use **Choose...** or drop it on the window. Parasol reads the file to tell Windows and Linux builds apart. Changing the extension cannot convert one to the other.
+Under **Add-ons**, Parasol lists extensions for the version of ReShade you picked. Click **Add** beside one, or use **Choose...** or drag the file onto the window if you already have it.
+
+Parasol reads the file itself to identify Windows and Linux builds. Renaming the extension won’t make one work on the other platform.
 
 <div class="towel wide"><a href="img/add-ons.webp"><img src="img/add-ons.webp" alt="Add-ons section with Add buttons for listed add-ons." width="1490" height="800"></a></div>
 
-Check **Yours, shared by all native games** before changing a shared add-on. To suggest a Linux add-on for the list, see [contributing](how-parasol-works.md#contribute).
+Before changing an add-on, check whether it’s under **Yours, shared by all native games**. See [contributing](how-parasol-works.md#contribute) if you’d like to suggest a Linux add-on for the list.

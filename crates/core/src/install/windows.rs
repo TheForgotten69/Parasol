@@ -18,14 +18,12 @@ const COMPILER: &str = "https://download-installer.cdn.mozilla.net/pub/firefox/r
 const COMPILER_X86: &str = "d6edb4ff0a713f417ebd19baedfe07527c6e45e84a6c73ed8c66a33377cc0aca";
 const COMPILER_X64: &str = "721977f36c008af2b637aedd3f1b529f3cfed6feb10f68ebe17469acb1934986";
 
-/// What stands before and after the version in the address of ReShade's installer.
 const RESHADE: (&str, &str) = ("https://reshade.me/downloads/ReShade_Setup_", "_Addon.exe");
 
 fn reshade_at(version: &str) -> String {
     format!("{}{version}{}", RESHADE.0, RESHADE.1)
 }
 
-/// The newest ReShade there is a checksum of.
 pub fn newest_reshade(sums: &Sums) -> Option<String> {
     let versions = sums
         .addresses()
@@ -61,7 +59,6 @@ pub const LOADER_DLL: &str = "vulkan-1.dll";
 const D3D8TO9: &str = "https://api.github.com/repos/crosire/d3d8to9/releases/latest";
 const D3D8_DLL: &str = "d3d8.dll";
 
-/// The DLL a game loads ReShade by.
 pub fn proxy(api: Option<Api>) -> Result<&'static str> {
     match api {
         Some(Api::Dx8 | Api::Dx9) => Ok("d3d9.dll"),
@@ -268,7 +265,6 @@ pub fn fetch_renodx(from: Downloads, url: &str, arch: Arch) -> Result<Package> {
     })
 }
 
-/// The repository of OptiScaler's releases, or of its nightlies.
 pub fn optiscaler_from(is_nightly: bool) -> &'static str {
     match is_nightly {
         true => "optiscaler/OptiScaler-nightly",
@@ -276,7 +272,6 @@ pub fn optiscaler_from(is_nightly: bool) -> &'static str {
     }
 }
 
-/// The newest last heard of.
 pub fn kept_optiscaler(cache: &Path, is_nightly: bool) -> Option<String> {
     let releases = web::kept_releases(cache, optiscaler_from(is_nightly));
     newest_optiscaler(releases, is_nightly).map(|(version, _)| version)
@@ -298,7 +293,6 @@ fn newest_optiscaler(
         })
 }
 
-/// The DLL OptiScaler is loaded by.
 pub fn optiscaler_proxy(api: Option<Api>) -> Result<&'static str> {
     match api {
         Some(Api::Dx11 | Api::Dx12) => Ok("dxgi.dll"),
@@ -468,7 +462,6 @@ pub fn is_re_engine(root: &Path) -> bool {
     has(root) || inside.into_iter().any(|entry| has(&entry.path()))
 }
 
-/// Whether ReShade is there, by itself or with Luma.
 pub fn has_reshade(installed: &BTreeMap<Component, String>) -> bool {
     installed.contains_key(&Component::ReShade) || installed.contains_key(&Component::Luma)
 }
@@ -555,7 +548,6 @@ pub fn dlls(folder: &Folder) -> Result<Vec<String>> {
     dlls_without(folder, &[])
 }
 
-/// Those that are still needed once these are gone.
 pub fn dlls_without(folder: &Folder, gone: &[Component]) -> Result<Vec<String>> {
     let mut installed = folder.installed()?;
     installed.retain(|one, _| !gone.contains(one));

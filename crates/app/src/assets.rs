@@ -50,7 +50,6 @@ pub fn store(source: &str) -> Option<Arc<Image>> {
     store.map(|(_, picture)| picture.clone())
 }
 
-/// Parasol's own icon.
 pub fn logo() -> Arc<Image> {
     static LOGO: LazyLock<Arc<Image>> = LazyLock::new(|| {
         let bytes = include_bytes!("../assets/parasol.svg").to_vec();

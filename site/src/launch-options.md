@@ -2,17 +2,19 @@
 
 ## Let Parasol apply the changes
 
-1. Exit running Steam games. For other launchers, close the launcher so it cannot overwrite your changes on exit.
-2. On the game page, choose the button for your launcher, such as **Apply to Steam**.
-3. If Steam is open, choose **Close Steam and apply**. Parasol closes Steam, applies the changes and reopens it.
+For Steam, quit any running Steam games. For other launchers, close the launcher itself first. Otherwise it can overwrite your changes when it exits.
 
-Parasol backs up the launcher file before writing.
+On the game page, click the button for your launcher, such as **Apply to Steam**. If Steam is still open, choose **Close Steam and apply**. Parasol will close Steam and reopen it once the changes are in place.
+
+Parasol saves a backup of the launcher file before it writes to it.
 
 <div class="towel violet wide"><a href="img/step-options.webp"><img src="img/step-options.webp" alt="Reminder to set launch options in Steam, with the Apply to Steam button." width="1490" height="415"></a></div>
 
 ## Keep the launcher open
 
-Open **Launch options** beside **Launch** and choose **Copy launch options**. You can also choose **Copy** in the reminder. Enter the result in the game's launcher settings. A DLL is a Windows library a game loads. Overrides tell Wine which copy to use.
+To enter the options by hand, open **Launch options** beside **Launch** and select **Copy launch options**. The **Copy** button in the reminder works too.
+
+Open the game’s settings in your launcher. Some launchers have separate fields for DLL overrides. These tell Wine which copy of a Windows library to load.
 
 <div class="towel small"><a href="img/launch-menu.webp"><img src="img/launch-menu.webp" alt="Menu beside Launch with the launch options entries." width="680" height="470"></a></div>
 
@@ -25,20 +27,22 @@ Open **Launch options** beside **Launch** and choose **Copy launch options**. Yo
 | Faugus | `faugus-launcher/games.json` | Use the game's variables and arguments |
 | [RecompLauncher](https://github.com/elripalda/RecompLauncher) | `com.recomplauncher.app/library.json` | Paste the converted text. This launcher reads double quotes |
 
-For a Windows game without a launcher, Parasol uses `umu-run` or Wine. **Game settings** → **Launch arguments** takes only arguments for the game.
+If you don’t use a launcher for a Windows game, Parasol runs it with `umu-run` or Wine. Only put arguments for the game itself in **Game settings** → **Launch arguments**.
 
-## What changes
+## How to read a Steam launch line
 
-In Steam, `%command%` stands for the game. For example, an existing `mangohud %command% -dx12` can become
+Steam uses `%command%` for the game. Say you already launch it with `mangohud %command% -dx12`. After adding DLL overrides, the line might look like this.
 
 ```sh
 WINEDLLOVERRIDES='dxgi=n,b;d3dcompiler_47=n,b' mangohud %command% -dx12
 ```
 
-Use the line Parasol gives you for your game. Native ReShade uses `RESHADE_ENABLE=1` and may set `RESHADE_PROFILE`. [HDR, DLSS and Proton](hdr-dlss-and-proton.md) can add more variables.
+Copy the line Parasol gives you for your game. With native ReShade, you’ll see `RESHADE_ENABLE=1` and possibly `RESHADE_PROFILE`. [HDR, DLSS and Proton](hdr-dlss-and-proton.md) can add other variables.
 
 ## When Parasol refuses a line
 
-Keep a custom Steam command on one line with one standalone `%command%`. Close all quotes. A wrapper such as `mangohud` starts the game. Set each variable once, before the wrapper. Keep game arguments after the command.
+If you write your own Steam launch options, follow the order in the example above. Set each variable once at the start of the line. Next comes any wrapper you use to start the game, such as `mangohud`, then a single standalone `%command%`. Game arguments go last. Keep everything on one line and close all quotes.
 
-Edit complex commands yourself. Parasol cannot safely change several commands, a wrapper that clears the environment, or a value calculated by the shell. It also refuses conflicting ReShade settings. Remove `DISABLE_RESHADE` before enabling the native layer and avoid loading both versions together.
+You’ll need to edit the line yourself if it runs several commands, uses a wrapper that clears the environment or lets the shell calculate a value. Parasol can’t safely edit those lines.
+
+Parasol also refuses conflicting ReShade settings. Remove `DISABLE_RESHADE` before enabling the native layer and avoid loading both versions at once.

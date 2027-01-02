@@ -43,7 +43,6 @@ const INNER: [&str; 5] = [
 /// Where a variable is set. The first of these wins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum From {
-    /// The game's launch options.
     Launch,
     /// `~/.config/proton/config.ini`, for this game and for all: of Proton-Wineland.
     Game,
@@ -52,7 +51,6 @@ pub enum From {
     Build,
 }
 
-/// One thing a Proton can be told.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Setting {
     pub said: Described,
@@ -62,7 +60,6 @@ pub struct Setting {
 }
 
 impl Setting {
-    /// Whether it is on or off, and no more than that.
     pub fn is_switch(&self) -> bool {
         const SWITCHES: [&str; 5] = [
             "0 or 1",
@@ -100,7 +97,6 @@ impl Setting {
     }
 }
 
-/// All there is to show of the Proton of a game.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Told {
     pub proton: Proton,
@@ -125,10 +121,8 @@ pub struct Proton {
     source: Option<(String, String)>,
 }
 
-/// What a launcher says it runs a game with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Runner {
-    /// The folder of a Proton.
     Folder(PathBuf),
     /// The name of a Proton's folder, or of a Wine.
     Name(String),
@@ -139,7 +133,7 @@ pub enum Runner {
 pub const NEWEST_GE: &str = "GE-Proton";
 
 impl Proton {
-    /// Finds what a launcher runs a game with. `places` hold Protons, a folder each.
+    /// `places` hold Protons, a folder each.
     pub fn run_by(runner: Runner, places: &[PathBuf]) -> Self {
         let bare = |name: String, is_proton: bool| Self {
             version: None,
@@ -176,7 +170,6 @@ impl Proton {
         !self.reads.is_empty() && !self.reads.contains(WAYLAND)
     }
 
-    /// Its makers' page of this release.
     pub fn page(&self) -> Option<String> {
         let (repository, release) = self.source.as_ref()?;
         Some(format!(
@@ -184,7 +177,6 @@ impl Proton {
         ))
     }
 
-    /// What its makers say of its variables.
     pub fn describe(&self, cache: &Path) -> Result<Vec<Described>> {
         const VALVES: &str = "README_PROTON.md";
         let (repository, release) = self
@@ -514,7 +506,6 @@ fn read(folder: &Path) -> Option<Proton> {
     })
 }
 
-/// The programs that change a game's Proton, or what is in its folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
     Plus,
@@ -540,7 +531,6 @@ impl Tool {
         format!("https://flathub.org/apps/{}", self.flatpak())
     }
 
-    /// What starts it; none where it is not installed.
     pub fn command(self, dirs: &Dirs) -> Option<Vec<String>> {
         let path = std::env::var_os("PATH").unwrap_or_default();
         let program = self.name().to_lowercase();

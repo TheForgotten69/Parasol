@@ -87,14 +87,12 @@ impl Folder {
         Ok(self.state()?.proxy)
     }
 
-    /// All that is installed, in their full paths.
     pub fn paths(&self) -> Result<Vec<PathBuf>> {
         let files = self.state()?.files;
         let paths = files.iter().map(|f| files::resolve(&self.root, &f.path));
         paths.collect()
     }
 
-    /// Where a component's files are.
     pub fn files_of(&self, component: &Component) -> Result<Vec<String>> {
         let files = self.state()?.files;
         let own = files.into_iter().filter(|f| f.component == *component);
@@ -110,7 +108,6 @@ impl Folder {
             .collect()
     }
 
-    /// Whether every file of a component is there as it was written.
     pub fn is_whole(&self, component: &Component) -> Result<bool> {
         for file in self
             .state()?
@@ -190,7 +187,6 @@ impl Folder {
         }
     }
 
-    /// Folders left empty.
     fn tidy(&self, journal: &Journal) {
         for (path, _) in &journal.files {
             let Ok(path) = files::resolve(&self.root, path) else {
@@ -404,7 +400,6 @@ impl Folder {
         Ok(())
     }
 
-    /// Gives one of a component's files another name.
     pub fn rename(&self, component: &Component, from: &str, to: &str) -> Result<()> {
         let _held = self.hold()?;
         let state = self.state()?;

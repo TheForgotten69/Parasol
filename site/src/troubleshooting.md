@@ -1,41 +1,48 @@
 # Troubleshooting
 
-## ReShade does not show
+## The ReShade overlay won’t open
 
-1. Open **Game settings**. Check **Launch executable** and **Graphics API**. If you see **First choose the program this game starts**, select the executable that runs the game.
-2. Check **Components**. For native ReShade, select Vulkan in the game or emulator. Use **Repair** if the layer shows **Needs repair**.
-3. Apply any remaining [launch options](launch-options.md). Check for **The launch options set DISABLE_RESHADE, which overrides RESHADE_ENABLE**. Remove the disabling variable if you want the native layer.
-4. Check **Settings** → **ReShade** → **Overlay key**. If **Home** does nothing, assign a key your keyboard has. To apply it to existing games, review the other defaults before using **Write these to all games**. Restart the game and press the assigned key.
+Start with **Game settings**. Check **Graphics API** and make sure **Launch executable** points to the program that draws the game. That’s the program to pick if you see **First choose the program this game starts**.
+
+Next, check **Components**. If you use native ReShade, make sure the game or emulator is set to Vulkan. If the layer says **Needs repair**, click **Repair**.
+
+Apply any pending [launch options](launch-options.md). If you want the native layer and see the following warning, remove `DISABLE_RESHADE` from the launch options.
+
+> **The launch options set DISABLE_RESHADE, which overrides RESHADE_ENABLE**
+
+If **Home** still does nothing, check **Settings** → **ReShade** → **Overlay key** and pick a key you have on your keyboard. To change it for existing games, review the other defaults first, then click **Write these to all games**. Restart the game and try the key you picked.
 
 ## A file blocks an install
 
 > **Another change to this game is in progress**
 
-Wait for the other change to finish. If a message names a component that owns the file, remove that component first if you want to replace it.
+Let the current change finish. If Parasol names a component that owns the file you want to replace, you’ll need to remove that component first.
 
 > **Something other than Parasol changed `<file>`. Move the file somewhere else first**
 
-The message shows the path in place of `<file>`. Close the game. Keep a copy and check what changed before moving it. Leave the [original files and installation records](settings-backups-and-files.md#file-locations) intact.
+Quit the game and make a copy of the file at the path shown in place of `<file>`. Check what changed before you move it. Keep the [original files and installation records](settings-backups-and-files.md#file-locations) intact.
 
 > **Luma includes its own copy of ReShade. Remove the installed copy first**
 
-Follow the [component choices](mods-for-windows-games.md) and review any dependent add-ons before removal.
+Before removing ReShade, check which add-ons depend on it and [which components work together](mods-for-windows-games.md).
 
 ## Steam or Wine is still running
 
 > **Steam must be closed first. Parasol can close Steam, set the launch options and reopen Steam.**
 
-Exit running Steam games. Choose **Close Steam and apply**. If Steam stays open, close it yourself or [copy the options yourself](launch-options.md).
+Quit any running Steam games, then click **Close Steam and apply**.
 
 > **Steam is still open, so nothing changed. Close Steam manually and try again**
 
+If Steam stays open, close it yourself and try again, or [copy the launch options](launch-options.md).
+
 > **Wine is still running for this game. Close the game, wait a few seconds and try again**
 
-Wine can still be using the game's registry after its window closes. Wait before retrying.
+Wine may still be using the game’s registry even after the window disappears. Give it a few seconds before trying again.
 
 ## Update check incomplete
 
-**Update check incomplete** means some checks did not return an answer. The last known information may still be visible. Check the connection and press **F5** after any request limit clears.
+When you see **Update check incomplete**, some checks got no response. You may still be looking at the last results. Check your connection first. If you hit a request limit, wait for it to clear before pressing **F5**.
 
 > **GitHub is temporarily blocking further requests from this address. Try again in an hour**
 
@@ -43,32 +50,34 @@ Wait an hour or [add a GitHub token](settings-backups-and-files.md#accounts).
 
 > **This is not a GitHub token**
 
-Check that you pasted the GitHub token into the correct field.
+Make sure you copied the GitHub token and pasted it into the right field.
 
 > **GitHub no longer accepts your token. Checks still work without it, but you may reach the GitHub limit sooner. Add a new token in Settings › Accounts & Data.**
 
-Remove the rejected token or replace it.
+You can remove the rejected token if you’d rather keep checking without one, or replace it.
 
 ## The AppImage will not update
 
 > **The AppImage was moved or renamed, so Parasol cannot update it. Start Parasol again from its new location.**
 
-Quit the running copy. Open the file at its current path and check for updates again.
+Quit Parasol, open the AppImage from its current location and check for updates again.
 
 ## A game stopped working
 
-Try [launching without mods](settings-backups-and-files.md#launch-without-mods). If the game works, remove the most recent change and try again.
+If you see an anti-cheat warning, stop and check the game’s rules. Safe mode doesn’t guarantee you won’t get banned. Read the [anti-cheat advice](mods-for-windows-games.md#before-you-install).
+
+Otherwise, try [launching without mods](settings-backups-and-files.md#launch-without-mods). If the game works, undo your most recent change and try again.
 
 > **This game is currently running without mods. Close it first**
 
-Wait for the game to exit and the files to return before changing components.
-
-If you see an anti-cheat warning, stop and check the game's rules. Safe mode gives no guarantee against a ban. See [anti-cheat advice](mods-for-windows-games.md#before-you-install).
+Wait until the game has closed and Parasol has put the files back before you change any components.
 
 ## Report a bug
 
-Select the game and open **Game settings** → **Copy Report**. Paste the report into a text editor before posting it.
+For the affected game, click **Game settings** → **Copy Report**. Paste the report into a text editor so you can check it before posting.
 
-It includes the Parasol version, Linux distribution, game, source and game type. It can also show the executable filename, graphics API, engine and whether the game is 32-bit or 64-bit. Check the listed versions, shader packs, launch options and warnings.
+The report identifies your Parasol version, Linux distribution, game, source and game type. It may also include the executable filename, graphics API, engine and whether the game is 32-bit or 64-bit. Check the versions, shader packs, launch options and warnings it lists.
 
-Parasol replaces your home path with `~`. Review the launch options for private values and remove them. In a [GitHub issue](https://github.com/TheForgotten69/Parasol/issues), include the report, exact error, steps to reproduce, what you expected, what happened and whether the game worked without mods.
+Parasol replaces your home path with `~`, but the launch options may still contain private values. Remove those before posting.
+
+In your [GitHub issue](https://github.com/TheForgotten69/Parasol/issues), include the report and the exact error. Describe how to reproduce the problem, what you expected and what happened. Mention whether the game worked without mods.

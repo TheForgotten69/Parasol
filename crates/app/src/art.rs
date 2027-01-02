@@ -33,7 +33,6 @@ impl Asset for Cut {
     }
 }
 
-/// The middle of a picture in this shape and size.
 fn cut(whole: &DynamicImage, (width, height): (u32, u32)) -> Frame {
     let small = whole.resize_to_fill(width, height, FilterType::Triangle);
     let mut small = small.into_rgba8();

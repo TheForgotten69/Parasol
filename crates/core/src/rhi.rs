@@ -152,7 +152,6 @@ pub struct Data {
 }
 
 impl Data {
-    /// Without the network.
     pub fn load(cache: &Path) -> Self {
         fn read<T: Default + serde::de::DeserializeOwned>(
             feed: &Feed,

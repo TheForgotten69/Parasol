@@ -95,7 +95,6 @@ pub fn put(look: &mut Look, card: Card, column: Column, before: Option<Card>) {
         .collect();
 }
 
-/// A card held by the mouse.
 pub struct Held(pub Card);
 
 impl Card {
@@ -160,7 +159,6 @@ pub struct Beside {
     pub pictures: BTreeMap<String, PathBuf>,
 }
 
-/// Where each card is scrolled to.
 #[derive(Default)]
 pub struct Scrolls {
     screenshots: ScrollHandle,
@@ -189,7 +187,6 @@ fn here(at: Timestamp) -> ZonedDateTime {
     ZonedDateTime::new(at, TimeZone::system())
 }
 
-/// `Today`, `Yesterday`, `5 days ago`, else the date.
 fn day_name(at: Date, today: Date) -> String {
     let days = today.since(at).map_or(0, |span| span.get_days());
     match days {
@@ -268,7 +265,6 @@ fn note(t: &Theme, text: impl Into<SharedString>) -> Div {
     dim(t, text).text_color(t.dim)
 }
 
-/// A number with what it is above it.
 fn figure(t: &Theme, label: &'static str, holds: String, size: f32) -> Div {
     let ink = if holds == "—" { t.dim } else { t.ink };
     div()
@@ -292,7 +288,6 @@ fn figure(t: &Theme, label: &'static str, holds: String, size: f32) -> Div {
         )
 }
 
-/// What a card holds, scrolled inside it.
 fn scrolled(t: &Theme, id: &'static str, at: &ScrollHandle, holds: Div) -> Div {
     let bar = thumb(
         t,
@@ -329,7 +324,6 @@ impl Main {
         }
     }
 
-    /// Takes a card off the page, or puts it back.
     pub(crate) fn turn_card(&mut self, card: Card, cx: &mut Context<Self>) {
         self.keep_look(cx, |look| {
             let cards = match card.is_extra() {
@@ -342,7 +336,6 @@ impl Main {
         });
     }
 
-    /// A card as it is, or while the page is changed, one to be held and dropped before another.
     pub(crate) fn movable(
         &self,
         t: &Theme,
@@ -388,7 +381,6 @@ impl Main {
         holds.relative().child(over)
     }
 
-    /// Where a card is dropped to be the last of a column; there only while the page is changed.
     pub(crate) fn column_end(
         &self,
         t: &Theme,
@@ -419,7 +411,6 @@ impl Main {
         })
     }
 
-    /// Over the page while it is changed.
     pub(crate) fn edit_bar(&self, t: &Theme, height: f32, cx: &mut Context<Self>) -> Option<Div> {
         if !self.is_editing {
             return None;
@@ -478,7 +469,6 @@ impl Main {
         )
     }
 
-    /// The card's title, what is beside it, and the button that takes it off the page.
     fn card_of(&self, t: &Theme, card: Card, more: Vec<AnyElement>, cx: &mut Context<Self>) -> Div {
         let close = Button::icon(
             card.name(),
@@ -499,7 +489,7 @@ impl Main {
         panel(t, head)
     }
 
-    /// One card. Of a height its parent gives it when `is_filled`, else as high as it needs.
+    /// Of a height its parent gives it when `is_filled`, else as high as it needs.
     pub(crate) fn card(
         &self,
         t: &Theme,
@@ -584,9 +574,6 @@ impl Main {
         }
     }
 
-    // Achievements
-
-    /// Those the search leaves, a title before the earned and before the others.
     pub(crate) fn sort_achievements(&mut self, cx: &mut Context<Self>) {
         let text = self.seek.read(cx).text(cx).to_lowercase();
         let text = text.trim();
@@ -825,8 +812,6 @@ impl Main {
             .into_any_element()
     }
 
-    // About
-
     fn about(&self, t: &Theme, is_filled: bool, cx: &mut Context<Self>) -> Div {
         let card = self.card_of(t, Card::About, Vec::new(), cx);
         let about = match &self.beside.about {
@@ -877,8 +862,6 @@ impl Main {
             );
         card.child(self.fill(t, is_filled, "about", &self.scrolls.about, holds))
     }
-
-    // Play activity
 
     fn activity(
         &self,
@@ -1000,8 +983,6 @@ impl Main {
             )
     }
 
-    // Time to beat
-
     fn beat(&self, t: &Theme, game: &Game, cx: &mut Context<Self>) -> Div {
         let card = self.card_of(t, Card::Beat, Vec::new(), cx);
         let mut holds = div().flex().flex_col().gap(px(14.));
@@ -1080,8 +1061,6 @@ impl Main {
         card.child(body().pb(px(18.)).child(holds.child(links)))
     }
 
-    // Screenshots and news
-
     fn screenshots(&self, t: &Theme, width: f32, is_filled: bool, cx: &mut Context<Self>) -> Div {
         let shots = &self.beside.screenshots;
         let number = shots.len();
@@ -1114,7 +1093,6 @@ impl Main {
         ))
     }
 
-    /// At most so many, in as many columns as `width` has room for.
     pub(crate) fn shots(&self, t: &Theme, most: usize, width: f32) -> Div {
         let shots = self.beside.screenshots.iter().take(most);
         let small = shots.enumerate().map(|(nth, shot)| {
@@ -1246,7 +1224,6 @@ impl Main {
     }
 }
 
-/// A line of the achievements' list.
 pub enum Line {
     Title(String),
     One(usize),
@@ -1323,7 +1300,6 @@ fn session(t: &Theme, one: &Session, today: Date) -> Div {
         )
 }
 
-/// Cards in as many columns as `width` has room for, each column as long as it is.
 pub fn stacked(cards: Vec<Div>, width: f32) -> Option<Div> {
     if cards.is_empty() {
         return None;
@@ -1332,7 +1308,6 @@ pub fn stacked(cards: Vec<Div>, width: f32) -> Option<Div> {
     Some(stacks(cards, number, crate::page::GAP))
 }
 
-/// Cards in `number` columns, each as long as it is.
 pub fn stacks(cards: Vec<Div>, number: usize, gap: f32) -> Div {
     let mut stacks: Vec<Vec<Div>> = (0..number).map(|_| Vec::new()).collect();
     for (nth, card) in cards.into_iter().enumerate() {
@@ -1351,7 +1326,6 @@ pub fn stacks(cards: Vec<Div>, number: usize, gap: f32) -> Div {
     div().flex().items_start().gap(px(gap)).children(stacks)
 }
 
-/// A game and the mods there are for it.
 struct ModLine<'a> {
     name: String,
     game: &'a str,
@@ -1361,7 +1335,6 @@ struct ModLine<'a> {
 }
 
 impl Main {
-    /// Every game with a mod made for it, a line for each, the user's own games first.
     pub(crate) fn all_mods(&self, t: &Theme, cx: &mut Context<Self>) -> Div {
         const MOST: usize = 150;
         const COLUMN: f32 = 130.;

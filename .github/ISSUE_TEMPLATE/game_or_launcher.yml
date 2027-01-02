@@ -1,19 +1,19 @@
-name: Parasol misses or misidentifies a game or launcher
-description: Help us find your game, launcher or emulator.
+name: Parasol can’t find a game or launcher or gets it wrong
+description: Tell us which game, launcher or emulator is missing or listed incorrectly.
 labels: ["bug"]
 body:
   - type: input
     id: launcher
     attributes:
-      label: Which launcher or emulator do you use and how did you install it?
-      description: "Include the installation type, such as a package, Flatpak, Snap or AppImage."
+      label: Which launcher or emulator do you use? How did you install it?
+      description: "For example, did you use a system package, Flatpak, Snap or AppImage?"
     validations:
       required: true
   - type: input
     id: game
     attributes:
       label: Which game is affected?
-      description: Leave this blank if the whole launcher is missing.
+      description: If the launcher itself is missing, skip this question.
     validations:
       required: false
   - type: textarea
@@ -32,7 +32,7 @@ body:
     id: paths
     attributes:
       label: Where are the files?
-      description: "Give the paths to the launcher or emulator and the game if you know them. Replace your home folder with `~`."
+      description: "If you know the paths, include one for the launcher or emulator and one for the game. Use `~` in place of your home folder."
       render: text
     validations:
       required: false

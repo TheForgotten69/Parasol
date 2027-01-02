@@ -26,7 +26,6 @@ use parasol_core::parasol::{self, Launch, Part, Status, Which, to_paste};
 use parasol_core::play::Running;
 use std::sync::Arc;
 
-/// Between the cards.
 pub const GAP: f32 = 20.;
 
 /// A few words, some of them a value to stand out.
@@ -40,7 +39,6 @@ pub fn wrapping() -> Div {
     div().flex().flex_wrap().items_center().gap(px(8.))
 }
 
-/// The small title above a group.
 pub fn group(t: &Theme, text: impl Into<gpui::SharedString>) -> Div {
     div()
         .text_size(text::SMALL)
@@ -49,12 +47,10 @@ pub fn group(t: &Theme, text: impl Into<gpui::SharedString>) -> Div {
         .child(text.into())
 }
 
-/// How many cards of at least `least` fit beside each other, and no more than there are.
 pub fn columns(width: f32, least: f32, cards: usize) -> usize {
     ((width / least) as usize).clamp(1, cards.max(1))
 }
 
-/// What is there: one by its name, more by their number.
 fn held<'a>(names: impl Iterator<Item = &'a str>, none: &'static str, many: &'static str) -> Words {
     let names: Vec<&str> = names.collect();
     vec![match names.as_slice() {
@@ -64,7 +60,6 @@ fn held<'a>(names: impl Iterator<Item = &'a str>, none: &'static str, many: &'st
     }]
 }
 
-/// Pages about a game on other sites.
 fn pages(game: &Game) -> Vec<(&'static str, String)> {
     let name = encoded(&game.name);
     let mut out = Vec::new();
@@ -91,12 +86,10 @@ fn pages(game: &Game) -> Vec<(&'static str, String)> {
     out
 }
 
-/// How many columns the page is in.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Shape {
     One,
     Two,
-    /// The achievements, the mods, and what is known of the game.
     Three,
 }
 
@@ -117,7 +110,6 @@ fn hero_height(width: f32, height: f32) -> f32 {
     own.min((height * 0.46).max(340.)).round()
 }
 
-/// A card that opens a section.
 fn tile(
     t: &Theme,
     id: impl Into<gpui::ElementId>,
@@ -140,7 +132,6 @@ fn tile(
         }))
 }
 
-/// Something installed, or that can be.
 struct Installed {
     name: String,
     state: String,
@@ -150,7 +141,6 @@ struct Installed {
 }
 
 impl Main {
-    /// The chosen game's page, as RHI's Spotlight lays it out or its Tabs, in `size`.
     pub(crate) fn page(&self, t: &Theme, size: (f32, f32), cx: &mut Context<Self>) -> AnyElement {
         /// The least that is left under the banner before the whole page scrolls instead.
         const LOWEST: f32 = 620.;
@@ -326,7 +316,6 @@ impl Main {
         .into_any_element()
     }
 
-    /// Cards over each other, `width` wide; those that can hold much share the height left.
     fn column(
         &self,
         t: &Theme,
@@ -365,7 +354,6 @@ impl Main {
         all.is_some_and(|all| !all.is_empty())
     }
 
-    /// What is to be done, what is installed, and what can be tuned.
     fn mods_of(&self, t: &Theme, game: &Game, width: f32, cx: &mut Context<Self>) -> Vec<Div> {
         let Some(status) = &self.status else {
             let tile = |nth: usize| div().h(px(66.)).child(ghost(t, ("tile", nth), 12.));
@@ -396,7 +384,6 @@ impl Main {
         parts.into_iter().map(|part| part.flex_none()).collect()
     }
 
-    /// What is still to be done, and what is wrong.
     pub(crate) fn banners(
         &self,
         t: &Theme,
@@ -410,7 +397,6 @@ impl Main {
         launch.into_iter().chain(warnings).collect()
     }
 
-    /// The names of what the game is and is drawn with, then what can be done with it at once.
     fn tags(&self, t: &Theme, game: &Game, cx: &mut Context<Self>) -> Div {
         let arch = game.arch.map(|arch| match arch {
             Arch::X86 => "32-bit",
@@ -672,7 +658,6 @@ impl Main {
             )
     }
 
-    /// The game's name in letters `large` high, and what is known of it under that.
     pub(crate) fn title(
         &self,
         t: &Theme,
@@ -1089,7 +1074,7 @@ impl Main {
         out
     }
 
-    /// A section by its name and what it holds; `is_quick` puts what it can do at once on it.
+    /// `is_quick` puts what it can do at once on it.
     pub(crate) fn tune(
         &self,
         t: &Theme,
@@ -1228,7 +1213,6 @@ impl Main {
     }
 }
 
-/// What a section holds now.
 fn holds(section: Section, status: &Status) -> Words {
     let text = |text: &'static str| vec![(l(text).to_string(), false)];
     let between = |many: Vec<Words>| {

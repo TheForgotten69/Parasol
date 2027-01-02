@@ -111,7 +111,6 @@ fn wanted(game: &Game) -> Wanted {
     }
 }
 
-/// `pick` gives the picture to use of each list, if any.
 fn art(game: &Game, pick: impl Fn(&[String]) -> Option<std::path::PathBuf>) -> Art {
     let wanted = wanted(game);
     let own = game.rom.as_ref().and_then(|rom| rom.picture.clone());
@@ -122,12 +121,10 @@ fn art(game: &Game, pick: impl Fn(&[String]) -> Option<std::path::PathBuf>) -> A
     }
 }
 
-/// Those that are here already.
 pub fn kept(cache: &Path, game: &Game) -> Art {
     art(game, |urls| web::picture_kept(cache, urls))
 }
 
-/// All that can be had, from the network where they are not here yet.
 pub fn fetch(cache: &Path, game: &Game) -> Art {
     art(game, |urls| web::first_picture(cache, urls))
 }
